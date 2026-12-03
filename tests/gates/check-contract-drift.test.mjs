@@ -255,6 +255,21 @@ test('inventory skip asymmetry: a generator present, no install → local SKIP, 
   assert.ok(ci.out.includes('node_modules missing'), ci.out)
 })
 
+// 2.0.11: a frozen-lockfile install links no hoisted tsx at the root, and `pnpm --silent exec`
+// hid "Command tsx not found", so the gate called every committed inventory stale. A regen run
+// that fails with no root tsx is a red that names tsx, once, locally and in CI.
+test('RED: installed, but no tsx at the workspace root → names tsx, never "stale"', () => {
+  for (const ci of [false, true]) {
+    const dir = fixture({ inventory: true })
+    mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true })
+    const r = runGate(dir, { ci })
+    assert.equal(r.code, 1, r.out)
+    assert.ok(r.out.includes('tsx is not installed at the workspace root'), r.out)
+    assert.ok(!r.out.includes('is stale'), r.out)
+    assert.equal(r.out.split('tsx is not installed at the workspace root').length, 2, r.out)
+  }
+})
+
 test('a tsconfig failure beats the inventory skip: red even locally, never SKIPPED', () => {
   const packages = {
     ...GREEN_PACKAGES,
