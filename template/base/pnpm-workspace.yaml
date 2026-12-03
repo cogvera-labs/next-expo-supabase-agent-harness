@@ -85,8 +85,11 @@ catalog:
   # self-hosted server half (an HTTP framework, a query builder, a migration CLI,
   # a connection pool, a JWT verifier, a logger) left with apps/server.
   zod: ^4.6.6 # the lower bound is a security floor: GHSA-mrhx-c7xc-m3w5 (high) affects zod < 4.6.6
-  '@trpc/server': ^11.8.1
-  '@trpc/client': ^11.8.1
+  # 11.33.0 is the floor: apps/mobile's client passes the router as
+  # `router: routerType<AppRouter>()`, which 11.33.0 added; 11.35.0 deprecated the
+  # `createTRPCClient<AppRouter>()` form that lint (no-deprecated) now rejects.
+  '@trpc/server': ^11.33.0
+  '@trpc/client': ^11.33.0
   '@tanstack/react-query': ^5.101.2
   '@supabase/supabase-js': ^2.108.0
   '@supabase/ssr': ^0.10.3 # web-only: the cookie-session adapter apps/web satisfies

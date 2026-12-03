@@ -364,8 +364,17 @@ What the flag does not cover:
   variable is set, as on a pull request in CI, and against `HEAD` otherwise. The flag does
   not set it, so an edit to a migration already committed on your branch is caught only
   in CI, or locally with `GITHUB_BASE_REF=<base branch>` exported and that branch fetched.
-- **`types-drift` skips on its own** when no local stack is running, without consulting
-  the predicate. It skips the same way in CI's `static` job, and it records nothing.
+- **`types-drift` hands off rather than skipping** when no local stack is running: under
+  the flag (as in CI's `static` job) it passes only once it has proved, from
+  `.github/workflows`, that a job running on every pull request starts the stack and then
+  runs `node tools/check-types-drift.mjs --require-stack` (quality-gate.yml's
+  `runtime-rls`) and that the gate summary waiting on that job can go red. It then prints
+  `types-drift: HANDED OFF — …` naming the job; without such a job it fails. That job is
+  where the drift is judged, and with `--require-stack` a missing stack or mirror there is
+  a red. A hand-off is not a pass of this lane, so it records the missing prerequisite and
+  the job it went to, and the run's closing lines name it. Through 2.0.10 it printed
+  `SKIPPED` here and in `static`, recorded nothing, and nothing checked the lane it
+  pointed to.
 - **`tests/rls/run-rls.mjs` takes its fail-closed posture from `CI` alone** (its stamp is
   off under either variable). It is a Stop step, and the flag refuses the Stop chain, so
   the flag never runs it.

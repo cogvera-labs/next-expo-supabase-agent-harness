@@ -1472,15 +1472,39 @@ gate runs that same CLI: the workspace copy in `node_modules/.bin` when one is i
 global CLI it runs with the stack up where it used to skip. Before its FAIL
 sentence the gate prints each side's line count, the first differing line, and at most
 `DIFF_LINES` lines of each side from there (committed `- `, generated `+ `), so a CI log
-alone tells a layout change from a schema change. A LIVE-STACK gate: it SKIPS LOUDLY
-(exit 0) with no supabase CLI/stack — its fail-closed enforcement is the CI supabase lane
-that brings the stack up — and the mirror is opt-in (`pnpm db:types` writes it), so until
-it exists there is nothing to diff. The generic is deliberately NOT in the compile graph
+alone tells a layout change from a schema change. A LIVE-STACK gate, so what it does when
+it cannot check (no supabase CLI, no running stack, or no committed mirror yet — the mirror
+is opt-in: `pnpm db:types` writes it) depends on the lane. With `--require-stack`, the form
+CI's `runtime-rls` job runs after `supabase start`, it FAILS: that job is the gate's
+enforcement, and it can never skip. Under CI's posture otherwise (`CI=true` or
+`HARNESS_REQUIRE_TOOLCHAINS=1`: the `static` job, `validate --ci-parity`) it HANDS OFF: it
+reads `.github/workflows` (`tools/lib/lane-handoff.mjs`, YAML-shaped) and exits 0 with
+`types-drift: HANDED OFF — …` naming the job only when the text shows that job cannot be
+skipped: its workflow runs on every pull request (`pull_request` with no filter, read only
+in block form, as a bare scalar or as a plain flow sequence); neither the workflow's nor the
+job's `defaults:` moves or re-shells a step, and neither sets `env:`; the job has no `if:`,
+no `needs:`, no `strategy:` and no `continue-on-error`; it runs `supabase start` and then
+`node tools/check-types-drift.mjs --require-stack` as steps with no `continue-on-error`, no
+`working-directory`, no shell but bash, no `env:` and no condition but the post-merge reuse
+clause; any `id: reuse` step runs exactly `node tools/ci/lane-reuse.mjs --job "<the job's
+name:>"` under bash with no `env:` but `GH_TOKEN: ${{ github.token }}`; and the
+`if: always()` gate summary (`tools/ci/summarize-gate.mjs`) lists the job in its `needs:`
+and can go red: its summary step runs the script alone, or piped to `tee` only under
+`shell: bash` (pipefail; the workflow's `defaults:` or the step's own), with no `if:`, no
+`continue-on-error` and no `env:` but `NEEDS_JSON`. A quoted or spaced key is
+read; a line it cannot read as a key, or a key written twice, is a finding. Anything else
+FAILS listing what is missing. Either way the missing prerequisite is recorded, so
+`validate --ci-parity` closes by naming the hand-off. On a laptop (neither) it SKIPS
+LOUDLY, as before. Through 2.0.10 every one of these
+cases printed SKIPPED in every posture, so CI's static floor carried a skip on every run. The generic is deliberately NOT in the compile graph
 (`packages/platform/supabase/src/types.ts`): rows are re-parsed against zod at the DAL
 exit, so this is a CI drift assertion, never a compile-time licence to skip validation.
 **Anti-vacuity:** edit a committed migration's column and re-run without `pnpm db:types` →
 FAIL "stale", after a diff from the first line that differs; break a migration so
-`gen types` errors while the stack is up → FAIL "failed while the stack is up".
+`gen types` errors while the stack is up → FAIL "failed while the stack is up"; drop
+`--require-stack` from `runtime-rls`'s step (or the step, or its `supabase start`) and run
+`node tools/validate.mjs --min-floor --ci-parity` with no stack → FAIL naming the lane that
+no longer takes the check; stop the stack under `--require-stack` → FAIL, never SKIPPED.
 
 ### 22. migrations — `node tools/check-migrations.mjs`
 
@@ -2508,7 +2532,11 @@ the last green run, it prints `rls-isolation: STAMPED` and runs neither suite; a
 uses the workspace Supabase CLI in `node_modules/.bin` when one is installed
 (`tools/lib/supabase-cli.mjs`; `PATH` otherwise, and always on Windows), the run prints
 which CLI it used, and the supabase-js suite gets `SUPABASE_DB_URL` from
-`supabase status -o env` beside the API URL and keys.
+`supabase status -o env` beside the API URL and keys. That suite is a vitest project only
+for this run: `vitest.config.ts` defines `rls` only under `RLS_SUITE_READY=1`, which the
+runner sets once the stack answered, so the `unit` step never collects `tests/rls`, and a
+suite file reached any other way throws instead of skipping (through 2.0.10 all three
+self-skipped there, three skipped files on every green `unit` run).
 
 **There is no plan probe in THIS suite, and that is a placement decision, not an
 omission.** A plan is a planner opinion at one statistics snapshot; against the
@@ -3159,8 +3187,9 @@ tests/gates/severity-contract.test.mjs.
   install — `--lockfile-only` reads two committed files and never the store,
   which is what makes a daily cadence honest. The artefact uploads only after it
   passes, so a broken inventory is never the file someone downloads later.
-- **live-api proof** — `__tests__/live-api-proof.test.ts` (jest, self-skipping
-  unless `LIVE_PROOF=1`; `integration-lane` publishes the Supabase URL, keys and
+- **live-api proof** — `__tests__/live-api-proof.test.ts` (jest; `apps/mobile/jest.config.js`
+  collects it only under `LIVE_PROOF=1`, which this lane alone sets, so no other lane reports
+  it as skipped, and the file throws if it is reached without it; `integration-lane` publishes the Supabase URL, keys and
   service-role key it requires from the local stack, then boots the web host): the one place the
   mobile client's real tRPC client talks to the real server over real Postgres
   under FORCE RLS. Every other lane mocks the network — which is exactly how the

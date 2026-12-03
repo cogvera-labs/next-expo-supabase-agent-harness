@@ -120,6 +120,14 @@ const documented = existsSync(NATIVE_MODULE)
 // scan below runs regardless, so a local run without an install still catches raw
 // values; only the regen-diff leg waits for the toolchain.
 let regenRan = false
+// tsx runs through `pnpm exec`, which looks in the workspace root's node_modules/.bin. pnpm
+// guarantees a bin there only for a dependency the root package.json declares, and through
+// 2.0.10 none declared tsx: a `--frozen-lockfile` install into an empty node_modules (CI's
+// shape) linked no root tsx, and `--silent` hid pnpm's "Command tsx not found", so the
+// failure read as drift. A failed run with no root tsx now says so; a run that works is
+// judged exactly as before.
+// pnpm writes the extensionless shim on every platform (beside .CMD and .ps1 on Windows).
+const rootTsx = () => existsSync('node_modules/.bin/tsx')
 if (existsSync('node_modules')) {
   try {
     // --silent: pnpm's auto-install/verify banner would pollute the stream.
@@ -127,7 +135,9 @@ if (existsSync('node_modules')) {
   } catch (e) {
     const detail = [e.stdout, e.stderr].filter(Boolean).join('\n').trim() || e.message
     errs.push(
-      `@app/design-tokens generated adapters drifted from the TypeScript source (regen-diff):\n    ${detail.split('\n').join('\n    ')}\n    run \`pnpm --filter @app/design-tokens run gen\`, then review the diff — the src/*.ts token modules are the source of truth; a hand edit to a generated file (or a retune that breaks the gamut/contrast contract) is a red gate, not a design change`,
+      rootTsx()
+        ? `@app/design-tokens generated adapters drifted from the TypeScript source (regen-diff):\n    ${detail.split('\n').join('\n    ')}\n    run \`pnpm --filter @app/design-tokens run gen\`, then review the diff — the src/*.ts token modules are the source of truth; a hand edit to a generated file (or a retune that breaks the gamut/contrast contract) is a red gate, not a design change`
+        : `tsx is not installed at the workspace root (node_modules/.bin/tsx is missing), so the design-token regen-diff could not run: add "tsx": "catalog:" to the root package.json devDependencies, run \`pnpm install\` and commit pnpm-lock.yaml. ${detail.slice(0, 300)}`,
     )
   }
   regenRan = true

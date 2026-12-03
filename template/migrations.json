@@ -1498,5 +1498,58 @@
       ],
       "why": "2.0.10 opens no escape and closes none. The population above is 2.0.0's, restated because a direct hop from any of these vintages crosses 2.0.0's record: the 1.1.0 fleet falls due as it does at 2.0.0, and the documented sweep (docs/runbooks/harness-upgrade.md, the 1.1.0 and 2.0.0 sections; scripts/ci/upgrade-sweep.mjs SWEEPS['1.1.0'] and SWEEPS['2.0.0']) is what clears it. A 1.1.0, 2.0.0, 2.0.1, 2.0.2, 2.0.3, 2.0.4, 2.0.5, 2.0.6, 2.0.7, 2.0.8 or 2.0.9 install meets nothing that expires. Read the count off `node scripts/ci/ramp-expectations.mjs <base> 2.0.10`, never off this paragraph."
     }
+  },
+  "2.0.11": {
+    "//": [
+      "2.0.11 — a patch: no lane skips a check another lane owns. Through 2.0.10 three checks self-skipped outside the lane that owns them, on GitHub as well as locally: the three tests/rls suites in every `vitest run`, the live API proof in every jest run, and types-drift in CI's `static` job. Now each suite is collected only in its own lane and throws when reached any other way, runtime-rls runs `node tools/check-types-drift.mjs --require-stack` after `supabase start`, and `static` hands types-drift to that job only when the new tools/lib/lane-handoff.mjs proves from the workflow text that the job cannot be skipped and that the required gate summary waiting on it can go red. A patch opens no ramp and moves no deadline, so the record carries no removed/renamed/configSteps/seedOnInitOnly/dependencyObligations and no rampExtensions. Its one seededSourceFixes set is the tRPC client below, and scripts/ci/upgrade-sweep.mjs carries SWEEPS['2.0.11'] for it.",
+      "OWNED AND RE-PLANTED WHEN SHA-UNMODIFIED: vitest.config.ts, tests/rls/auth-trail.test.ts, tests/rls/cross-tenant-isolation.test.ts, tests/rls/resource-limits.test.ts, tools/check-types-drift.mjs, the new tools/lib/lane-handoff.mjs, .github/workflows/quality-gate.yml, tools/lib/planted-shas.json, the docs, the upgrade runbook and the nine hook version stamps. An unmodified install upgrades green. A kept fork of vitest.config.ts that defines the `rls` project unconditionally turns `unit` red, and a kept quality-gate.yml without `--require-stack` turns `static` red; `update` parks the incoming copy and, for a fork that lacks the change, its park note names the red and the remedy. An install with no committed packages/platform/supabase/src/database.types.ts turns runtime-rls red, as `--require-stack` makes a missing mirror a FAIL. Each red's remedy is in this release's runbook section.",
+      "SEEDED, SO `update` CHANGES NONE OF THEM: apps/mobile/jest.config.js and apps/mobile/__tests__/live-api-proof.test.ts (stack and demo), tests/rls/db-context.ts (a comment only; its RLS_SUITE_READY export stays) and tools/test-quality-allow.json (two rows that excused the old describe.skip are removed). A new scaffold gets all four. An existing install keeps its own copies and its skipped live-proof suite, and nothing turns red; refreshing the live proof without its jest config turns `unit` and `e2e-fast` red, so the runbook names `update --refresh-seeded` for both in one run. The two stale allowlist rows match nothing in the new suites, so they red nothing, and the runbook asks for them to be deleted by hand. No seededSourceFixes record is written for them: no install is left broken by keeping those copies. No ramp opens.",
+      "THE tRPC CLIENT, AN UPSTREAM DEPRECATION. @trpc/client 11.35.0 (2026-11-30) deprecated passing the router's type as createTRPCClient's type argument, and v12 removes that form. Every release's seeded apps/mobile/src/lib/trpc/client.ts uses it, and its `^11.8.1` catalog range admits 11.35.0, so typescript-eslint's no-deprecated rule reds `lint` on any install whose lockfile resolves 11.35.0 or later, a fresh scaffold of every earlier release included. The template now passes `router: routerType<AppRouter>()`, which 11.33.0 added, and the seeded catalog's floor for @trpc/client and @trpc/server rises to ^11.33.0. The file is SEEDED, so the seededSourceFixes set below is its channel: `update` names it and `doctor` re-probes it until the type-argument call is gone. It is not a hold: no release is broken, the form only moves, and pinning 11.34.0 would freeze every later 11.x fix while leaving the same migration for v12.",
+      "ALSO IN THIS PATCH, NONE OF IT WITHHELD. Owned and re-planted when sha-unmodified: tools/check-contract-drift.mjs and tools/check-styleguide-manifest.mjs, which now name a missing root tsx when a regen run fails instead of reporting drift (the root package.json never declared tsx, and a --frozen-lockfile install into an empty node_modules linked none), and tools/lib/maestro-flows.mjs (a comment). Seeded, so `update` changes none of them: package.json, which a new scaffold gets with \"tsx\": \"catalog:\" (an existing install adds the line by hand; the gates' red names it), pnpm-workspace.yaml with the ^11.33.0 tRPC floor, and apps/mobile/src/lib/perf-probes.ts with its test, which report the median dropped-frame count over `runs` windows instead of one (an existing install keeps one window, and nothing turns red)."
+    ],
+    "seededSourceFixes": [
+      {
+        "//": "The type-argument call is the probe: contains-shaped on `createTRPCClient<AppRouter>(`, so an install that migrated by hand under any shape of its own stops matching and the parked artifact self-clears. The template copy names the old form only in prose, without the call's parenthesis.",
+        "gate": "lint",
+        "why": "@trpc/client 11.35.0 (2026-11-30) deprecated `createTRPCClient<AppRouter>(opts)`, and v12 removes it. The seeded `^11.8.1` catalog range admits 11.35.0, so `lint` (typescript-eslint no-deprecated) reds this file as soon as the lockfile resolves it. The corrected client passes `router: routerType<AppRouter>()`, which needs @trpc/client 11.33.0 or later: raise both @trpc catalog entries to ^11.33.0 and run `pnpm install` if the lockfile is older, then pull the file with `update --refresh-seeded apps/mobile/src/lib/trpc/client.ts` (an untouched copy is overwritten, an edited one parked) or make the same two-line change by hand.",
+        "paths": [
+          "apps/mobile/src/lib/trpc/client.ts"
+        ],
+        "probes": [
+          {
+            "path": "apps/mobile/src/lib/trpc/client.ts",
+            "brokenWhen": {
+              "contains": "createTRPCClient<AppRouter>("
+            }
+          }
+        ]
+      }
+    ],
+    "rampExpiry": {
+      "//": "COMPUTED by scripts/check-ramp-ledger.mjs at version 2.0.11 and copied from its output, never typed. The vintage list is identical to 2.0.10's, and 2.0.0's, for the reason 1.0.4's was identical to 1.0.3's: a patch closes no new escape, but a direct hop from an old vintage crosses 2.0.0's record and meets its expiries on arrival, so the population is restated rather than inherited by implication.",
+      "affects": [
+        "0.1.3",
+        "0.2.0",
+        "0.2.1",
+        "0.3.0",
+        "0.4.0",
+        "0.5.0",
+        "0.6.0",
+        "0.7.0",
+        "0.8.0",
+        "0.9.0",
+        "0.9.5",
+        "0.9.9",
+        "0.10.0",
+        "0.11.0",
+        "0.11.1",
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4"
+      ],
+      "why": "2.0.11 opens no escape and closes none. The population above is 2.0.0's, restated because a direct hop from any of these vintages crosses 2.0.0's record: the 1.1.0 fleet falls due as it does at 2.0.0, and the documented sweep (docs/runbooks/harness-upgrade.md, the 1.1.0 and 2.0.0 sections; scripts/ci/upgrade-sweep.mjs SWEEPS['1.1.0'] and SWEEPS['2.0.0']) is what clears it. A 1.1.0, 2.0.0, 2.0.1, 2.0.2, 2.0.3, 2.0.4, 2.0.5, 2.0.6, 2.0.7, 2.0.8, 2.0.9 or 2.0.10 install meets nothing that expires. Read the count off `node scripts/ci/ramp-expectations.mjs <base> 2.0.11`, never off this paragraph."
+    }
   }
 }

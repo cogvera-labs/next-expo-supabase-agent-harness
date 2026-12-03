@@ -487,6 +487,14 @@ const SWEEPS = {
       '0.9.5': ['apps/web/lib/app-data/notes-port.ts', 'apps/web/lib/request-ports.ts'],
     },
   },
+  // 2.0.11 withholds one path, apps/mobile/src/lib/trpc/client.ts, through its seededSourceFixes
+  // set, and the DERIVED pass adopts it from HEAD, which is the whole remedy. @trpc/client
+  // 11.35.0 deprecated the type-argument form of createTRPCClient that every earlier release
+  // seeded, and leg E (v0.3.0) went red on `lint` after the sweep once the lane resolved it.
+  // The file is byte-identical in every release from 0.1.3 through 2.0.10, so the copy changes
+  // only that call. The copied client needs @trpc/client 11.33.0 or later, which a swept leg
+  // has: its install resolves the newest release the baseline's `^11.8.1` admits.
+  '2.0.11': {},
 }
 
 /**

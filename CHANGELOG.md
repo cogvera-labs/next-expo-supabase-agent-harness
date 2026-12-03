@@ -47,6 +47,105 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.0.11] — 2026-12-03
+
+**A patch: no lane skips a check another lane owns.** Through 2.0.10, an unmodified install
+could not reach zero skipped tests. On every run, including GitHub's `unit` and `static` jobs:
+- vitest collected the three `tests/rls` suites and skipped them (3 skipped files), because
+  the `rls` project was always defined;
+- jest collected the live API proof as `LIVE ? describe : describe.skip` (1 skipped suite);
+- `types-drift` printed `SKIPPED` in `static`, and nothing checked the lane it named.
+
+Now each suite is collected only in its own lane:
+- vitest defines `rls` only under `RLS_SUITE_READY=1`, which `run-rls.mjs` sets;
+- jest collects the live proof only under `LIVE_PROOF=1`;
+- reached any other way, a suite throws.
+
+`types-drift` takes `--require-stack` in `runtime-rls`, where a missing stack or mirror is a
+FAIL. In CI's posture otherwise it HANDS OFF, recording the missing prerequisite, and only
+when the new `tools/lib/lane-handoff.mjs` proves from the workflow text that the enforcing
+job cannot be skipped and that the required gate summary waiting on it can go red. On a
+laptop it still skips. `check-test-quality` drops the two
+allowlist rows the old skips needed. When `update` keeps a fork of `vitest.config.ts` or
+`quality-gate.yml` that lacks the change, its park note says what turns red and how to fix
+it.
+
+**Upgrade reds**, each with its remedy in docs/runbooks/harness-upgrade.md:
+- the seeded tRPC client, once the lockfile resolves `@trpc/client` 11.35.0 or later
+  (`lint`), in every earlier release, upgraded or not; `update` names the fix;
+- a forked `vitest.config.ts` (`unit`);
+- a customised `quality-gate.yml` without `--require-stack` (`static`);
+- no committed `database.types.ts` (`runtime-rls`);
+- `live-api-proof.test.ts` refreshed without `jest.config.js` (`unit`, `e2e-fast`).
+
+Delete the two stale `tools/test-quality-allow.json` rows by hand.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record withholds one seeded file, the tRPC client, through a
+`seededSourceFixes` set, and restates 2.0.0's `rampExpiry` population.
+`scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.10`.
+
+**It also clears the reds every fresh scaffold has met since 2026-11-30**, and addresses
+each cause behind this repository's red scheduled runs since then. The device lane runs only
+on the schedule, so the scheduled run after the merge is the first to exercise its change.
+
+### Fixed
+
+- **A new project's `lint` is green again.** `@trpc/client` 11.35.0, published on
+  2026-11-30, deprecated passing the router's type as `createTRPCClient`'s type argument,
+  and v12 removes that form. The seeded `apps/mobile/src/lib/trpc/client.ts` used it in
+  every release, and its `^11.8.1` catalog range admits 11.35.0, so `lint` reds the file
+  on any install whose lockfile resolves it. The client now passes
+  `router: routerType<AppRouter>()`, and the seeded catalog's floor for `@trpc/client`
+  and `@trpc/server` rises to `^11.33.0`, the release that added `routerType`. It is a
+  migration, not a hold: no release is broken, and a pin at 11.34.0 would freeze every
+  later 11.x fix and leave the same change for v12. **The file is seeded**, so a
+  `seededSourceFixes` set is its channel: `update` names the fix and `doctor` re-probes
+  until the old call is gone. `update --refresh-seeded apps/mobile/src/lib/trpc/client.ts`
+  applies it to an untouched copy. The upgrade lane's previous-release leg now applies it
+  the same way, and its swept leg adopts it.
+- **`contracts` and `styleguide` say when `tsx` is missing.** Both run their regen-diffs
+  through `pnpm exec tsx`, which looks in the workspace root's `node_modules/.bin`, and the
+  root `package.json` did not declare `tsx`. On a fresh scaffold, a `--frozen-lockfile`
+  install into an empty `node_modules` linked no root `tsx`, and both gates reported a
+  stale inventory and drifted adapters that were neither: `--silent` hid pnpm's "Command
+  tsx not found". The seeded root `package.json` now declares `"tsx": "catalog:"`, and when
+  a regen run fails with no root `tsx` the red names it. A run that works is judged as
+  before. **The file is seeded**: an existing install adds the line by hand.
+- **The perf harness judges dropped frames by the median window.** The two latencies were
+  medians of `runs` samples, but the frame count was one window of 30 frames, about half a
+  second, so one stall on a shared emulator decided it: a single 300 ms delta counts 16
+  frames. This repository's scheduled `maestro-smoke` measured from 1 to 27 against a cap of
+  12 over twelve days on one harness commit, two runs minutes apart on one emulator differed
+  by up to 16, and the lane went red on three of those days. The screen now counts `runs`
+  windows and reports the median. The cap is unchanged, and a stall in most windows still
+  reds. The lane's canary, a 300 ms stall on every ranking call, reds through the
+  `actionsOpenMs` median, which this does not change. **`apps/mobile/src/lib/perf-probes.ts`
+  is seeded**, so an existing install keeps the single window.
+- **The factory's lockfile takes `cross-spawn` 7.1.2.** 7.0.6, a transitive of eslint,
+  carries GHSA-ghv9-86vm-4v8m, which the scheduled `hygiene` scan reported. Factory only:
+  the package does not ship the lockfile.
+- **The factory's stack-starting jobs keep the Supabase ports for the stack.** The local
+  stack's ports, 54320 to 54329, sit inside Linux's ephemeral range, and when the kernel had
+  handed one to an outbound socket, `supabase start` died with "address already in use"
+  before any check ran: `bootstrap-linux` met it eight times from 3 November to 3 December,
+  on both Node versions. The four jobs that start a stack now reserve the range as their
+  first step. Factory only.
+
+### What stays open
+
+- **The hand-off proof reads the workflow by shape, not as YAML.** Anything it cannot read
+  as the shipped shape is a finding, so a customised `quality-gate.yml` can turn `static`
+  red where its job would in fact have run; the FAIL names each condition the file misses.
+- **`update` does not tell an existing install about most of its seeded copies.** The
+  stale allowlist rows, the old live-proof pair and the single frame window red nothing, and
+  a missing root `tsx` now names its own remedy, so no `seededSourceFixes` record names
+  them; the runbook section is the only channel that reaches them. Only the tRPC client,
+  which reds `lint`, has one.
+- **A project's own `runtime-rls` job does not reserve the Supabase ports.** It can meet the
+  same "address already in use" at `supabase start` that the factory's jobs met; the shipped
+  workflow is unchanged in this patch.
+
 ## [2.0.10] — 2026-11-21
 
 **A patch: a new project's Android app builds again.** `react-native-reanimated` 4.8.0,

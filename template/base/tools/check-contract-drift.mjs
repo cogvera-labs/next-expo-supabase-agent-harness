@@ -113,6 +113,16 @@ const INVENTORIES = [
   // which is why it needs the install like the others.
   ['tools/gen-query-shapes.mjs', 'tools/generated/query-shapes.json'],
 ]
+// tsx runs through `pnpm exec`, which looks in the workspace root's node_modules/.bin. pnpm
+// guarantees a bin there only for a dependency the root package.json declares, and through
+// 2.0.10 none declared tsx: a `--frozen-lockfile` install into an empty node_modules (CI's
+// shape) linked no root tsx, and `--silent` hid pnpm's "Command tsx not found", so the
+// failure read as drift. A failed run with no root tsx now says so; a run that works is
+// judged exactly as before.
+const TSX_MISSING =
+  'tsx is not installed at the workspace root (node_modules/.bin/tsx is missing), so the inventory regen-diff could not run: add "tsx": "catalog:" to the root package.json devDependencies, run `pnpm install` and commit pnpm-lock.yaml'
+// pnpm writes the extensionless shim on every platform (beside .CMD and .ps1 on Windows).
+const rootTsx = () => existsSync(join('node_modules', '.bin', 'tsx'))
 if (INVENTORIES.some(([gen]) => existsSync(gen))) {
   if (!existsSync('node_modules')) {
     if (errs.length) failures(GATE, errs)
@@ -125,6 +135,10 @@ if (INVENTORIES.some(([gen]) => existsSync(gen))) {
       // The generator's --check exits non-zero (and explains) when the committed copy drifts.
       runCmd(`pnpm --silent exec tsx ${gen} --check`)
     } catch (e) {
+      if (!rootTsx()) {
+        errs.push(`${TSX_MISSING}. ${commandFailureOutput(e).slice(0, 300).trim()}`)
+        break
+      }
       errs.push(
         `${committed} is stale — regenerate it: \`pnpm gen\`, then commit the diff (consumers depend on it). ${commandFailureOutput(e).slice(0, 300).trim()}`,
       )

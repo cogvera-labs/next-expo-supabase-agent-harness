@@ -672,6 +672,12 @@
       "reason": "Transitive of knip 6.45.1 (the direct bump from 6.42.1), which raises its unbash range from ^6.0.0 to ^6.0.4; a patch inside the 6.0 line of a package published by knip's own maintainer. No install script, and no npm provenance attestation. No advisory is recorded against it in OSV on the review date.",
       "release": "2.0.10",
       "reviewedOn": "2026-11-18"
+    },
+    {
+      "purl": "pkg:npm/cross-spawn@7.1.2",
+      "reason": "Transitive of eslint 9.39.5 (its range is ^7.0.6). Replaces 7.0.6, which carries GHSA-ghv9-86vm-4v8m (CVE-2026-137199, command injection on Windows when spawning batch files; first patched in 7.1.0), the finding hygiene's osv-scan reports on this lockfile. A minor inside eslint's declared range, re-resolved with `pnpm update cross-spawn --depth Infinity` and no override left behind; published by the package's long-standing maintainer, with no install script. No advisory is recorded against 7.1.2 in OSV on the review date.",
+      "release": "2.0.11",
+      "reviewedOn": "2026-12-03"
     }
   ]
 }

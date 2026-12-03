@@ -13,10 +13,12 @@
 // here are written to PASS only when a real GoTrue access token flows through the
 // REAL client factory and reaches the web host's bearer-verification path.
 //
-// SELF-SKIP. Unless `LIVE_PROOF=1`, the suite is `describe.skip`: zero network,
-// zero real work. The agent-time gate strips LIVE_PROOF, and the mocked mobile
-// lanes must never hit a socket, so all live work is confined to `beforeAll`/`it`
-// bodies (which do not run under skip) — nothing at module top or in the describe
+// ONE LANE, NEVER A SKIP. jest.config.js collects this file only under
+// `LIVE_PROOF=1`, which the integration lane sets job-wide; the agent-time gate
+// strips it and the mocked mobile lanes never see the file, so they never hit a
+// socket and never report a skipped suite. Reached without `LIVE_PROOF=1` anyway,
+// the file throws at load: it fails, it never skips. All live work is still
+// confined to `beforeAll`/`it` bodies — nothing at module top or in the describe
 // body touches the network.
 //
 // ENVIRONMENT. Node test environment (real global fetch) rather than the RN
@@ -126,9 +128,13 @@ jest.mock('expo-constants', () => ({
   default: { expoConfig: { version: '0.1.0', extra: {} } },
 }))
 
-const LIVE = process.env['LIVE_PROOF'] === '1'
-// An all-skipped file is a clean jest outcome; a failing/vacuous one is not.
-const suite = LIVE ? describe : describe.skip
+// Through 2.0.10 this was `LIVE ? describe : describe.skip`, and every lane but one
+// reported the suite as skipped. Now only the integration lane collects it (see the header).
+if (process.env['LIVE_PROOF'] !== '1') {
+  throw new Error(
+    'live-api-proof runs only in the integration lane, with LIVE_PROOF=1 against a live stack (apps/mobile/jest.config.js collects it nowhere else). It never skips.',
+  )
+}
 
 // Every client in this proof is built the same way: no session persistence, no refresh
 // timer, no URL detection — three long-lived clients in one jest process would otherwise
@@ -183,18 +189,14 @@ function transportErrorText(cause: unknown): string {
     .join(' | ')
 }
 
-suite('live-api-proof (LIVE_PROOF=1): the real mobile -> web tRPC auth seam', () => {
-  const API_URL = LIVE
-    ? requireEnv('SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL')
-    : ''
-  const ANON_KEY = LIVE
-    ? requireEnv(
-        'SUPABASE_ANON_KEY',
-        'EXPO_PUBLIC_SUPABASE_PUBLISHABLE',
-        'NEXT_PUBLIC_SUPABASE_PUBLISHABLE',
-      )
-    : ''
-  const SERVICE_ROLE_KEY = LIVE ? requireEnv('SUPABASE_SERVICE_ROLE_KEY') : ''
+describe('live-api-proof (LIVE_PROOF=1): the real mobile -> web tRPC auth seam', () => {
+  const API_URL = requireEnv('SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL')
+  const ANON_KEY = requireEnv(
+    'SUPABASE_ANON_KEY',
+    'EXPO_PUBLIC_SUPABASE_PUBLISHABLE',
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE',
+  )
+  const SERVICE_ROLE_KEY = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
 
   const runId = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`
   const email = `live-proof-${runId}@proof.test`

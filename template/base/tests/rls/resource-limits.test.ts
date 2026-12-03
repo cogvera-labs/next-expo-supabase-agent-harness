@@ -68,73 +68,75 @@ interface EffectiveLimits {
   lock_timeout: string
 }
 
+// NEVER A SKIP. vitest.config.ts defines the `rls` project only when RLS_SUITE_READY=1,
+// which `node tests/rls/run-rls.mjs` sets once the stack answered, so no other lane collects
+// this file. Reached any other way it FAILS here. Through 2.0.10 it self-skipped instead, and
+// every green unit run counted it as a skipped file.
 if (!RLS_SUITE_READY) {
-  describe.skip('per-role resource ceilings (skipped: no local stack)', () => {
-    it('self-skips — run `node tests/rls/run-rls.mjs`; this layer FAILS CLOSED in CI', () => {
-      expect(true).toBe(true)
-    })
-  })
-} else {
-  describe('per-role resource ceilings bind through PostgREST', () => {
-    // A loop over plain `it`, not `it.each`: the title is too long for one line, and Biome 2.5.3
-    // and 2.5.15 wrap an over-long `it.each(...)(...)` differently. This file is owned, so it
-    // has to come out the same under the Biome an older install still pins.
-    for (const role of ['anon', 'authenticated'] as const) {
-      it(`the ${role} role gets the reviewed ceilings in force, not merely in the catalog`, async () => {
-        const svc = serviceClient()
-        let client = anonClient()
-        if (role === 'authenticated') {
-          // deleteTenant no-ops without an id, so residue from an aborted run has to be
-          // swept by email before createTenant can collide on it.
-          const { data: existing } = await svc.auth.admin.listUsers()
-          for (const u of existing?.users ?? []) {
-            if (u.email === LIMITS_TENANT.email) {
-              await svc.from('orgs').delete().eq('created_by', u.id)
-              await svc.auth.admin.deleteUser(u.id)
-            }
-          }
-          await createTenant(svc, LIMITS_TENANT)
-          client = await signIn(LIMITS_TENANT.email, LIMITS_TENANT.password)
-        }
-        try {
-          const { data, error } = await client.rpc('effective_limits')
-          expect(error, `effective_limits() as ${role}: ${error?.message}`).toBeNull()
-
-          const live = data as unknown as EffectiveLimits
-          // The role PostgREST actually switched to. If this is wrong every other
-          // assertion here is measuring the wrong ceiling.
-          expect(live.role, `PostgREST must impersonate ${role}`).toBe(role)
-
-          for (const [knob, want] of Object.entries(LIMITS.roles[role] ?? {})) {
-            // Compared in milliseconds, not as strings: PostgreSQL normalizes '8s' to
-            // '8s' but '10s' for idle_in_transaction can come back as '10s' or '10000ms'
-            // depending on the unit it picks, and a string compare would fail on a
-            // database that is entirely correct.
-            expect(
-              toMs(live[knob as keyof EffectiveLimits] as string),
-              `${role}.${knob} is '${live[knob as keyof EffectiveLimits]}' in force but '${want}' in tools/db-limits.json — the ceiling exists in the catalog and PostgREST is not applying it`,
-            ).toBe(toMs(want))
-          }
-        } finally {
-          if (role === 'authenticated') await deleteTenant(svc, LIMITS_TENANT)
-        }
-      })
-    }
-
-    it('the ceilings are TIGHTER than the login role a direct connection would get', async () => {
-      // The property that makes them worth having: `authenticator` (what PostgREST
-      // logs in as, and what any direct connection falls back to) is set by the
-      // Supabase image, and an impersonated role must not be able to exceed it. If a
-      // future migration raised `authenticated` above it, the API surface would become
-      // the LOOSEST path into the database rather than the tightest.
-      const client = anonClient()
-      const { data, error } = await client.rpc('effective_limits')
-      expect(error, `effective_limits() as anon: ${error?.message}`).toBeNull()
-      const live = data as unknown as EffectiveLimits
-      expect(
-        toMs(live.statement_timeout),
-        'anon must be at or under the 8s the Supabase image gives the authenticator login role',
-      ).toBeLessThanOrEqual(8000)
-    })
-  })
+  throw new Error(
+    'tests/rls/resource-limits.test.ts runs only through `node tests/rls/run-rls.mjs` (`pnpm test:rls`), which sets RLS_SUITE_READY=1 against a running stack. It never skips.',
+  )
 }
+
+describe('per-role resource ceilings bind through PostgREST', () => {
+  // A loop over plain `it`, not `it.each`: the title is too long for one line, and Biome 2.5.3
+  // and 2.5.15 wrap an over-long `it.each(...)(...)` differently. This file is owned, so it
+  // has to come out the same under the Biome an older install still pins.
+  for (const role of ['anon', 'authenticated'] as const) {
+    it(`the ${role} role gets the reviewed ceilings in force, not merely in the catalog`, async () => {
+      const svc = serviceClient()
+      let client = anonClient()
+      if (role === 'authenticated') {
+        // deleteTenant no-ops without an id, so residue from an aborted run has to be
+        // swept by email before createTenant can collide on it.
+        const { data: existing } = await svc.auth.admin.listUsers()
+        for (const u of existing?.users ?? []) {
+          if (u.email === LIMITS_TENANT.email) {
+            await svc.from('orgs').delete().eq('created_by', u.id)
+            await svc.auth.admin.deleteUser(u.id)
+          }
+        }
+        await createTenant(svc, LIMITS_TENANT)
+        client = await signIn(LIMITS_TENANT.email, LIMITS_TENANT.password)
+      }
+      try {
+        const { data, error } = await client.rpc('effective_limits')
+        expect(error, `effective_limits() as ${role}: ${error?.message}`).toBeNull()
+
+        const live = data as unknown as EffectiveLimits
+        // The role PostgREST actually switched to. If this is wrong every other
+        // assertion here is measuring the wrong ceiling.
+        expect(live.role, `PostgREST must impersonate ${role}`).toBe(role)
+
+        for (const [knob, want] of Object.entries(LIMITS.roles[role] ?? {})) {
+          // Compared in milliseconds, not as strings: PostgreSQL normalizes '8s' to
+          // '8s' but '10s' for idle_in_transaction can come back as '10s' or '10000ms'
+          // depending on the unit it picks, and a string compare would fail on a
+          // database that is entirely correct.
+          expect(
+            toMs(live[knob as keyof EffectiveLimits] as string),
+            `${role}.${knob} is '${live[knob as keyof EffectiveLimits]}' in force but '${want}' in tools/db-limits.json — the ceiling exists in the catalog and PostgREST is not applying it`,
+          ).toBe(toMs(want))
+        }
+      } finally {
+        if (role === 'authenticated') await deleteTenant(svc, LIMITS_TENANT)
+      }
+    })
+  }
+
+  it('the ceilings are TIGHTER than the login role a direct connection would get', async () => {
+    // The property that makes them worth having: `authenticator` (what PostgREST
+    // logs in as, and what any direct connection falls back to) is set by the
+    // Supabase image, and an impersonated role must not be able to exceed it. If a
+    // future migration raised `authenticated` above it, the API surface would become
+    // the LOOSEST path into the database rather than the tightest.
+    const client = anonClient()
+    const { data, error } = await client.rpc('effective_limits')
+    expect(error, `effective_limits() as anon: ${error?.message}`).toBeNull()
+    const live = data as unknown as EffectiveLimits
+    expect(
+      toMs(live.statement_timeout),
+      'anon must be at or under the 8s the Supabase image gives the authenticator login role',
+    ).toBeLessThanOrEqual(8000)
+  })
+})

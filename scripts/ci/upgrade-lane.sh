@@ -367,6 +367,56 @@ if [ -f "$SCAFFOLD/tools/eol.json" ]; then
   fi
 fi
 
+# ── 5a-quater. the seeded source fixes `update` names (previous-release leg) ─────────
+# A seededSourceFixes record is the channel for a correction to harness-authored code in a
+# SEEDED file: `update` never writes the file, so it NAMES the fix ("SEEDED SOURCE FIX"),
+# parks it at .harness/pending/source-fixes.json, and the consumer applies it by hand. 2.0.11
+# is the first release whose record answers an UPSTREAM change rather than a harness defect:
+# @trpc/client 11.35.0 (2026-11-30) deprecated the type-argument form of createTRPCClient that
+# every release's seeded apps/mobile/src/lib/trpc/client.ts uses, and this lane's install
+# resolves the newest release the baseline's range admits, so a FRESH scaffold of the
+# previous release reds `lint` that day whatever HEAD does. Like the floor, the hold and the
+# end-of-life register above, the leg that must reach a green chain plays the consumer with the
+# documented remedy, the real `--refresh-seeded` pull through HEAD's CLI.
+#
+# ONLY ON LEG A (no --from). The swept leg adopts every crossed record's fix paths through
+# scripts/ci/upgrade-sweep.mjs's DERIVED pass. The older legs judge the UN-adopted tree on
+# purpose: their verdict is the expiry set, and adopting earlier releases' fixes there would
+# change what they read. On leg A the parked set is the previous release's population.
+PARKED_FIXES="$SCAFFOLD/.harness/pending/source-fixes.json"
+if [ -z "$FROM_TAG" ] && [ -f "$PARKED_FIXES" ]; then
+  say "seeded source fixes"
+  grep -q 'SEEDED SOURCE FIX' "$WORK/update.log" ||
+    die "a source fix was parked at .harness/pending/source-fixes.json but \`update\` never NAMED it in its report — a channel nobody reads is not a channel"
+  FIX_PATHS=()
+  while IFS= read -r p; do FIX_PATHS+=("$p"); done < <(
+    node -e 'const { fixes } = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); for (const f of fixes) for (const p of f.paths) console.log(p)' "$PARKED_FIXES"
+  )
+  [ "${#FIX_PATHS[@]}" -gt 0 ] || die "$PARKED_FIXES parks a fix that names no path"
+  FIX_ARGS=()
+  for p in "${FIX_PATHS[@]}"; do FIX_ARGS+=(--refresh-seeded "$p"); done
+  node "$ROOT/installer/cli.mjs" update --dir "$SCAFFOLD" "${FIX_ARGS[@]}" | tee "$WORK/refresh-fixes.log"
+  # The END STATE, as for the register: the tree no longer matches any recorded broken shape.
+  node --input-type=module -e '
+    import { readFileSync } from "node:fs"
+    import { unappliedSeededSourceFixes, treeFileReader } from "'"$ROOT"'/installer/lib/migrations.mjs"
+    const [scaffold, root, version] = process.argv.slice(1)
+    const migrations = JSON.parse(readFileSync(root + "/template/migrations.json", "utf8"))
+    const left = unappliedSeededSourceFixes(migrations, version, treeFileReader(scaffold))
+    for (const f of left) console.error("  still unapplied: " + f.since + " " + f.paths.join(", "))
+    process.exit(left.length === 0 ? 0 : 1)
+  ' "$SCAFFOLD" "$ROOT" "$HEAD_VERSION" ||
+    die "\`update --refresh-seeded\` left a parked source fix unapplied on an UNTOUCHED scaffold — the documented remedy does not deliver the correction, so the runbook instruction is false"
+  echo "  every parked source fix is applied"
+  # Only the fix paths: everything else `update` wrote stays as the other legs leave it.
+  if ! git -C "$SCAFFOLD" diff --quiet -- "${FIX_PATHS[@]}"; then
+    git -C "$SCAFFOLD" add -- "${FIX_PATHS[@]}"
+    git -C "$SCAFFOLD" -c user.email=selftest@localhost -c user.name=selftest \
+      commit -qm "fix(harness): apply the seeded source fixes the upgrade names"
+    echo "  committed the applied fixes"
+  fi
+fi
+
 
 # ── 3. the plant-vs-withhold contract, asserted rather than reviewed ─────────────
 # The 0.2.0 hazard, repeated deliberately: a gate that FAILS CLOSED without its data

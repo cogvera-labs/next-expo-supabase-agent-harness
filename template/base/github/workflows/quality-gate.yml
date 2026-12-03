@@ -52,7 +52,9 @@ jobs:
   # ---------------------------------------------------------------------------
   # Static floor — the full validate chain, toolchains REQUIRED (no silent skips).
   # expo-policy / native-deps / build all run for real: the expo CLI resolves the
-  # config and exports the Hermes bundle on this runner.
+  # config and exports the Hermes bundle on this runner. types-drift needs a live
+  # stack this job does not start, so it HANDS OFF to runtime-rls's step and proves
+  # that step from this file; it never prints SKIPPED here.
   # ---------------------------------------------------------------------------
   static:
     name: static (validate floor)
@@ -127,10 +129,12 @@ jobs:
         run: node tools/ci/lane-reuse.mjs --record --job "static (validate floor)"
 
   # ---------------------------------------------------------------------------
-  # Unit floor, BOTH runners — vitest (server, packages, pure mobile logic; the
-  # rls project self-skips politely here, runtime-rls below runs it for real)
-  # then jest-expo (RN components/screens). Both write istanbul maps and the
-  # diff-coverage step merges them into ONE per-file floor.
+  # Unit floor, BOTH runners — vitest (server, packages, pure mobile logic; tests/rls
+  # is not collected here, because vitest.config.ts defines the rls project only for
+  # run-rls.mjs's own run, which runtime-rls below makes) then jest-expo (RN
+  # components/screens; the live-api-proof suite is collected only under LIVE_PROOF=1,
+  # in integration-lane). Neither runner reports a skip for a suite another lane owns.
+  # Both write istanbul maps and the diff-coverage step merges them into ONE per-file floor.
   # ---------------------------------------------------------------------------
   unit:
     name: unit (vitest + jest-expo + diff coverage)
@@ -452,9 +456,13 @@ jobs:
       # A migration can land without regenerating the committed types; nothing else
       # in the chain notices until a consumer's typecheck breaks against a stale view
       # of the schema. The stack is up here, so this is the one place it can be proved.
+      # `--require-stack` makes this the enforcing lane: a missing stack or mirror is a
+      # red here, never a skip. The `static` job's types-drift step hands the check to
+      # THIS step and verifies from this file that it exists in that form (lib/lane-handoff.mjs),
+      # so dropping the flag, the step or the `supabase start` above it reds `static`.
       - name: Generated-types drift
         if: steps.reuse.outputs.hit != 'true'
-        run: node tools/check-types-drift.mjs
+        run: node tools/check-types-drift.mjs --require-stack
 
       # LAST, so it runs only if every step above passed. The script builds the marker the
       # push after merge looks for, so this step's text never contains it.

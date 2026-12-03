@@ -30,6 +30,19 @@ const PER_FILE_FLOORS = {
   lines: 50,
 }
 
+// THE LIVE PROOF BELONGS TO ONE LANE. __tests__/live-api-proof.test.ts drives the real
+// mobile -> web tRPC seam against a live stack, and it runs in exactly one place: CI's
+// integration lane, whose job env carries LIVE_PROOF=1 (it runs `jest
+// __tests__/live-api-proof.test.ts` under tools/check-query-budget.mjs). Every other run of
+// this config — the unit lane, the e2e fast lane (tools/check-e2e.mjs strips LIVE_PROOF), a
+// bare `jest` — does not collect it, so none of them reports a skipped suite for a check it
+// does not own. Through 2.0.10 every lane collected it as a `describe.skip`: 1 skipped suite
+// and 3 skipped tests on every green run. In its own lane nothing can skip either: without
+// LIVE_PROOF=1 the lane's path matches no test and jest exits 1 ("No tests found"), and the
+// file itself throws when it is reached without it.
+const LIVE_PROOF_ONLY =
+  process.env.LIVE_PROOF === '1' ? [] : ['<rootDir>/__tests__/live-api-proof\\.test\\.ts$']
+
 module.exports = {
   preset: 'jest-expo',
   // @app/supabase ships TS SOURCE with NodeNext `.js` relative specifiers
@@ -78,6 +91,8 @@ module.exports = {
     '<rootDir>/src/lib/sse\\.test\\.ts$',
     '<rootDir>/src/features/actions/fuzzyScore\\.test\\.ts$',
     '<rootDir>/src/features/actions/recents\\.test\\.ts$',
+    // The integration lane's suite, outside that lane (LIVE_PROOF_ONLY above).
+    ...LIVE_PROOF_ONLY,
   ],
   // `json` writes coverage/coverage-final.json — the istanbul artifact the
   // diff-coverage step merges with the vitest map (both runners feed one floor).

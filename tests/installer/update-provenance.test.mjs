@@ -689,3 +689,64 @@ test('a --dry-run reports the parked hook exactly as the real run does, and writ
   assert.deepEqual(pick(dry.out), pick(real.out))
   assert.equal(pick(real.out).notes.length, 1)
 })
+
+// The lane self-skips are gone (2.0.11): a kept fork of vitest.config.ts or of the merge
+// gate that LACKS the change disagrees with the files re-planted beside it, so the park says
+// what turns red and how to fix it. A fork that already merged the change gets no sentence.
+// Both park paths carry it: a fork the manifest still records as the original (parkedNote)
+// and a re-recorded fork (the provenance note).
+const LANE_FORKS = [
+  {
+    ip: 'vitest.config.ts',
+    /** @param {string} text */ unmerge: (text) => text.replace("process.env.RLS_SUITE_READY === '1'", 'true'),
+    consequence: /without an RLS_SUITE_READY gate, so `unit` now goes red.*RLS_PROJECTS/,
+  },
+  {
+    ip: '.github/workflows/quality-gate.yml',
+    /** @param {string} text */ unmerge: (text) =>
+      text.replace('run: node tools/check-types-drift.mjs --require-stack', 'run: node tools/check-types-drift.mjs'),
+    consequence: /never runs `node tools\/check-types-drift\.mjs --require-stack`, so the `static` job's types-drift step now FAILS/,
+  },
+]
+const LOCAL_EDIT = '\n# a local edit\n'
+
+for (const { ip, unmerge, consequence } of LANE_FORKS) {
+  /** Notes naming `ip` after an update over a fork whose bytes `edit` makes, re-recorded or not. */
+  const notesFor = async (/** @type {(t: string) => string} */ edit, /** @type {boolean} */ rerecord) => {
+    const dir = await freshInstall('epah-prov-consequence-')
+    const original = read(dir, ip)
+    const forked = edit(original)
+    assert.notEqual(forked, original, `precondition: the edit changes ${ip}`)
+    if (rerecord) recordBytes(dir, ip, forked)
+    else writeFileSync(join(dir, ip), forked)
+    const res = await captureUpdate({ dir, report: 'json' }, { releasedShas: tablesWith({ [ip]: EARLIER }) })
+    return parseReport(res.out).notes.filter((n) => n.includes(ip))
+  }
+
+  test(`a kept ${ip} fork WITHOUT the change names the red and the remedy (re-recorded fork)`, async () => {
+    const notes = await notesFor((t) => `${unmerge(t)}${LOCAL_EDIT}`, true)
+    assert.ok(notes.some((n) => consequence.test(n)), notes.join('\n'))
+  })
+
+  test(`a kept ${ip} fork WITHOUT the change names the red and the remedy (edited, not re-recorded)`, async () => {
+    const notes = await notesFor((t) => `${unmerge(t)}${LOCAL_EDIT}`, false)
+    assert.ok(notes.some((n) => n.includes('has local changes') && consequence.test(n)), notes.join('\n'))
+  })
+
+  test(`a kept ${ip} fork that MERGED the change parks with no lane sentence`, async () => {
+    for (const rerecord of [true, false]) {
+      const notes = await notesFor((t) => `${t}${LOCAL_EDIT}`, rerecord)
+      assert.ok(notes.length > 0, 'the fork still parks')
+      assert.ok(notes.every((n) => !consequence.test(n)), notes.join('\n'))
+    }
+  })
+}
+
+test('a park of any other owned file carries no lane-skip sentence', async () => {
+  const dir = await freshInstall('epah-prov-consequence-')
+  writeFileSync(join(dir, HOOK), FORK)
+  const res = await captureUpdate({ dir, report: 'json' }, { releasedShas: tablesWith({ [HOOK]: EARLIER }) })
+  const notes = parseReport(res.out).notes.filter((n) => n.includes(HOOK))
+  assert.ok(notes.length > 0, res.out)
+  assert.ok(notes.every((n) => !/now goes red|now FAILS/.test(n)), notes.join('\n'))
+})

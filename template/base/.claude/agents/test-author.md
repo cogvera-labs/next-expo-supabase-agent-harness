@@ -53,7 +53,8 @@ Coverage you must produce per slice:
      Class-A mobile write and a web Server Action take: two tenants created via the
      admin API sign in for real JWTs, then positive control → cross-read empty set →
      cross-delete zero → smuggled-owner INSERT rejected by `WITH CHECK` → anon reads
-     zero. It self-skips unless `RLS_SUITE_READY=1` and FAILS CLOSED in CI. Test
+     zero. It runs only through `run-rls.mjs` (vitest's `rls` project exists only
+     under `RLS_SUITE_READY=1`), never skips, and FAILS CLOSED in CI. Test
      bodies and `db-context.ts` are editable; `tests/rls/run-rls.mjs` is
      write-guard-protected — never touch it.
 

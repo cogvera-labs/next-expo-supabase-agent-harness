@@ -10,8 +10,9 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 export const RLS_SUITE_READY = process.env['RLS_SUITE_READY'] === '1'
 
 // Populated by tests/rls/run-rls.mjs from `supabase status` — NEVER committed (the
-// local keys are JWT-shaped and the hygiene gate reds a literal one). Absent => the
-// suite self-skips, so a bare `vitest run` never reaches for the network.
+// local keys are JWT-shaped and the hygiene gate reds a literal one). A bare `vitest run`
+// never reaches for the network: without RLS_SUITE_READY=1 vitest.config.ts defines no `rls`
+// project, and a suite file reached any other way throws rather than skipping.
 const apiUrl = process.env['SUPABASE_URL'] ?? ''
 const anonKey = process.env['SUPABASE_ANON_KEY'] ?? ''
 const serviceRoleKey = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? ''

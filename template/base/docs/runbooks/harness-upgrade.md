@@ -4969,6 +4969,150 @@ From 2.0.7 or earlier, read the 2.0.8 section's `tools/eol.json` re-reviewed fir
 refreshed register no longer lists `react-native` 0.85. From 2.0.3 or earlier, read the
 2.0.4 section's as well: it has no `uuid` row.
 
+## 2.0.11 — a patch: no lane skips a check another lane owns
+
+**No ramp here applies to any install.** 2.0.11 opens no ramp and moves no deadline. The
+population 2.0.0 reds is restated in this release's record, and the 1.1.0 and 2.0.0 sections
+above are still the sweep for an install below 1.1.0.
+
+**What changed.** Through 2.0.10 three checks self-skipped outside the lane that owns them,
+on GitHub as well as locally: the three `tests/rls` suites in every `vitest run` (3 skipped
+files), the live API proof in every jest run (1 skipped suite), and `types-drift` in CI's
+`static` job (`SKIPPED`). Now each runs only in its own lane and FAILS there when a
+prerequisite is missing; `static` hands `types-drift` to `runtime-rls`
+(`types-drift: HANDED OFF — …`) only when the workflow text proves that job cannot be
+skipped. An unmodified install upgrades green once it applies the one seeded fix `update`
+names, the tRPC client below. These are the reds an install can meet, and what to do about
+each.
+
+**What `update` plants.** Owned and re-planted when unmodified: `vitest.config.ts`, the three
+`tests/rls/*.test.ts` suites, `tools/check-types-drift.mjs`, the new
+`tools/lib/lane-handoff.mjs`, `.github/workflows/quality-gate.yml`,
+`tools/check-contract-drift.mjs`, `tools/check-styleguide-manifest.mjs`,
+`tools/lib/maestro-flows.mjs`, `tools/lib/planted-shas.json`, the docs, this runbook and the
+hooks under `.claude/hooks/` (their version stamps). Seeded, so `update` changes none of
+them: `apps/mobile/jest.config.js`, `apps/mobile/__tests__/live-api-proof.test.ts`,
+`tests/rls/db-context.ts` (its `RLS_SUITE_READY` export stays, so old and new suites both
+import it), `tools/test-quality-allow.json`, `apps/mobile/src/lib/trpc/client.ts`,
+`apps/mobile/src/lib/perf-probes.ts` and its test, `package.json` and
+`pnpm-workspace.yaml`.
+
+### The tRPC client turns `lint` red once the lockfile takes `@trpc/client` 11.35.0
+
+`@trpc/client` 11.35.0 (2026-11-30) deprecated passing the router's type as
+`createTRPCClient`'s type argument; v12 removes it. Every earlier release's seeded
+`apps/mobile/src/lib/trpc/client.ts` uses that form, and the seeded `^11.8.1` range admits
+11.35.0, so `lint` reds the file with "`createTRPCClient` is deprecated" as soon as your
+lockfile resolves it, whether or not you upgrade the harness. `update` names it
+(`SEEDED SOURCE FIX (2.0.11 · gate lint)`), parks it at
+`.harness/pending/source-fixes.json`, and `doctor` reports it until the old call is gone.
+Remedy, in this order:
+
+1. If your lockfile resolves `@trpc/client` below 11.33.0, raise both `@trpc/client` and
+   `@trpc/server` in `pnpm-workspace.yaml` to `^11.33.0`, the release that added
+   `routerType`, and run `pnpm install`.
+2. Pull the corrected client:
+
+   ```
+   node <harness>/installer/cli.mjs update --refresh-seeded apps/mobile/src/lib/trpc/client.ts
+   ```
+
+   An untouched copy is overwritten; an edited one is parked beside it. By hand, the change
+   is two lines: import `routerType` from `@trpc/client`, and replace
+   `createTRPCClient<AppRouter>({` with `createTRPCClient({ router: routerType<AppRouter>(),`.
+
+### `contracts` or `styleguide` names a missing `tsx`
+
+Both gates run their regen-diffs through `pnpm exec tsx`, which looks in the workspace
+root's `node_modules/.bin`, and before 2.0.11 the root `package.json` did not declare
+`tsx`. A `--frozen-lockfile` install into an empty `node_modules`, CI's shape, can then
+link no root `tsx`; through 2.0.10 both gates reported that as a stale inventory or drifted
+adapters. They now say "tsx is not installed at the workspace root". Remedy: add
+`"tsx": "catalog:"` to the root `devDependencies`, run `pnpm install`, and commit
+`pnpm-lock.yaml`. `tsx` is already in your catalog.
+
+### Optional: the perf harness's median frame window
+
+The perf harness screen now reports the median dropped-frame count over `runs` windows
+instead of one 30-frame window, which a single emulator stall could push past the cap. The
+cap in `tools/interaction-budget.json` is unchanged. `apps/mobile/src/lib/perf-probes.ts` is
+seeded, so your copy keeps the single window and nothing turns red. If your device lane
+reds on `droppedFrames` intermittently, pull the file and its test:
+
+```
+node <harness>/installer/cli.mjs update --refresh-seeded apps/mobile/src/lib/perf-probes.ts apps/mobile/src/lib/perf-probes.test.ts
+```
+
+### A forked `vitest.config.ts` turns `unit` red
+
+If you kept your own `vitest.config.ts`, `update` parks the new one at
+`.harness/pending/vitest.config.ts` and its note says so. The re-planted `tests/rls` suites
+throw when they are collected without `RLS_SUITE_READY=1`; your config still defines the
+`rls` project unconditionally, so a bare `vitest run` collects them and `unit` fails with
+"…runs only through `node tests/rls/run-rls.mjs`… It never skips." Remedy: replace your
+`rls` project entry with the parked copy's `RLS_PROJECTS`, the project defined only when
+`process.env.RLS_SUITE_READY === '1'`, spread at the end of `projects`. `run-rls.mjs` already
+sets the variable.
+
+### A customised `quality-gate.yml` turns `static` red
+
+If you kept your own merge gate, `update` parks the new one and its note says so. With no
+stack in `static`, `types-drift` now FAILS with "no lane provably takes the check over",
+followed by what is missing. Remedy: in the job that starts the stack (`runtime-rls`), run
+`node tools/check-types-drift.mjs --require-stack` as a step after `supabase start`. Neither
+step may carry `continue-on-error`, a `working-directory`, a shell other than bash, an
+`env:`, or any condition except `steps.reuse.outputs.hit != 'true'`. The job may carry no
+`if:`, no `needs:`, no `strategy:`, no `defaults:`, no `env:` and no `continue-on-error`,
+and its `reuse` step must run exactly `node tools/ci/lane-reuse.mjs --job "<its name:>"`.
+The workflow must run on every pull request with no filter and set no top-level `env:`. The
+`if: always()` gate summary must list the job in its `needs:`, and its summary step must be
+able to go red: the shipped `node tools/ci/summarize-gate.mjs 2>&1 | tee -a
+"$GITHUB_STEP_SUMMARY"` holds only under `shell: bash` (the shipped workflow's
+`defaults:`), with no `if:`, `continue-on-error` or `|| true`. `tools/lib/lane-handoff.mjs`
+lists the same conditions, and the FAIL names each one your file misses.
+
+### An install with no committed type mirror turns `runtime-rls` red
+
+`packages/platform/supabase/src/database.types.ts` is seeded and never planted by `update`.
+Through 2.0.10, a missing mirror made `types-drift` skip in `runtime-rls`. With
+`--require-stack` it is a red. Remedy: `pnpm db:up && pnpm db:types`, then commit the file.
+
+### Refresh the live API proof and its jest config TOGETHER
+
+`update` leaves both seeded files alone, so an existing install keeps the 2.0.10 pair and
+its skipped suite, and nothing turns red. If you refresh only
+`apps/mobile/__tests__/live-api-proof.test.ts`, the new suite throws without
+`LIVE_PROOF=1`, your old `jest.config.js` still collects it everywhere, and `unit`
+(mobile-unit) and `e2e-fast` go red. Remedy: refresh both in one run,
+
+```
+node <harness>/installer/cli.mjs update --refresh-seeded apps/mobile/jest.config.js apps/mobile/__tests__/live-api-proof.test.ts
+```
+
+or merge the parked copies, or add the `LIVE_PROOF_ONLY` ignore from the new
+`jest.config.js` to yours by hand.
+
+### Delete the two stale `tools/test-quality-allow.json` rows
+
+The file is seeded, so your copy keeps two rows that excused the old self-skips:
+
+```
+tests/rls/cross-tenant-isolation.test.ts::cross-tenant isolation via the Supabase client (skipped: no local stack)
+tests/rls/resource-limits.test.ts::per-role resource ceilings (skipped: no local stack)
+```
+
+They match nothing in the new suites, so test-quality ignores them. But while they stay, a
+`describe.skip` with either title would pass the gate. Delete both rows. If you kept a fork of
+either suite that still has that `describe.skip`, merge the new suite first: once the rows
+are gone, test-quality reds the skip.
+
+### `validate --ci-parity` names the hand-off
+
+With no local stack, the run now closes with
+`types-drift: no running supabase stack (…); handed off to .github/workflows/quality-gate.yml#runtime-rls`
+instead of "no gate reported a missing prerequisite". The drift was not checked in that
+run, and the line says where it is. Nothing to fix.
+
 ## RECOVERY — when an `update` is interrupted or fails
 
 Every real `update` (0.9.0+) records the pre-update state of every path it

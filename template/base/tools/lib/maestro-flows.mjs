@@ -119,7 +119,7 @@ export function buildRouteFlowYaml(
  * The perf-harness journey: deep-link into the dev measurement screen with the caps
  * from tools/interaction-budget.json riding the query string, then wait for the
  * self-measured `perf-pass` leaf marker. The timeout is generous — the screen runs
- * `runs` iterations of two latency probes plus a frame window before it verdicts.
+ * `runs` iterations of two latency probes plus `runs` frame windows before it verdicts.
  * @param {{ appId: string, scheme: string }} identity
  * @param {{ tabSwitchMs: number, actionsOpenMs: number, frameDropMax: number, runs: number }} budgets
  * @returns {string}

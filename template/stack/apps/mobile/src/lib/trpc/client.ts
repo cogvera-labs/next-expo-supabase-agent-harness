@@ -11,7 +11,7 @@
 // devDependency, consumed import type only; the reversibility wall lives there)
 import type { AppRouter } from '@app/api'
 import type { Client } from '@app/supabase/client'
-import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { createTRPCClient, httpBatchLink, routerType } from '@trpc/client'
 import Constants from 'expo-constants'
 
 // ---------------------------------------------------------------------------
@@ -87,7 +87,10 @@ function trpcEndpoint(): string {
  * serializable union on the wire.
  */
 export function createApiClient(supabase: Client) {
-  return createTRPCClient<AppRouter>({
+  // The router's type travels as an option (@trpc/client >= 11.33.0). 11.35.0 deprecated
+  // passing it as createTRPCClient's type argument, and v12 removes that form.
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpBatchLink({
         url: trpcEndpoint(),

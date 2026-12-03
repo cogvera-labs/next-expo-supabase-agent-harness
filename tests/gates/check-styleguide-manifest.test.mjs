@@ -110,6 +110,20 @@ test('GREEN — vocabulary + policy + clean sources pass; regen-diff skips LOUDL
   assert.match(r.stdout, /regen-diff SKIPPED locally/)
 })
 
+// 2.0.11: a frozen-lockfile install links no hoisted tsx at the root, and `pnpm --silent exec`
+// hid "Command tsx not found", so the gate reported drifted adapters. A failed regen run with no
+// root tsx names the missing tool instead.
+test('RED — installed, but no tsx at the workspace root: the regen-diff names tsx, not drift', () => {
+  for (const env of [{}, { CI: 'true' }]) {
+    const dir = scaffold()
+    mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true })
+    const r = run(dir, env)
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /tsx is not installed at the workspace root/)
+    assert.doesNotMatch(r.stderr, /drifted from the TypeScript source/)
+  }
+})
+
 test('RED — in CI the install-less regen-diff fails CLOSED, and under the CI posture it leaves one record naming the gate', () => {
   const ci = run(scaffold(), { CI: 'true' })
   assert.equal(ci.status, 1, ci.stdout + ci.stderr)
