@@ -458,6 +458,25 @@ test('2.0.0 — the hop from 1.1.0 has a reviewed sweep posture, and a hop from 
   assert.equal(across.adopt.filter((p) => p === 'tools/eol.json').length, 2, 'both re-dates park the same path')
 })
 
+// ── 2.0.11: the tRPC client's upstream deprecation parks one seeded fix ──
+test('2.0.11 — the hop from 2.0.10 adopts the migrated tRPC client, and a swept v0.3.0 leg adopts it too', () => {
+  // The 2.0.11 record's seededSourceFixes set names apps/mobile/src/lib/trpc/client.ts, so
+  // computeSweepSet throws until SWEEPS carries a '2.0.11' entry. The entry is empty: the
+  // derived pass adopting HEAD's copy is the whole remedy.
+  const fixes = MIGRATIONS['2.0.11'].seededSourceFixes ?? []
+  assert.deepEqual(
+    fixes.flatMap((f) => f.paths ?? []),
+    ['apps/mobile/src/lib/trpc/client.ts'],
+    'the 2.0.11 record parks exactly the tRPC client',
+  )
+  assert.doesNotThrow(() => computeSweepSet(MIGRATIONS, '2.0.10', '2.0.11'))
+  const own = computeSweepSet(MIGRATIONS, '2.0.10', '2.0.11')
+  assert.deepEqual(own.adopt, ['apps/mobile/src/lib/trpc/client.ts'])
+  assert.equal(own.grantDoctrine, false)
+  assert.deepEqual(own.tomlSectionAppends, [])
+  assert.ok(computeSweepSet(MIGRATIONS, '0.3.0', '2.0.11').adopt.includes('apps/mobile/src/lib/trpc/client.ts'))
+})
+
 test('nextMigrationStamp sorts after every migration the install has, and doctrineMigration carries the adr marker', () => {
   assert.equal(
     nextMigrationStamp(['20260101000000_a.sql', '20260203000100_b.sql', 'README.md', 'x_c.sql']),
