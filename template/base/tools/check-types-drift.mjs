@@ -9,11 +9,24 @@
 // and are re-parsed against zod at the exit, so a stale .d.ts can never license skipping
 // that parse). The generated file earns its keep HERE instead — as a CI drift assertion.
 //
-// A LIVE-STACK gate: it SKIPS LOUDLY (exit 0) when no supabase CLI or running stack is
-// present — in the main chain and on a laptop alike — because its fail-closed enforcement
-// is the CI lane that brings the stack up (never a general run with no database). Once a
-// stack IS up, a `gen types` failure or a real drift is a hard red. The committed mirror
-// is opt-in (`pnpm db:types` writes it); until it exists there is nothing to diff.
+// A LIVE-STACK gate. Once a stack IS up, a `gen types` failure or a real drift is a hard red.
+// When it cannot check — no supabase CLI, no running stack, or no committed mirror yet (the
+// mirror is opt-in: `pnpm db:types` writes it) — the verdict depends on where it runs:
+//   - `--require-stack` (CI's runtime-rls job, which starts the stack first): FAIL. This is
+//     the lane that enforces the gate, so a missing prerequisite there is a red, never a skip.
+//   - CI's posture otherwise (CI=true or HARNESS_REQUIRE_TOOLCHAINS=1: the `static` job, and
+//     `validate --ci-parity`): HAND OFF. It reads .github/workflows and passes only when the
+//     workflow text proves a job that cannot be skipped starts the stack and then runs this
+//     gate with `--require-stack` (lib/lane-handoff.mjs lists what "cannot be skipped"
+//     means); otherwise it FAILS, naming what is missing. It prints
+//     `types-drift: HANDED OFF — …` naming that job, never SKIPPED.
+//   In both CI legs the missing prerequisite is recorded (noteMissingPrerequisite), so
+//   `validate --ci-parity` closes by naming it, and a hand-off reads as one: this lane did
+//   not check the drift.
+//   - a laptop (neither): SKIP LOUDLY, as before.
+// Through 2.0.10 every one of those cases printed SKIPPED in every posture, so CI's static
+// floor always carried one skip, and nothing checked that the lane it pointed to existed or
+// could not skip in turn.
 //
 // WHICH CLI (1.0.4). Its remedy, `pnpm db:types`, and every CI job run the catalog-pinned
 // CLI in node_modules/.bin, and different CLI versions generate different types. Through
@@ -25,9 +38,15 @@
 // SOURCE: docs/harness/README.md (types-drift gate: the generated types are the schema
 // mirror, so drift means a stale schema view); https://supabase.com/docs/guides/api/rest/generating-types
 import { execSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import process from 'node:process'
-import { fail, ok, runCmd } from './lib/gate.mjs'
+// A NAMESPACE import for `noteMissingPrerequisite` alone, as check-version-sync.mjs does: an
+// install whose tools/lib/gate.mjs is a parked fork from before 1.0.4 has no such export, and a
+// named import would fail this gate at link time. Over that fork the record is lost and the
+// verdict is unchanged.
+import * as gateLib from './lib/gate.mjs'
+import { fail, inCI, ok, runCmd } from './lib/gate.mjs'
+import { provenHandOff } from './lib/lane-handoff.mjs'
 import { supabaseCli } from './lib/supabase-cli.mjs'
 
 const GATE = 'types-drift'
@@ -35,8 +54,59 @@ const COMMITTED = 'packages/platform/supabase/src/database.types.ts'
 const GEN = 'supabase gen types typescript --local --schema public'
 // The mirror is read from the working directory, so the CLI is resolved from it too.
 const { env: cliEnv } = supabaseCli(process.cwd(), process.env, process.platform)
+// The enforcing lane's invocation, and the step that must precede it in the same job.
+const REQUIRE_STACK = process.argv.slice(2).includes('--require-stack')
+const ENFORCING_RUN = 'node tools/check-types-drift.mjs --require-stack'
+const STACK_START = 'supabase start'
+const WORKFLOWS = '.github/workflows'
 
-function skip(reason) {
+/** Every workflow under .github/workflows, sorted; none (or no directory) is an empty list. */
+function readWorkflows() {
+  let names = []
+  try {
+    names = readdirSync(WORKFLOWS)
+      .filter((f) => /\.ya?ml$/.test(f))
+      .sort()
+  } catch {
+    return []
+  }
+  return names.map((f) => ({
+    file: `${WORKFLOWS}/${f}`,
+    text: readFileSync(`${WORKFLOWS}/${f}`, 'utf8'),
+  }))
+}
+
+/**
+ * The gate cannot check here: a red in the enforcing lane, a proven hand-off (or a red) under
+ * CI's posture, a loud skip on a laptop. See the header.
+ * @param {string} reason @param {string} remedy @returns {never}
+ */
+function cannotCheck(reason, remedy) {
+  if (REQUIRE_STACK) {
+    gateLib.noteMissingPrerequisite?.(GATE, reason)
+    fail(
+      GATE,
+      `${reason}, and this is the lane that enforces types-drift (\`--require-stack\`), so that is a red, never a skip. ${remedy}`,
+    )
+  }
+  if (inCI()) {
+    const { lane, problems } = provenHandOff(readWorkflows(), {
+      command: ENFORCING_RUN,
+      after: STACK_START,
+    })
+    if (lane === null) {
+      gateLib.noteMissingPrerequisite?.(GATE, reason)
+      fail(
+        GATE,
+        `${reason}, CI's posture allows no skip, and no lane provably takes the check over:\n  - ${problems.join('\n  - ')}\n  A job that cannot be skipped must run \`${STACK_START}\` and then \`${ENFORCING_RUN}\` as steps (quality-gate.yml's runtime-rls job ships that way; tools/lib/lane-handoff.mjs lists the conditions).`,
+      )
+    }
+    gateLib.noteMissingPrerequisite?.(GATE, `${reason}; handed off to ${lane}`)
+    console.log(
+      `${GATE}: HANDED OFF — ${reason} in this lane; the check runs fail-closed in ${lane}, which starts the stack and then runs \`${ENFORCING_RUN}\` (proven from the workflow text). A hand-off names where the verdict is; it is not a pass of this lane.`,
+    )
+    process.exit(0)
+  }
   console.log(
     `${GATE}: SKIPPED — ${reason} (enforced in the CI supabase lane; a skip is not a pass)`,
   )
@@ -54,15 +124,19 @@ function available(cmd) {
   }
 }
 
-// Skip only when there is genuinely no stack to compare against. Once a stack IS up a
-// `gen types` failure is a REAL failure (below), never swallowed as a skip.
+// Only when there is genuinely no stack to compare against. Once a stack IS up a `gen types`
+// failure is a REAL failure (below), never swallowed as a skip.
 if (!available('supabase --version') || !available('supabase status')) {
-  skip('no running supabase stack (`pnpm db:up`)')
+  cannotCheck(
+    'no running supabase stack (`pnpm db:up`)',
+    'Start it (`pnpm db:up`) before this step.',
+  )
 }
 
 if (!existsSync(COMMITTED)) {
-  skip(
+  cannotCheck(
     `${COMMITTED} not generated yet — run \`pnpm db:types\` to commit the mirror and enable drift detection`,
+    'Commit the mirror `pnpm db:types` writes.',
   )
 }
 

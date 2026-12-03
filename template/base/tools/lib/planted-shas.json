@@ -356,6 +356,9 @@
     ],
     "tools/test-quality-allow.json": [
       {
+        "sha256": "029adc2be69db8f8281d6dc20d72f903065b710ca0696a131a36092d135e0a80"
+      },
+      {
         "sha256": "96ab674df1db9e0497a065be36de986eb0fd6461731392bd2ed7175ecb736741"
       },
       {

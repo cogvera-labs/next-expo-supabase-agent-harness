@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 
 // Root Vitest config (BUILD-SPEC §Vitest). Three projects:
 //   unit-node: packages/** (contracts, api, design-tokens, platform/*, verticals/*)
-//              + an explicit FILE LIST of pure apps/mobile modules, plain node env.
+//              + the pure apps/mobile suites (MOBILE_SUITES, derived below), plain node env.
 //   web-unit:  apps/web/__tests__/** — declared by REFERENCE to apps/web/vitest.config.ts
 //              rather than inlined here, and that is not a style choice: the web project
 //              needs an `esbuild.jsx` override (tsconfig sets `jsx: "preserve"` because
@@ -16,10 +16,14 @@ import { defineConfig } from 'vitest/config'
 //              0.4.0 closes the enforcement tier this project's absence used to declare;
 //              see docs/harness/enforcement-tiers.md for what is still tiered (apps/web's
 //              app/ directory, whose compensating control is the web-e2e browser lane).
-//   rls:       tests/rls/** — the isolation suite. It self-skips politely unless
-//              RLS_SUITE_READY=1, which only `node tests/rls/run-rls.mjs` sets after
-//              fresh-applying migrations to a real Postgres (and which FAILS CLOSED
-//              in CI). Plain `vitest run` therefore stays green without a database.
+//   rls:       tests/rls/** — the isolation suite, against a live stack. A project ONLY
+//              when RLS_SUITE_READY=1, which only `node tests/rls/run-rls.mjs` sets, once
+//              `supabase status` answered (the runner FAILS CLOSED in CI without a stack).
+//              Plain `vitest run` — the `unit` Stop step, CI's `unit` job —
+//              therefore never collects tests/rls, and a tests/rls file reached any other
+//              way throws: it fails, it never skips. Through 2.0.10 the project was always
+//              here and its three files self-skipped, so every green unit run reported
+//              3 skipped files for a suite that lane never owned (RLS_PROJECTS below).
 // apps/mobile component/screen tests are NOT a vitest project: react-native code
 // does not run under vitest without a fragile transform pipeline, so they run
 // under jest-expo (the mobile-unit step in tools/harness.config.mjs). The PURE
@@ -177,6 +181,15 @@ const PER_FILE_FLOORS = {
   lines: 50,
 }
 
+// The rls project exists only for the RLS runner's own run (see the header). Keyed on the
+// variable the runner already hands vitest, so `node tests/rls/run-rls.mjs` and a direct
+// `RLS_SUITE_READY=1 … vitest run tests/rls/<file>` against a running stack both still reach
+// it, and nothing else does: `vitest run tests/rls` without it finds no test file and exits 1.
+const RLS_PROJECTS =
+  process.env.RLS_SUITE_READY === '1'
+    ? [{ test: { name: 'rls', environment: 'node' as const, include: ['tests/rls/**/*.test.ts'] } }]
+    : []
+
 export default defineConfig({
   test: {
     coverage: {
@@ -271,13 +284,7 @@ export default defineConfig({
       // inline `test:` entry has no way to express, and referencing the file is what keeps
       // `pnpm test` and `pnpm --filter web test` running the same project.
       './apps/web/vitest.config.ts',
-      {
-        test: {
-          name: 'rls',
-          environment: 'node',
-          include: ['tests/rls/**/*.test.ts'],
-        },
-      },
+      ...RLS_PROJECTS,
     ],
   },
 })

@@ -357,7 +357,8 @@ function liveProofEnvGroups() {
   const groups = [...read(LIVE_PROOF_SUITE).matchAll(/requireEnv\(([^)]*)\)/g)]
     .map((m) => [...m[1].matchAll(/'([A-Z][A-Z0-9_]*)'/g)].map((n) => n[1]))
     .filter((names) => names.length > 0)
-  // The suite is describe.skip unless LIVE_PROOF=1: a job that runs it without that runs nothing.
+  // jest collects the suite only under LIVE_PROOF=1 (apps/mobile/jest.config.js): a job that
+  // runs it without that finds no test and fails, so the variable is required like the rest.
   return [['LIVE_PROOF'], ...groups]
 }
 

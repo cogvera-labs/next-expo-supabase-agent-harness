@@ -47,6 +47,37 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [Unreleased]
+
+**No lane skips a check another lane owns.** Through 2.0.10, an unmodified install could not
+reach zero skipped tests. On every run, including GitHub's `unit` and `static` jobs:
+- vitest collected the three `tests/rls` suites and skipped them (3 skipped files), because
+  the `rls` project was always defined;
+- jest collected the live API proof as `LIVE ? describe : describe.skip` (1 skipped suite);
+- `types-drift` printed `SKIPPED` in `static`, and nothing checked the lane it named.
+
+Now each suite is collected only in its own lane:
+- vitest defines `rls` only under `RLS_SUITE_READY=1`, which `run-rls.mjs` sets;
+- jest collects the live proof only under `LIVE_PROOF=1`;
+- reached any other way, a suite throws.
+
+`types-drift` takes `--require-stack` in `runtime-rls`, where a missing stack or mirror is a
+FAIL. In CI's posture otherwise it HANDS OFF, recording the missing prerequisite, and only
+when the new `tools/lib/lane-handoff.mjs` proves from the workflow text that the enforcing
+job cannot be skipped and that the required gate summary waiting on it can go red. On a
+laptop it still skips. `check-test-quality` drops the two
+allowlist rows the old skips needed. When `update` keeps a fork of `vitest.config.ts` or
+`quality-gate.yml` that lacks the change, its park note says what turns red and how to fix
+it.
+
+**Upgrade reds**, each with its remedy in docs/runbooks/harness-upgrade.md:
+- a forked `vitest.config.ts` (`unit`);
+- a customised `quality-gate.yml` without `--require-stack` (`static`);
+- no committed `database.types.ts` (`runtime-rls`);
+- `live-api-proof.test.ts` refreshed without `jest.config.js` (`unit`, `e2e-fast`).
+
+Delete the two stale `tools/test-quality-allow.json` rows by hand.
+
 ## [2.0.10] — 2026-11-21
 
 **A patch: a new project's Android app builds again.** `react-native-reanimated` 4.8.0,

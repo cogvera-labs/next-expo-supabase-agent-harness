@@ -259,16 +259,52 @@ export function demoReleased({ tables, installPath, toVersion = installerVersion
 // The park sentence for a file kept because of LOCAL CHANGES (or, under --refresh-seeded,
 // because no install record proves it untouched). One wording, shared by the sweep and
 // --refresh-seeded, pushed where the park is decided.
-/** @param {string} ip */
-export function parkedNote(ip) {
-  return `${ip} has local changes — kept; the current template version is parked at ${join('.harness', 'pending', ip)} (merge by hand, or re-run with --force)`
+/** @param {string} ip @param {Buffer | string | null} [current] the kept bytes, when the caller has them */
+export function parkedNote(ip, current = null) {
+  return `${ip} has local changes — kept; the current template version is parked at ${join('.harness', 'pending', ip)} (merge by hand, or re-run with --force)${parkConsequence(ip, current)}`
+}
+
+// What keeping your copy of one of these OWNED files costs once the lane self-skips are
+// gone, said where the park is reported: the files beside it are re-planted anyway, and an
+// old copy no longer agrees with them, so the first red would otherwise arrive with no
+// pointer. Each entry says only when the kept bytes LACK the change (`merged` false): a
+// fork that already merged it gets no sentence. docs/runbooks/harness-upgrade.md has the same
+// remedies.
+/** @type {Map<string, { merged: (text: string) => boolean, note: string }>} */
+const PARK_CONSEQUENCES = new Map([
+  [
+    'vitest.config.ts',
+    {
+      // The rls project gated on the variable run-rls.mjs sets (RLS_PROJECTS in the template).
+      merged: (text) => /process\.env(?:\.RLS_SUITE_READY|\[['"]RLS_SUITE_READY['"]\])/.test(text),
+      note: 'Your copy defines the `rls` project without an RLS_SUITE_READY gate, so `unit` now goes red: the re-planted tests/rls/*.test.ts throw instead of self-skipping when vitest collects them without RLS_SUITE_READY=1. Define the project only under RLS_SUITE_READY=1, as the parked copy does (RLS_PROJECTS).',
+    },
+  ],
+  [
+    '.github/workflows/quality-gate.yml',
+    {
+      merged: (text) => text.includes('node tools/check-types-drift.mjs --require-stack'),
+      note: "Your copy never runs `node tools/check-types-drift.mjs --require-stack`, so the `static` job's types-drift step now FAILS: it hands the check off only to a job that runs it with that flag after `supabase start`. Add the flag to runtime-rls's step, as the parked copy does.",
+    },
+  ],
+])
+
+/**
+ * The sentence a park of `ip` adds, or '' (another path, a fork that merged the change, or
+ * bytes this call was not given).
+ * @param {string} ip @param {Buffer | string | null} current the kept bytes
+ */
+function parkConsequence(ip, current) {
+  const entry = PARK_CONSEQUENCES.get(ip)
+  if (entry === undefined || current === null) return ''
+  return entry.merged(String(current)) ? '' : `. ${entry.note}`
 }
 
 // The park sentence for an owned file with NO manifest record whose bytes no release
 // shipped (1.0.4). parkedNote's shape, and the three ways out.
 /** @param {string} ip */
-function unrecordedNote(ip) {
-  return `${ip} has no manifest record and its bytes match no release of this harness — kept; the incoming version is parked at ${join('.harness', 'pending', ip)} (merge it and record its sha, delete yours and re-run update, or re-run with --force)`
+function unrecordedNote(ip, current) {
+  return `${ip} has no manifest record and its bytes match no release of this harness — kept; the incoming version is parked at ${join('.harness', 'pending', ip)} (merge it and record its sha, delete yours and re-run update, or re-run with --force)${parkConsequence(ip, current)}`
 }
 
 /**
@@ -284,13 +320,13 @@ function unrecordedNote(ip) {
  *     as `enable` and --refresh-seeded already do.
  * Module-level so createProvenance stays under the complexity ceiling.
  *
- * @param {{ ip: string, released: boolean, force: boolean, report: { notes: string[] } }} args
+ * @param {{ ip: string, current: Buffer | string | null, released: boolean, force: boolean, report: { notes: string[] } }} args
  * @returns {'update-clean' | 'force-overwrite' | 'park'}
  */
-function classifyUnrecorded({ ip, released, force, report }) {
+function classifyUnrecorded({ ip, current, released, force, report }) {
   if (released) return 'update-clean'
   if (force) return 'force-overwrite'
-  report.notes.push(unrecordedNote(ip))
+  report.notes.push(unrecordedNote(ip, current))
   return 'park'
 }
 
@@ -329,15 +365,15 @@ export function createProvenance({ tables, manifest, report, toVersion = install
   /** @param {string} installPath @param {Buffer | string | null} current */
   const released = (installPath, current) => releasedAnywhere({ tables, toVersion, installPath, current, answers })
 
-  /** @param {string} ip @param {Verdict} verdict */
-  const forkNote = (ip, verdict) => {
+  /** @param {string} ip @param {Verdict} verdict @param {Buffer | string | null} current */
+  const forkNote = (ip, verdict, current) => {
     const pending = join('.harness', 'pending', ip)
     const what =
       verdict.kind === 'older-release'
         ? `the recorded sha matches release ${verdict.version}, older than this install (${fromVersion}) — kept as a deliberate pin`
         : 'the recorded sha matches no release of this harness — a local fork, kept'
     report.notes.push(
-      `${ip}: ${what}. The incoming version is parked at ${pending} (merge it by hand; --force discards yours)`,
+      `${ip}: ${what}. The incoming version is parked at ${pending} (merge it by hand; --force discards yours)${parkConsequence(ip, current)}`,
     )
   }
 
@@ -364,11 +400,11 @@ export function createProvenance({ tables, manifest, report, toVersion = install
      */
     classifyOwned({ ip, current, recorded, incoming, force = false, entry, explicit = false, owned = true }) {
       const kind = classifyDrift({ current, recordedSha: recorded?.sha256, incoming, force })
-      if (kind === 'park') report.notes.push(parkedNote(ip))
+      if (kind === 'park') report.notes.push(parkedNote(ip, current))
       if (kind !== 'update-clean' || !owned) return kind
       // No record (an empty sha included, as classifyDrift reads it): the bytes on disk are
       // the only evidence. `current` is non-null here — a missing file classified `create`.
-      if (!recorded?.sha256) return classifyUnrecorded({ ip, released: released(ip, current), force, report })
+      if (!recorded?.sha256) return classifyUnrecorded({ ip, current, released: released(ip, current), force, report })
       const verdict = judge(ip, recorded.sha256, current)
       if (verdict.kind === 'released' || verdict.kind === 'derived') return kind
       if (verdict.kind === 'unverifiable') {
@@ -380,7 +416,7 @@ export function createProvenance({ tables, manifest, report, toVersion = install
         keptForks.push(ip)
         return 'skip-same'
       }
-      forkNote(ip, verdict)
+      forkNote(ip, verdict, current)
       return 'park'
     },
 

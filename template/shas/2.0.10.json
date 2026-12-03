@@ -56,6 +56,9 @@
     ],
     ".claude/agents/test-author.md": [
       {
+        "sha256": "095d6f44b2c178ac3c43d26075184cf7ce1fb1dfa31f543a42687ce350756242"
+      },
+      {
         "sha256": "46c7fd572061805bdf5ea83ecb51b3553f69a0c9389d917b745765262c41fb5b"
       }
     ],
@@ -236,6 +239,9 @@
       }
     ],
     ".claude/skills/authoring-vertical-slice/references/tests.md": [
+      {
+        "sha256": "2cea82ed0d837285264b4f350efe3a2dd067af893bd70bbed568c2c1e8307f28"
+      },
       {
         "sha256": "c93b73d2c649b613823457264059beb4902eb1fc10ff2a9b7cc8e5799da9e36e"
       }
@@ -560,6 +566,15 @@
             "DEFAULT_BRANCH"
           ]
         ]
+      },
+      {
+        "sha256": "58906d2a854c4f1991b34801377c62565be944f7b5954cc0252c4d867d7a140a",
+        "sites": [
+          [
+            2223,
+            "DEFAULT_BRANCH"
+          ]
+        ]
       }
     ],
     ".github/workflows/release-mobile.yml": [
@@ -715,6 +730,15 @@
     ],
     "docs/harness/README.md": [
       {
+        "sha256": "4f44a30e5ec0673a6809ce1c674cde87a8c6f195821b3fd6eb517255187a657b",
+        "sites": [
+          [
+            21677,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "63f900bc586af2cf76428225494fd80bb092fb741a3ae21a9b262b129473c1ca",
         "sites": [
           [
@@ -739,6 +763,19 @@
           ],
           [
             155990,
+            "SECURITY_TXT_EXPIRES"
+          ]
+        ]
+      },
+      {
+        "sha256": "eea508ea43199ffaff7dbb47b278acf9ea44316b744013f0fd7c06c080b1c006",
+        "sites": [
+          [
+            29320,
+            "SECURITY_OWNERS"
+          ],
+          [
+            158135,
             "SECURITY_TXT_EXPIRES"
           ]
         ]
@@ -927,6 +964,15 @@
     "docs/runbooks/harness-upgrade.md": [
       {
         "sha256": "7951a70a85887d557cb075127aac5444e1048b991c351a0625bb68eadab2d5fe",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
+        "sha256": "938f6813630f1519c3d65232e6cdd02b48a994fa99d2180e6853eac14db22b49",
         "sites": [
           [
             14122,
@@ -1169,17 +1215,26 @@
     ],
     "tests/rls/auth-trail.test.ts": [
       {
+        "sha256": "0d3380a5742d4a1f0e34c8d76fa080b85748860aab18e5e08be6c218f23276ba"
+      },
+      {
         "sha256": "393d0fa43dcb73d680ed741eccc70efeb9e235ced7ed0517eaa82aed6fb91709"
       }
     ],
     "tests/rls/cross-tenant-isolation.test.ts": [
       {
         "sha256": "0e5ac70a1432986bf52360ab8e330563a5c95b4af2b743c0e5e5de5096dd0a15"
+      },
+      {
+        "sha256": "60b437a4b9df2e1368167fd8702ad80f1a95b967267019a9ccd75c6991c5b696"
       }
     ],
     "tests/rls/resource-limits.test.ts": [
       {
         "sha256": "036c25a2e2d8356d62aecd439eae99c212f5b1604f67a2e5d4a8eabc4878937f"
+      },
+      {
+        "sha256": "fc10285835c98aeb45a8b9104b3a37a13e2a64de65ef19bbd08422ef415a19f6"
       }
     ],
     "tests/rls/run-rls.mjs": [
@@ -1459,6 +1514,9 @@
       }
     ],
     "tools/check-types-drift.mjs": [
+      {
+        "sha256": "04d1c5105fa1b8605f579f1ddf79a9d759f70a400a1149fdbd012b790b300f3f"
+      },
       {
         "sha256": "3617cb9561ed6dbb8cd291f810bb3a5a1adff680faa26c5aa2253ddce39d9cb1"
       }
@@ -1812,6 +1870,11 @@
         "sha256": "0b2b176cdcfb26244c3b77ae3ee54cf3b68ada7f0a9f134844a02676f183c63f"
       }
     ],
+    "tools/lib/lane-handoff.mjs": [
+      {
+        "sha256": "372d56a0573423f797440159bfbb08f9609fa7fa1bf761f7694feda17957fb65"
+      }
+    ],
     "tools/lib/lane-reuse.mjs": [
       {
         "sha256": "d180cc9995ecd2eb45952d9a83280e87ffa01ebc6af90684c8416b1794bcd101"
@@ -1848,6 +1911,9 @@
       }
     ],
     "tools/lib/planted-shas.json": [
+      {
+        "sha256": "4230864ab256b4d60076891ce9bb2539ecced1ddd59875ca63e9281fccd89ac3"
+      },
       {
         "sha256": "a5da6cd0fbc5ad6fd3e7885ca1824f57c80bee0e10265c615d4633074ba3c16f"
       }
@@ -2071,6 +2137,9 @@
     "vitest.config.ts": [
       {
         "sha256": "2bee62514a46eece9fabbdd215b4335ddacf9316b5219f1cf76aca0c2613fc3b"
+      },
+      {
+        "sha256": "f9e6f47e9f622f48652afd9bfeb8ced0aeeb58e14fc153eb63012cbb1eab6439"
       }
     ]
   },
@@ -2324,6 +2393,9 @@
     ],
     "tools/test-quality-allow.json": [
       {
+        "sha256": "029adc2be69db8f8281d6dc20d72f903065b710ca0696a131a36092d135e0a80"
+      },
+      {
         "sha256": "96ab674df1db9e0497a065be36de986eb0fd6461731392bd2ed7175ecb736741"
       }
     ],
@@ -2358,6 +2430,9 @@
       }
     ],
     "apps/mobile/__tests__/live-api-proof.test.ts": [
+      {
+        "sha256": "8f67fa557ce46e9b3e188b420d9e5893f5eeaf20625cfaf448e472d2beec5e76"
+      },
       {
         "sha256": "a8c5646ca11926e309032727187449cc185163051862aae6e080ce3e44fb767e"
       }
@@ -2418,6 +2493,9 @@
       }
     ],
     "apps/mobile/jest.config.js": [
+      {
+        "sha256": "15b9d3a4f85b3b4c2420353017b25fbbee6ffb9a1b4e5364524172250b53b2f9"
+      },
       {
         "sha256": "5dec0880371f72727d28a6e47e6f899e6cb945e8bdda326581a3e3100593b616"
       }
@@ -2904,6 +2982,9 @@
     "tests/rls/db-context.ts": [
       {
         "sha256": "8465f73743241473111d604f9bd24fa453f430724c50d7e9300da6dc81d7b787"
+      },
+      {
+        "sha256": "b8c3af05815306a3b1f93e676ad2d0129de903457d38796b43d3e6d153158b74"
       }
     ],
     "tools/data-flow.json": [

@@ -648,7 +648,7 @@ function refreshSeeded({ targetDir, manifest, entries, answers, paths, opts, rel
     // so this fires only for released bytes or a seeded path: one note per park.
     if (kind === 'update-clean' && !recorded && !opts.force) {
       kind = 'park'
-      report.notes.push(parkedNote(ip))
+      report.notes.push(parkedNote(ip, current))
     }
 
     if (kind === 'create') {

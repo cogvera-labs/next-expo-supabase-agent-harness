@@ -21,9 +21,8 @@ import { execFileSync } from 'node:child_process'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { anonClient, createTenant, RLS_SUITE_READY, serviceClient, type Tenant } from './db-context'
 
-// Read when the suite RUNS, never at module scope: the `rls` vitest project loads this
-// file on every `unit` Stop step, where no URL is set and the suite is skipped, and a
-// module-scope throw would block every turn. There is no fallback URL.
+// Read when the suite RUNS, in its beforeAll, so a runner that dropped the key fails this
+// suite naming it rather than the whole file at import. There is no fallback URL.
 function stackDbUrl(): string {
   const url = process.env['SUPABASE_DB_URL'] ?? ''
   if (url === '') {
@@ -52,7 +51,17 @@ function failureCount(dbUrl: string, userId: string): number {
   return Number.parseInt(out.trim(), 10)
 }
 
-describe.runIf(RLS_SUITE_READY)('the auth event trail (GoTrue → hook → row)', () => {
+// NEVER A SKIP. vitest.config.ts defines the `rls` project only when RLS_SUITE_READY=1,
+// which `node tests/rls/run-rls.mjs` sets once the stack answered, so no other lane collects
+// this file. Reached any other way it FAILS here. Through 2.0.10 it self-skipped instead, and
+// every green unit run counted it as a skipped file.
+if (!RLS_SUITE_READY) {
+  throw new Error(
+    'tests/rls/auth-trail.test.ts runs only through `node tests/rls/run-rls.mjs` (`pnpm test:rls`), which sets RLS_SUITE_READY=1 against a running stack. It never skips.',
+  )
+}
+
+describe('the auth event trail (GoTrue → hook → row)', () => {
   let dbUrl = ''
 
   beforeAll(async () => {

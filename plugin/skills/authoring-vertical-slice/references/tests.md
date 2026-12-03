@@ -8,13 +8,15 @@ denies it (single gate surface).
 
 ## The two unit runners
 
-- The root `vitest.config.ts` defines `unit-node` (`packages/**` plus the PURE mobile modules
-  it lists file-by-file — anything with zero react-native in its import closure) and the rls
-  project.
+- The root `vitest.config.ts` defines `unit-node` (`packages/**` plus the PURE mobile suites,
+  which it DERIVES: every `*.test.ts` under `apps/mobile/src` that imports from `vitest`, so
+  a pure suite imports from `vitest` and its module has zero react-native in its import
+  closure), and the rls project only under `RLS_SUITE_READY=1`, which
+  `node tests/rls/run-rls.mjs` sets.
 - react-native components/screens run under **jest-expo** in `apps/mobile` (config
   `apps/mobile/jest.config.js`; tests in `apps/mobile/__tests__/`).
-- A pure mobile suite is listed in the vitest include AND the jest `testPathIgnorePatterns` in
-  LOCKSTEP — one runner each, never both.
+- A pure mobile suite is collected by vitest (it imports from `vitest`) AND named in the jest
+  `testPathIgnorePatterns` in LOCKSTEP — one runner each, never both.
 
 ## RLS — the keystone, proven TWICE
 
@@ -66,8 +68,9 @@ creates two ephemeral tenants via the admin API (the service-role client is for 
 ONLY; every ASSERTION runs through a tenant client that carries a real GoTrue JWT), and the
 suite iterates `ISOLATION_TARGETS`: A sees its OWN row (positive control), a cross-tenant
 SELECT returns 0 rows with no error, a cross-tenant DELETE matches nothing, an INSERT smuggling
-B's owner id is rejected by `WITH CHECK`, and an anonymous client reads zero rows. It self-skips
-unless `RLS_SUITE_READY=1`, so a bare `vitest run` never touches the network.
+B's owner id is rejected by `WITH CHECK`, and an anonymous client reads zero rows. It runs only
+through `node tests/rls/run-rls.mjs`: a bare `vitest run` never collects it, and a file reached
+any other way throws. Never add a `describe.skip`/`runIf` escape to it.
 
 There is NO EXPLAIN plan probe and no `dal-shapes.ts` here — the leading-column index and the
 initPlan shape are asserted statically by the pgTAP structural suite and the `schema-rls` gate.
