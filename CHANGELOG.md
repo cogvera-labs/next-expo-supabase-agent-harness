@@ -85,8 +85,9 @@ No gate is added, the chain length does not change, and no ramp opens or moves. 
 `seededSourceFixes` set, and restates 2.0.0's `rampExpiry` population.
 `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.10`.
 
-**It also clears the reds every fresh scaffold has met since 2026-11-30**, and three of the
-factory's own.
+**It also clears the reds every fresh scaffold has met since 2026-11-30**, and addresses
+each cause behind this repository's red scheduled runs since then. The device lane runs only
+on the schedule, so the scheduled run after the merge is the first to exercise its change.
 
 ### Fixed
 
@@ -114,15 +115,22 @@ factory's own.
 - **The perf harness judges dropped frames by the median window.** The two latencies were
   medians of `runs` samples, but the frame count was one window of 30 frames, about half a
   second, so one stall on a shared emulator decided it: a single 300 ms delta counts 16
-  frames. This repository's scheduled `maestro-smoke` measured from 1
-  to 27 against a cap of 12 over twelve days on one harness commit, two runs minutes apart on
-  one emulator differed by up to 16, and the lane went red on three of those days. The screen now counts `runs` windows and
-  reports the median. The cap is unchanged, a stall in most windows still reds, and the
-  lane's canary still goes red. **`apps/mobile/src/lib/perf-probes.ts` is seeded**, so an
-  existing install keeps the single window.
+  frames. This repository's scheduled `maestro-smoke` measured from 1 to 27 against a cap of
+  12 over twelve days on one harness commit, two runs minutes apart on one emulator differed
+  by up to 16, and the lane went red on three of those days. The screen now counts `runs`
+  windows and reports the median. The cap is unchanged, and a stall in most windows still
+  reds. The lane's canary, a 300 ms stall on every ranking call, reds through the
+  `actionsOpenMs` median, which this does not change. **`apps/mobile/src/lib/perf-probes.ts`
+  is seeded**, so an existing install keeps the single window.
 - **The factory's lockfile takes `cross-spawn` 7.1.2.** 7.0.6, a transitive of eslint,
   carries GHSA-ghv9-86vm-4v8m, which the scheduled `hygiene` scan reported. Factory only:
   the package does not ship the lockfile.
+- **The factory's stack-starting jobs keep the Supabase ports for the stack.** The local
+  stack's ports, 54320 to 54329, sit inside Linux's ephemeral range, and when the kernel had
+  handed one to an outbound socket, `supabase start` died with "address already in use"
+  before any check ran: `bootstrap-linux` met it eight times from 3 November to 3 December,
+  on both Node versions. The four jobs that start a stack now reserve the range as their
+  first step. Factory only.
 
 ### What stays open
 
@@ -134,6 +142,9 @@ factory's own.
   a missing root `tsx` now names its own remedy, so no `seededSourceFixes` record names
   them; the runbook section is the only channel that reaches them. Only the tRPC client,
   which reds `lint`, has one.
+- **A project's own `runtime-rls` job does not reserve the Supabase ports.** It can meet the
+  same "address already in use" at `supabase start` that the factory's jobs met; the shipped
+  workflow is unchanged in this patch.
 
 ## [2.0.10] — 2026-11-21
 
