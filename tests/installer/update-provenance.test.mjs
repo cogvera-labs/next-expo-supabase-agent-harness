@@ -690,7 +690,7 @@ test('a --dry-run reports the parked hook exactly as the real run does, and writ
   assert.equal(pick(real.out).notes.length, 1)
 })
 
-// The lane self-skips are gone (after 2.0.10): a kept fork of vitest.config.ts or of the merge
+// The lane self-skips are gone (2.0.11): a kept fork of vitest.config.ts or of the merge
 // gate that LACKS the change disagrees with the files re-planted beside it, so the park says
 // what turns red and how to fix it. A fork that already merged the change gets no sentence.
 // Both park paths carry it: a fork the manifest still records as the original (parkedNote)

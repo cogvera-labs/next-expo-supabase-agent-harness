@@ -47,10 +47,10 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
-## [Unreleased]
+## [2.0.11] — 2026-12-03
 
-**No lane skips a check another lane owns.** Through 2.0.10, an unmodified install could not
-reach zero skipped tests. On every run, including GitHub's `unit` and `static` jobs:
+**A patch: no lane skips a check another lane owns.** Through 2.0.10, an unmodified install
+could not reach zero skipped tests. On every run, including GitHub's `unit` and `static` jobs:
 - vitest collected the three `tests/rls` suites and skipped them (3 skipped files), because
   the `rls` project was always defined;
 - jest collected the live API proof as `LIVE ? describe : describe.skip` (1 skipped suite);
@@ -77,6 +77,19 @@ it.
 - `live-api-proof.test.ts` refreshed without `jest.config.js` (`unit`, `e2e-fast`).
 
 Delete the two stale `tools/test-quality-allow.json` rows by hand.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record withholds nothing and restates 2.0.0's `rampExpiry`
+population. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.10`.
+
+### What stays open
+
+- **The hand-off proof reads the workflow by shape, not as YAML.** Anything it cannot read
+  as the shipped shape is a finding, so a customised `quality-gate.yml` can turn `static`
+  red where its job would in fact have run; the FAIL names each condition the file misses.
+- **`update` does not tell an existing install about its seeded copies.** The stale
+  allowlist rows and the old live-proof pair red nothing, so no `seededSourceFixes` record
+  is written; the runbook section is the only channel that reaches them.
 
 ## [2.0.10] — 2026-11-21
 

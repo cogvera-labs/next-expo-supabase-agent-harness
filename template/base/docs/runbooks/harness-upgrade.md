@@ -4969,20 +4969,26 @@ From 2.0.7 or earlier, read the 2.0.8 section's `tools/eol.json` re-reviewed fir
 refreshed register no longer lists `react-native` 0.85. From 2.0.3 or earlier, read the
 2.0.4 section's as well: it has no `uuid` row.
 
-## Next release (after 2.0.10) — no lane skips a check another lane owns
+## 2.0.11 — a patch: no lane skips a check another lane owns
 
-**The heading takes the release's version when it is cut.** Through 2.0.10 three checks
-self-skipped outside the lane that owns them, on GitHub as well as locally: the three
-`tests/rls` suites in every `vitest run` (3 skipped files), the live API proof in every jest
-run (1 skipped suite), and `types-drift` in CI's `static` job (`SKIPPED`). Now each runs only
-in its own lane and FAILS there when a prerequisite is missing; `static` hands `types-drift`
-to `runtime-rls` (`types-drift: HANDED OFF — …`) only when the workflow text proves that job
-cannot be skipped. An unmodified install upgrades green. These are the reds an install that
+**No ramp here applies to any install.** 2.0.11 opens no ramp and moves no deadline. The
+population 2.0.0 reds is restated in this release's record, and the 1.1.0 and 2.0.0 sections
+above are still the sweep for an install below 1.1.0.
+
+**What changed.** Through 2.0.10 three checks self-skipped outside the lane that owns them,
+on GitHub as well as locally: the three `tests/rls` suites in every `vitest run` (3 skipped
+files), the live API proof in every jest run (1 skipped suite), and `types-drift` in CI's
+`static` job (`SKIPPED`). Now each runs only in its own lane and FAILS there when a
+prerequisite is missing; `static` hands `types-drift` to `runtime-rls`
+(`types-drift: HANDED OFF — …`) only when the workflow text proves that job cannot be
+skipped. An unmodified install upgrades green. These are the reds an install that
 changed something can meet, and what to do about each.
 
 **What `update` plants.** Owned and re-planted when unmodified: `vitest.config.ts`, the three
 `tests/rls/*.test.ts` suites, `tools/check-types-drift.mjs`, the new
-`tools/lib/lane-handoff.mjs`, `.github/workflows/quality-gate.yml` and the docs. Seeded, so
+`tools/lib/lane-handoff.mjs`, `.github/workflows/quality-gate.yml`,
+`tools/lib/planted-shas.json`, the docs, this runbook and the hooks under `.claude/hooks/`
+(their version stamps). Seeded, so
 `update` changes none of them: `apps/mobile/jest.config.js`,
 `apps/mobile/__tests__/live-api-proof.test.ts`, `tests/rls/db-context.ts` (its
 `RLS_SUITE_READY` export stays, so old and new suites both import it) and
