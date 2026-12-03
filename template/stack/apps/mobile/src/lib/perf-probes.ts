@@ -15,9 +15,12 @@ import { useEffect, useRef, useState } from 'react'
 //   actionsOpenMs — the median commit latency of a query change re-ranking the REAL
 //                   command registry (rankCommands) and re-rendering the row list — the
 //                   exact work opening/typing in the actions modal does.
-//   frame drops   — requestAnimationFrame deltas collected over a fixed window while the
-//                   workload re-renders every frame; a delta over ~2 frame budgets is a
-//                   dropped frame (the list-scroll stall class).
+//   frame drops   — the median dropped-frame count over `runs` windows of
+//                   requestAnimationFrame deltas collected while the workload re-renders
+//                   every frame; a delta over ~2 frame budgets is a dropped frame (the
+//                   list-scroll stall class). A median, like the two latencies: one window
+//                   is ~0.5s, and a single host stall on a shared emulator (one 300ms delta
+//                   counts 16 frames) decided the verdict when it was the only sample.
 // Wall clock on an emulator is a STEP-FUNCTION detector, never a drift ratchet — same
 // doctrine as the startup budgets (tools/startup-budget.json).
 // SOURCE: RAIL interaction-latency model — respond within ~100ms, animate at frame budget
@@ -28,9 +31,9 @@ export interface ProbeBudgets {
   readonly tabSwitchMs: number
   /** Median re-rank + re-render commit latency cap (ms). */
   readonly actionsOpenMs: number
-  /** Dropped frames tolerated inside the frame window. */
+  /** Dropped frames tolerated in the median frame window. */
   readonly frameDropMax: number
-  /** Iterations per latency probe (median of N). */
+  /** Iterations per latency probe and frame windows (median of N). */
   readonly runs: number
 }
 
@@ -48,7 +51,7 @@ export const DEFAULT_PROBE_BUDGETS: ProbeBudgets = {
 
 /** One frame at 60Hz is ~16.7ms; a delta past two budgets means at least one frame died. */
 const FRAME_BUDGET_MS = 34
-/** How many requestAnimationFrame deltas the frames phase collects. */
+/** How many requestAnimationFrame deltas make one frame window. */
 const FRAME_WINDOW = 30
 
 type ParamValue = string | readonly string[] | undefined
@@ -96,6 +99,22 @@ export function countDroppedFrames(
     if (delta > thresholdMs) dropped += Math.floor(delta / (thresholdMs / 2)) - 1
   }
   return dropped
+}
+
+/**
+ * The median dropped-frame count over consecutive windows of `windowSize` deltas (a short
+ * tail is not a window and is ignored); NaN when no whole window was collected, which the
+ * fail-closed verdict reads as a failure. @public — test-facing seam API.
+ */
+export function medianDroppedFrames(
+  deltas: readonly number[],
+  windowSize: number = FRAME_WINDOW,
+): number {
+  const counts: number[] = []
+  for (let start = 0; start + windowSize <= deltas.length; start += windowSize) {
+    counts.push(countDroppedFrames(deltas.slice(start, start + windowSize)))
+  }
+  return median(counts)
 }
 
 /** One budget breach — pure data; the screen renders it through the catalog. @public — test-facing seam API. */
@@ -168,8 +187,8 @@ const now = (): number => globalThis.performance.now()
  * The probe sequencer. Each latency phase marks a timestamp, bumps `step` (the screen
  * re-renders its workload from it), and reads the commit latency in the post-commit
  * effect; after `runs` samples it advances. The frames phase runs a requestAnimationFrame
- * loop (torn down in the effect cleanup) collecting FRAME_WINDOW deltas while the
- * workload keeps re-rendering, then computes the verdict.
+ * loop (torn down in the effect cleanup) collecting `runs` windows of FRAME_WINDOW deltas
+ * while the workload keeps re-rendering, then computes the verdict.
  *
  * Budgets are FROZEN at mount (ref): the measurement is one-shot, and a caller
  * passing a fresh object literal per render must not tear down the in-flight
@@ -211,13 +230,13 @@ export function usePerfProbes(budgets: ProbeBudgets): ProbeControls {
       const at = now()
       deltas.push(at - last)
       last = at
-      if (deltas.length >= FRAME_WINDOW) {
+      if (deltas.length >= FRAME_WINDOW * budgetsRef.current.runs) {
         const samples = samplesRef.current
         setReport(
           probeVerdict(budgetsRef.current, {
             tabSwitchMs: median(samples.tab),
             actionsOpenMs: median(samples.actions),
-            droppedFrames: countDroppedFrames(deltas),
+            droppedFrames: medianDroppedFrames(deltas),
           }),
         )
         setPhase('done')

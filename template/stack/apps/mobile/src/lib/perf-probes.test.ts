@@ -8,6 +8,7 @@ import {
   countDroppedFrames,
   DEFAULT_PROBE_BUDGETS,
   median,
+  medianDroppedFrames,
   parseProbeBudgets,
   probeVerdict,
   usePerfProbes,
@@ -58,6 +59,27 @@ describe('countDroppedFrames', () => {
     expect(countDroppedFrames([35])).toBe(1)
     // A 300ms stall at 60Hz is a pile of dead frames, not one.
     expect(countDroppedFrames([300])).toBeGreaterThanOrEqual(15)
+  })
+})
+
+describe('medianDroppedFrames', () => {
+  const clean = Array.from({ length: 30 }, () => 16.7)
+  const stalled = [...clean.slice(0, 29), 300]
+
+  it('one stalled window out of seven does not decide the verdict', () => {
+    const deltas = [stalled, clean, clean, clean, clean, clean, clean].flat()
+    expect(medianDroppedFrames(deltas)).toBe(0)
+  })
+
+  it('a stall in most windows is still the median — a real regression stays red', () => {
+    const deltas = [stalled, stalled, stalled, stalled, clean, clean, clean].flat()
+    expect(medianDroppedFrames(deltas)).toBe(countDroppedFrames(stalled))
+    expect(medianDroppedFrames(deltas)).toBeGreaterThan(12)
+  })
+
+  it('ignores a short tail, and is NaN with no whole window (fail closed)', () => {
+    expect(medianDroppedFrames([...clean, 300])).toBe(0)
+    expect(medianDroppedFrames(clean.slice(0, 29))).toBeNaN()
   })
 })
 
