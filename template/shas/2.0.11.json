@@ -933,6 +933,15 @@
             "SECURITY_OWNERS"
           ]
         ]
+      },
+      {
+        "sha256": "91579cc51bff18e0b7d12bc422c85979cbbc1a5c1dc7bc6bdfd8c711ffc3f7dc",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
       }
     ],
     "docs/runbooks/local-development.md": [
@@ -1220,6 +1229,9 @@
     "tools/check-contract-drift.mjs": [
       {
         "sha256": "6fe0ef21a7aa47666a7e83f5b3d2af6eaf61848eb18deaf2e0a7c0fa8e62f788"
+      },
+      {
+        "sha256": "87a88913d4eaf68fe8e530c92fa135b0cda677fd6252fa9cdf1330ea7e13dd9a"
       }
     ],
     "tools/check-data-flow.mjs": [
@@ -1441,6 +1453,9 @@
     "tools/check-styleguide-manifest.mjs": [
       {
         "sha256": "73bd99fd7019787b2a198a764d1b26effb98ee0032009e5f77b8ddb9811178c9"
+      },
+      {
+        "sha256": "9a533cac878e007e06ca9ebbf7a03145a27a871bbcf59894006c5a60199b87f4"
       }
     ],
     "tools/check-suppressions.mjs": [
@@ -1828,6 +1843,9 @@
       }
     ],
     "tools/lib/maestro-flows.mjs": [
+      {
+        "sha256": "4c3dc03fcdccfbf05bf896255aee2d78f95dc8c02cba0a1816986d06b3b35f46"
+      },
       {
         "sha256": "5a2bd87df16c45320642fee4023a247eb960f4b1502eb1c64f4eccc0dde350ca"
       }
@@ -2660,6 +2678,23 @@
     "package.json": [
       {
         "sha256": "29b5b41754bd0fb8cec51b3cbc568bffd32646289586582dc1fdd731598d8f0c",
+        "sites": [
+          [
+            13,
+            "PROJECT_SLUG"
+          ],
+          [
+            124,
+            "GITHUB_OWNER"
+          ],
+          [
+            141,
+            "PROJECT_SLUG"
+          ]
+        ]
+      },
+      {
+        "sha256": "987dcb15e4273716e532c34f712796beda891b0a93ed6a532cb2c0338acd9fd6",
         "sites": [
           [
             13,

@@ -71,6 +71,8 @@ allowlist rows the old skips needed. When `update` keeps a fork of `vitest.confi
 it.
 
 **Upgrade reds**, each with its remedy in docs/runbooks/harness-upgrade.md:
+- the seeded tRPC client, once the lockfile resolves `@trpc/client` 11.35.0 or later
+  (`lint`), in every earlier release, upgraded or not; `update` names the fix;
 - a forked `vitest.config.ts` (`unit`);
 - a customised `quality-gate.yml` without `--require-stack` (`static`);
 - no committed `database.types.ts` (`runtime-rls`);
@@ -79,17 +81,59 @@ it.
 Delete the two stale `tools/test-quality-allow.json` rows by hand.
 
 No gate is added, the chain length does not change, and no ramp opens or moves. The
-`template/migrations.json` record withholds nothing and restates 2.0.0's `rampExpiry`
-population. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.10`.
+`template/migrations.json` record withholds one seeded file, the tRPC client, through a
+`seededSourceFixes` set, and restates 2.0.0's `rampExpiry` population.
+`scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.10`.
+
+**It also clears the reds every fresh scaffold has met since 2026-11-30**, and three of the
+factory's own.
+
+### Fixed
+
+- **A new project's `lint` is green again.** `@trpc/client` 11.35.0, published on
+  2026-11-30, deprecated passing the router's type as `createTRPCClient`'s type argument,
+  and v12 removes that form. The seeded `apps/mobile/src/lib/trpc/client.ts` used it in
+  every release, and its `^11.8.1` catalog range admits 11.35.0, so `lint` reds the file
+  on any install whose lockfile resolves it. The client now passes
+  `router: routerType<AppRouter>()`, and the seeded catalog's floor for `@trpc/client`
+  and `@trpc/server` rises to `^11.33.0`, the release that added `routerType`. It is a
+  migration, not a hold: no release is broken, and a pin at 11.34.0 would freeze every
+  later 11.x fix and leave the same change for v12. **The file is seeded**, so a
+  `seededSourceFixes` set is its channel: `update` names the fix and `doctor` re-probes
+  until the old call is gone. `update --refresh-seeded apps/mobile/src/lib/trpc/client.ts`
+  applies it to an untouched copy. The upgrade lane's previous-release leg now applies it
+  the same way, and its swept leg adopts it.
+- **`contracts` and `styleguide` say when `tsx` is missing.** Both run their regen-diffs
+  through `pnpm exec tsx`, which looks in the workspace root's `node_modules/.bin`, and the
+  root `package.json` did not declare `tsx`. On a fresh scaffold, a `--frozen-lockfile`
+  install into an empty `node_modules` linked no root `tsx`, and both gates reported a
+  stale inventory and drifted adapters that were neither: `--silent` hid pnpm's "Command
+  tsx not found". The seeded root `package.json` now declares `"tsx": "catalog:"`, and when
+  a regen run fails with no root `tsx` the red names it. A run that works is judged as
+  before. **The file is seeded**: an existing install adds the line by hand.
+- **The perf harness judges dropped frames by the median window.** The two latencies were
+  medians of `runs` samples, but the frame count was one window of 30 frames, about half a
+  second, so one stall on a shared emulator decided it: a single 300 ms delta counts 16
+  frames. This repository's scheduled `maestro-smoke` measured from 1
+  to 27 against a cap of 12 over twelve days on one harness commit, two runs minutes apart on
+  one emulator differed by up to 16, and the lane went red on three of those days. The screen now counts `runs` windows and
+  reports the median. The cap is unchanged, a stall in most windows still reds, and the
+  lane's canary still goes red. **`apps/mobile/src/lib/perf-probes.ts` is seeded**, so an
+  existing install keeps the single window.
+- **The factory's lockfile takes `cross-spawn` 7.1.2.** 7.0.6, a transitive of eslint,
+  carries GHSA-ghv9-86vm-4v8m, which the scheduled `hygiene` scan reported. Factory only:
+  the package does not ship the lockfile.
 
 ### What stays open
 
 - **The hand-off proof reads the workflow by shape, not as YAML.** Anything it cannot read
   as the shipped shape is a finding, so a customised `quality-gate.yml` can turn `static`
   red where its job would in fact have run; the FAIL names each condition the file misses.
-- **`update` does not tell an existing install about its seeded copies.** The stale
-  allowlist rows and the old live-proof pair red nothing, so no `seededSourceFixes` record
-  is written; the runbook section is the only channel that reaches them.
+- **`update` does not tell an existing install about most of its seeded copies.** The
+  stale allowlist rows, the old live-proof pair and the single frame window red nothing, and
+  a missing root `tsx` now names its own remedy, so no `seededSourceFixes` record names
+  them; the runbook section is the only channel that reaches them. Only the tRPC client,
+  which reds `lint`, has one.
 
 ## [2.0.10] — 2026-11-21
 
