@@ -256,3 +256,28 @@ test('security.txt: the seeded shape parses; each mandatory-field fault reds', (
     assert.match(r.out, re, JSON.stringify(text))
   }
 })
+
+test("TEMPLATE — zod is jitless before the browser builds its first schema, so its eval probe never meets the CSP", () => {
+  // 2.0.12. Zod 4 calls `new Function("")` when the first z.object in a realm is built, and
+  // the policy above bans 'unsafe-eval', so every page load reported `script-src blocked
+  // eval` and the seeded "the CSP does not block the page it protects" spec was red. The
+  // switch is set in @app/env/client above its first schema, and the browser entry Next runs
+  // before any other client code imports that module first. The order is the fix, so the
+  // order is what this reads: none of it shows on a page load that happens to be clean.
+  const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+  const code = (src) => src.replace(/\/\/[^\n]*/g, '')
+  const client = code(read('template/stack/packages/platform/env/src/client.ts'))
+  const jitless = client.indexOf('z.config({ jitless: true })')
+  const firstSchema = client.search(/\bz\.(?!config\b)[a-z]+\(/)
+  assert.ok(jitless > 0, '@app/env/client sets zod jitless')
+  assert.ok(firstSchema > jitless, 'the switch comes before the first schema the module builds')
+  const entry = code(read('template/stack/apps/web/instrumentation-client.ts'))
+  assert.match(entry.trim(), /^import '@app\/env\/client'$/, 'the browser entry imports the switch and nothing ahead of it')
+  for (const tree of ['stack', 'demo']) {
+    const tsconfig = read(`template/${tree}/apps/web/tsconfig.json`)
+    assert.ok(tsconfig.includes('"instrumentation-client.ts"'), `${tree}: the entry is in the web project, so lint and tsc see it`)
+  }
+  // And the policy the switch exists for stays as strict as it was.
+  const policy = JSON.parse(read('template/base/tools/security-headers.json'))
+  assert.ok(policy.cspBannedTokens['script-src'].includes("'unsafe-eval'"), "script-src still bans 'unsafe-eval'")
+})

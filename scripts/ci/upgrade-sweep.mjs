@@ -501,7 +501,13 @@ const SWEEPS = {
   // that produces no animation frames on a Mac whose display is off. Every release from 0.1.3
   // through 2.0.11 ships the same project line. From 0.2.0 on, the copies differ from HEAD's
   // only in comments and that channel; 0.1.3's also booted `next dev`, which the adopted copy
-  // replaces with the production build every later release runs.
+  // replaces with the production build every later release runs. The set also withholds
+  // packages/platform/env/src/client.ts, adopted the same way: the copy switches zod to
+  // jitless before its first schema, so zod's eval probe stops tripping the app's CSP. That
+  // file is byte-identical in every release from 0.1.3 through 2.0.11. The new
+  // apps/web/instrumentation-client.ts is seedOnInitOnly and NOT adopted: it needs a line in
+  // the install's own apps/web/tsconfig.json, and a pre-2.0.0 install's tsconfig still
+  // references the notes example, so HEAD's copy of either would break it.
   '2.0.12': {},
 }
 

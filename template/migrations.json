@@ -1554,7 +1554,11 @@
   },
   "2.0.12": {
     "//": [
-      "THE BROWSER LANE ON A MAC WHOSE DISPLAY IS OFF. apps/web/playwright.config.ts (SEEDED) named no browser channel, so a headless run launched Playwright's separate chromium-headless-shell build. On macOS the shell Playwright 1.65 pins (Chrome Headless Shell 159.0.8154.6, revision 1255) produces no animation frames while the display is off: requestAnimationFrame never fires, clicks never become stable, axe's analyze() never returns, and 7 of the web-e2e lane's 14 specs time out. A Mac mini with no display attached, or any Mac overnight with its display asleep, is always in that case. The config now names `channel: 'chromium'`: new headless, the full Chromium build, which the web-e2e job's `playwright install --with-deps chromium` already installs. .github/workflows/quality-gate.yml is unchanged and still installs both builds, so an install that has not applied the fix keeps the shell it launches. The first seededSourceFixes entry below is the channel to existing installs."
+      "THE BROWSER LANE ON A MAC WHOSE DISPLAY IS OFF. apps/web/playwright.config.ts (SEEDED) named no browser channel, so a headless run launched Playwright's separate chromium-headless-shell build. On macOS the shell Playwright 1.65 pins (Chrome Headless Shell 159.0.8154.6, revision 1255) produces no animation frames while the display is off: requestAnimationFrame never fires, clicks never become stable, axe's analyze() never returns, and 7 of the web-e2e lane's 14 specs time out. A Mac mini with no display attached, or any Mac overnight with its display asleep, is always in that case. The config now names `channel: 'chromium'`: new headless, the full Chromium build, which the web-e2e job's `playwright install --with-deps chromium` already installs. .github/workflows/quality-gate.yml is unchanged and still installs both builds, so an install that has not applied the fix keeps the shell it launches. The first seededSourceFixes entry below is the channel to existing installs.",
+      "ZOD'S EVAL PROBE AGAINST THE APP'S OWN CSP. Zod 4 decides whether it may compile object parsers with `new Function` by calling `new Function(\"\")` once, when the first z.object in the realm is built. The web CSP bans 'unsafe-eval', so in a browser that call is blocked and reported: every page load raised `script-src blocked eval` twice (the policy and its report-only twin), and apps/web/e2e/security-headers.spec.ts ('the CSP does not block the page it protects') was red on every fresh scaffold, in every Chromium build. packages/platform/env/src/client.ts (SEEDED), the module that brings zod into the browser bundle, now sets `z.config({ jitless: true })` before its first schema. Zod 4.4.0 and later skip the probe under jitless, and the catalog floor is 4.6.6. The CSP is unchanged. The new apps/web/instrumentation-client.ts (SEEDED, seedOnInitOnly below) is the file Next runs before any other client code; it imports that module, so a client module that builds a schema of its own cannot build it ahead of the switch. apps/web/tsconfig.json (stack and demo, SEEDED) includes it. Both reach fresh scaffolds only. The second seededSourceFixes entry below carries client.ts to existing installs, and the runbook's 2.0.12 section says when an existing install also wants the entry file, and how to add it."
+    ],
+    "seedOnInitOnly": [
+      "apps/web/instrumentation-client.ts"
     ],
     "seededSourceFixes": [
       {
@@ -1569,6 +1573,22 @@
             "path": "apps/web/playwright.config.ts",
             "brokenWhen": {
               "contains": "use: { ...devices['Desktop Chrome'] } }"
+            }
+          }
+        ]
+      },
+      {
+        "//": "Lacks-shaped on the switch the fix introduces, so an install that applied it in any form stops matching and the parked artifact self-clears. client.ts is byte-identical in every release from 0.1.3 through 2.0.11, so the refreshed copy changes nothing but the switch. The entry file and its tsconfig line are not in `paths`: an install's apps/web/tsconfig.json is its own (a pre-2.0.0 install's still references the notes example), and the entry file without that line reds `lint`.",
+        "gate": "web-e2e",
+        "why": "Zod 4 probes for eval with `new Function(\"\")` when the first object schema is built, and the web CSP bans 'unsafe-eval', so every page load reports `script-src blocked eval` and apps/web/e2e/security-headers.spec.ts ('the CSP does not block the page it protects') reds in every Chromium build. Set `z.config({ jitless: true })` in packages/platform/env/src/client.ts above its first schema (zod 4.4.0 and later then skip the probe), or pull the file with `update --refresh-seeded packages/platform/env/src/client.ts` (an untouched copy is overwritten, an edited one parked). Do not add 'unsafe-eval' to the policy. If your web client code builds zod schemas outside @app/env, also add apps/web/instrumentation-client.ts (`update --refresh-seeded apps/web/instrumentation-client.ts`) and list it in apps/web/tsconfig.json `include`.",
+        "paths": [
+          "packages/platform/env/src/client.ts"
+        ],
+        "probes": [
+          {
+            "path": "packages/platform/env/src/client.ts",
+            "brokenWhen": {
+              "lacks": "jitless"
             }
           }
         ]

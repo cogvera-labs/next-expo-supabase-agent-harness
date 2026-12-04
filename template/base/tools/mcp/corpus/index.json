@@ -340,5 +340,14 @@
     "version": "1.65",
     "text": "Playwright ships a regular Chromium build for headed operations and a separate chromium headless shell for headless mode; the headless shell is what Playwright uses by default when running headless. You can opt into the new headless mode by using 'chromium' channel: in a project, use: { ...devices['Desktop Chrome'], channel: 'chromium' }. New Headless is the real Chrome browser, and is thus more authentic, reliable, and offers more features, which makes it more suitable for high-accuracy end-to-end web app testing. Installing chromium installs both builds unless --only-shell or --no-shell is passed.",
     "sha256": "ba8b3feef0ba0c7d028ed90bc7ecea7fcb6d1dc11b38fa610edb8f2dfa1469aa"
+  },
+  {
+    "groups": [],
+    "id": "zod/jitless",
+    "title": "Zod 4's jitless switch: no JIT schema compilation, and no eval probe",
+    "url": "https://github.com/colinhacks/zod/blob/main/packages/zod/src/v4/core/util.ts",
+    "version": "4.6.7",
+    "text": "$ZodConfig.jitless: Disable JIT schema compilation. Useful in environments that disallow `eval`. Set it with z.config({ jitless: true }), which merges into one globalConfig shared through globalThis by every copy of Zod in the realm. allowsEval, the memoised check object schemas consult when they are constructed, probes with new Function(\"\") unless jitless is set: Skip the probe under `jitless`: strict CSPs report the caught `new Function` as a `securitypolicyviolation` even though the throw is swallowed.",
+    "sha256": "9bf222067d00adeb20404cdedc940f1fd6d2cecd867d21bf37dd02419d38033a"
   }
 ]
