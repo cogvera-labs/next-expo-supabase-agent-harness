@@ -71,7 +71,7 @@ jobs:
       HARNESS_REQUIRE_TOOLCHAINS: '1'
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -149,7 +149,7 @@ jobs:
       reused-from: ${{ steps.reuse.outputs.from }}
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -271,7 +271,7 @@ jobs:
       reused-from: ${{ steps.reuse.outputs.from }}
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -376,7 +376,7 @@ jobs:
     # testing it.
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -492,7 +492,7 @@ jobs:
       reused-from: ${{ steps.reuse.outputs.from }}
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -575,7 +575,7 @@ jobs:
     # No `services:` block — see runtime-rls above. The stack is the Supabase CLI's.
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -727,7 +727,7 @@ jobs:
       mobile-deferral: ${{ steps.surfaces.outputs.mobile-deferral }}
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -899,7 +899,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -1025,7 +1025,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -1060,7 +1060,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -1181,7 +1181,7 @@ jobs:
       EXPO_PUBLIC_WEB_ORIGIN: 'http://127.0.0.1:3000'
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -1358,7 +1358,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -1480,7 +1480,7 @@ jobs:
     # `NODE_ENV` stays UNSET so the toolchain sets it: `next build` means production.
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -1582,7 +1582,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -1706,7 +1706,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
