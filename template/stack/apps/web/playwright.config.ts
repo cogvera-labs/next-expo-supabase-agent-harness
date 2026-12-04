@@ -27,7 +27,27 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      // NEW HEADLESS, NOT THE HEADLESS SHELL. Without a `channel`, a headless run launches
+      // Playwright's separate `chromium-headless-shell` build. On macOS the shell Playwright
+      // 1.65 pins (Chrome Headless Shell 159.0.8154.6, revision 1255) stops producing
+      // animation frames while the Mac's display is asleep: requestAnimationFrame never fires,
+      // so every click waits forever for its element to be stable and axe's analyze() never
+      // returns. On an M4 Max under macOS 26.6 on 2026-12-04, 7 of the 14 specs timed out with
+      // the display asleep, and the same shell passed all 14 with it awake. A Mac mini that
+      // runs the lane with no display attached, or overnight with the display asleep, is always
+      // in the failing case.
+      //
+      // `channel: 'chromium'` runs the full Chromium build in new headless mode, which
+      // Playwright's documentation calls the real browser and more suitable for high-accuracy
+      // end-to-end testing. The web-e2e job's `playwright install --with-deps chromium`
+      // already installs that build.
+      // SOURCE: [corpus: playwright/new-headless]
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
+    },
+  ],
   webServer: {
     // A PRODUCTION build, not `next dev`, and the security-headers spec is why.
     //

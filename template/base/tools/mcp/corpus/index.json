@@ -331,5 +331,14 @@
     "version": "Apple Developer Documentation",
     "text": "An app distributed through the App Store must declare whether it uses non-exempt encryption via the ITSAppUsesNonExemptEncryption key in Info.plist. Apps whose only cryptography is standard TLS, or encryption exempt under the relevant regulations, declare false. Shipping custom or non-exempt cryptography requires declaring true and may require export documentation such as a CCATS or self-classification report. Omitting the key prompts the question at every submission.",
     "sha256": "0b30852b114a090fd5d17ff7287d562a36aac281a6a718eb43e68aa9271f9f72"
+  },
+  {
+    "groups": [],
+    "id": "playwright/new-headless",
+    "title": "Playwright's Chromium modes: the headless shell by default, new headless on the 'chromium' channel",
+    "url": "https://playwright.dev/docs/browsers#chromium-new-headless-mode",
+    "version": "1.65",
+    "text": "Playwright ships a regular Chromium build for headed operations and a separate chromium headless shell for headless mode; the headless shell is what Playwright uses by default when running headless. You can opt into the new headless mode by using 'chromium' channel: in a project, use: { ...devices['Desktop Chrome'], channel: 'chromium' }. New Headless is the real Chrome browser, and is thus more authentic, reliable, and offers more features, which makes it more suitable for high-accuracy end-to-end web app testing. Installing chromium installs both builds unless --only-shell or --no-shell is passed.",
+    "sha256": "ba8b3feef0ba0c7d028ed90bc7ecea7fcb6d1dc11b38fa610edb8f2dfa1469aa"
   }
 ]

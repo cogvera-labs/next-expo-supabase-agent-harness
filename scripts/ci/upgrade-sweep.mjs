@@ -495,6 +495,14 @@ const SWEEPS = {
   // only that call. The copied client needs @trpc/client 11.33.0 or later, which a swept leg
   // has: its install resolves the newest release the baseline's `^11.8.1` admits.
   '2.0.11': {},
+  // 2.0.12 withholds apps/web/playwright.config.ts through its seededSourceFixes set, and the
+  // DERIVED pass adopts it from HEAD, which is the whole remedy: the config names
+  // `channel: 'chromium'`, so a headless run uses new headless instead of the headless shell
+  // that produces no animation frames on a Mac whose display is off. Every release from 0.1.3
+  // through 2.0.11 ships the same project line. From 0.2.0 on, the copies differ from HEAD's
+  // only in comments and that channel; 0.1.3's also booted `next dev`, which the adopted copy
+  // replaces with the production build every later release runs.
+  '2.0.12': {},
 }
 
 /**

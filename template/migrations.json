@@ -1551,5 +1551,28 @@
       ],
       "why": "2.0.11 opens no escape and closes none. The population above is 2.0.0's, restated because a direct hop from any of these vintages crosses 2.0.0's record: the 1.1.0 fleet falls due as it does at 2.0.0, and the documented sweep (docs/runbooks/harness-upgrade.md, the 1.1.0 and 2.0.0 sections; scripts/ci/upgrade-sweep.mjs SWEEPS['1.1.0'] and SWEEPS['2.0.0']) is what clears it. A 1.1.0, 2.0.0, 2.0.1, 2.0.2, 2.0.3, 2.0.4, 2.0.5, 2.0.6, 2.0.7, 2.0.8, 2.0.9 or 2.0.10 install meets nothing that expires. Read the count off `node scripts/ci/ramp-expectations.mjs <base> 2.0.11`, never off this paragraph."
     }
+  },
+  "2.0.12": {
+    "//": [
+      "THE BROWSER LANE ON A MAC WHOSE DISPLAY IS OFF. apps/web/playwright.config.ts (SEEDED) named no browser channel, so a headless run launched Playwright's separate chromium-headless-shell build. On macOS the shell Playwright 1.65 pins (Chrome Headless Shell 159.0.8154.6, revision 1255) produces no animation frames while the display is off: requestAnimationFrame never fires, clicks never become stable, axe's analyze() never returns, and 7 of the web-e2e lane's 14 specs time out. A Mac mini with no display attached, or any Mac overnight with its display asleep, is always in that case. The config now names `channel: 'chromium'`: new headless, the full Chromium build, which the web-e2e job's `playwright install --with-deps chromium` already installs. .github/workflows/quality-gate.yml is unchanged and still installs both builds, so an install that has not applied the fix keeps the shell it launches. The first seededSourceFixes entry below is the channel to existing installs."
+    ],
+    "seededSourceFixes": [
+      {
+        "//": "Contains-shaped on the project line the fix replaces, so an install that changed its browser project in any way stops matching and the parked artifact self-clears. The template copy's comment does not quote that line.",
+        "gate": "web-e2e",
+        "why": "With no channel, Playwright runs headless Chromium as its separate chromium-headless-shell build. On macOS the shell Playwright 1.65 pins (159.0.8154.6) never fires requestAnimationFrame while the display is off, so clicks never become stable and axe never returns: 7 of the 14 web-e2e specs time out on a Mac whose display is asleep or that has none attached. Add `channel: 'chromium'` to the project's `use` (new headless, the full Chromium build that `playwright install chromium` already installs), or pull the file with `update --refresh-seeded apps/web/playwright.config.ts` (an untouched copy is overwritten, an edited one parked).",
+        "paths": [
+          "apps/web/playwright.config.ts"
+        ],
+        "probes": [
+          {
+            "path": "apps/web/playwright.config.ts",
+            "brokenWhen": {
+              "contains": "use: { ...devices['Desktop Chrome'] } }"
+            }
+          }
+        ]
+      }
+    ]
   }
 }
