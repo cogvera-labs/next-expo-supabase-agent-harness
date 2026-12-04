@@ -47,6 +47,65 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.0.12] — 2026-12-04
+
+**A patch: an unmodified install's browser lane passes on a Mac.** A fresh 2.0.11 scaffold
+failed 8 of its 14 web-e2e specs on macOS with the display asleep: one to the app's own CSP,
+on every machine, and seven to the browser build Playwright launches headless. Both causes
+are in seeded files, so `update` names each fix and `update --refresh-seeded` applies it to
+an untouched copy. The factory now runs the scaffold's browser lane on every pull request;
+no lane of this repository ran it before, which is how 2.0.11 shipped with it red.
+
+**Upgrade reds**: none added. An install already has the two below, and each has its remedy
+in docs/runbooks/harness-upgrade.md.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record withholds two seeded files through a `seededSourceFixes`
+set, registers the new browser entry as `seedOnInitOnly`, and restates 2.0.0's `rampExpiry`
+population. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.11`.
+
+### Fixed
+
+- **The CSP spec is green.** Zod 4 decides whether it may compile object parsers with
+  `new Function` by calling `new Function("")` once, when the first `z.object` in the page
+  is built. The web CSP bans `'unsafe-eval'`, so the browser blocked that call and reported
+  it: every page load raised `script-src blocked eval` twice, once for the policy and once
+  for its report-only twin, and the seeded "the CSP does not block the page it protects"
+  spec was red on every fresh scaffold, in every Chromium build. Zod caught the throw, so
+  nothing else broke. `packages/platform/env/src/client.ts` now sets
+  `z.config({ jitless: true })` above its first schema; zod 4.4.0 and later skip the probe
+  under it, and the catalog floor is 4.6.6. The CSP is unchanged. A new
+  `apps/web/instrumentation-client.ts`, which Next runs before any other client code,
+  imports that module, so no client module can build a schema ahead of the switch. **Both
+  files are seeded**: `update` names the client fix; the entry file reaches new scaffolds,
+  and the runbook says when an existing install wants it too.
+- **The browser lane runs new headless.** With no `channel`, Playwright runs headless
+  Chromium as its separate `chromium-headless-shell` build. On macOS the shell Playwright
+  1.65 pins (159.0.8154.6) stops firing `requestAnimationFrame` while the display is
+  asleep, so clicks never become stable and axe's `analyze()` never returns: 7 of the 14
+  specs time out on a Mac with its display asleep or with none attached. With the display
+  awake the same shell passes all 14, and GitHub's Linux runners never see it. The seeded
+  `apps/web/playwright.config.ts` now sets `channel: 'chromium'`: new headless, the full
+  Chromium build, which the web-e2e job's `playwright install --with-deps chromium`
+  already installs. `quality-gate.yml` is unchanged. **The file is seeded**: `update`
+  names the fix.
+- **The factory runs the scaffold's browser lane.** `bootstrap-linux` now runs the web-e2e
+  job's own sequence on its scaffold and live stack, red unless the CSP spec and an axe
+  scan pass and red on any skipped spec. Canary 39 deletes the zod switch and requires the
+  CSP spec to red on the blocked eval. Factory only.
+
+### What stays open
+
+- **No factory lane runs the browser lane on macOS.** The headless-shell stall shows only on
+  a Mac with its display asleep, and GitHub's macOS runners are not that; the fix rests on
+  runs made on a Mac, and the read of the shipped config in `tests/gates` that reds a
+  revert.
+- **`update` does not plant `apps/web/instrumentation-client.ts` in an existing install.**
+  It needs a line in the install's own `apps/web/tsconfig.json`, which `update` never
+  rewrites. Without it, a page whose first client module to build a zod schema loads before
+  anything imports `@app/env` still triggers the probe; the runbook says how to add the
+  file.
+
 ## [2.0.11] — 2026-12-03
 
 **A patch: no lane skips a check another lane owns.** Through 2.0.10, an unmodified install
