@@ -1572,6 +1572,60 @@ jobs:
           rm -rf apps/mobile/android apps/mobile/plugins
           git checkout -q -- apps/mobile/app.config.ts
           echo "canary OK: the injected plugin broke the tree hash ($h3 != $h4) and the clean baseline was stable"
+      # 2.0.12. THE CONSUMER'S BROWSER LANE, RUN HERE. quality-gate.yml's web-e2e job is the only
+      # place a scaffold's Playwright suite executes, and until 2.0.12 no lane of this repository
+      # ran it. 2.0.11 shipped with that suite red on every fresh scaffold (zod's eval probe
+      # against the app's own CSP), and on a Mac whose display is off 7 more specs timed out in
+      # the headless shell. This step is the job's own sequence on this job's scaffold and live
+      # stack: the env `supabase status` publishes, the browser install, the declarations build,
+      # then the runner. The witnesses make a run that never reached the CSP spec or an axe scan
+      # red whatever the runner's exit, and a skipped spec is red here as it is in the floor.
+      - name: 'THE WEB-E2E LANE — the consumer browser job, on the live stack'
+        working-directory: .selftest/boot
+        run: |
+          eval "$(supabase status -o env)"
+          export NEXT_PUBLIC_SUPABASE_URL="${API_URL%/}"
+          export NEXT_PUBLIC_SUPABASE_PUBLISHABLE="$ANON_KEY"
+          export NEXT_PUBLIC_WEB_ORIGIN=http://127.0.0.1:3000
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export SUPABASE_DB_URL="$DB_URL"
+          pnpm --filter web exec playwright install --with-deps chromium
+          pnpm exec tsc -b apps/web
+          node tools/check-web-e2e.mjs 2>&1 | tee web-e2e.log
+          for witness in 'the CSP does not block the page it protects' 'has no critical or serious accessibility violations'; do
+            grep -F '✓' web-e2e.log | grep -qF "$witness" \
+              || { echo "::error::web-e2e: no passing spec is named \"$witness\" — the lane never proved what it runs for"; exit 1; }
+          done
+          if grep -Eq '^ +[0-9]+ (skipped|did not run)' web-e2e.log; then
+            echo '::error::web-e2e: a spec was skipped or did not run (log above)'
+            exit 1
+          fi
+          git checkout -q -- apps/web/next-env.d.ts
+      - name: 'Canary 39: zod switched back to its eval probe → the CSP spec must report the blocked eval'
+        working-directory: .selftest/boot
+        run: |
+          eval "$(supabase status -o env)"
+          export NEXT_PUBLIC_SUPABASE_URL="${API_URL%/}"
+          export NEXT_PUBLIC_SUPABASE_PUBLISHABLE="$ANON_KEY"
+          export NEXT_PUBLIC_WEB_ORIGIN=http://127.0.0.1:3000
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export SUPABASE_DB_URL="$DB_URL"
+          # The injection: the one line 2.0.12 added. Everything else, the CSP included, stays.
+          sed -i '/^z\.config({ jitless: true })$/d' packages/platform/env/src/client.ts
+          if grep -q 'z.config({ jitless: true })' packages/platform/env/src/client.ts; then
+            echo '::error::CSP CANARY: the injection did not remove the jitless switch'
+            exit 1
+          fi
+          if pnpm --filter web exec playwright test e2e/security-headers.spec.ts \
+               -g 'the CSP does not block the page it protects' --reporter=list > csp-canary.log 2>&1; then
+            cat csp-canary.log
+            echo '::error::CSP CANARY: zod probed for eval under the CSP and the spec stayed GREEN — it cannot see the report it exists to catch'
+            exit 1
+          fi
+          grep -q 'script-src blocked eval' csp-canary.log \
+            || { cat csp-canary.log; echo '::error::CSP CANARY: the spec went red, but not on the blocked eval (log above)'; exit 1; }
+          git checkout -q -- packages/platform/env/src/client.ts apps/web/next-env.d.ts
+          echo 'canary OK: without the jitless switch the CSP spec reports the blocked eval'
 
   # ---------------------------------------------------------------------------
   # 2.0.0 (#85). THE WORKED EXAMPLE, IN AND OUT. A default scaffold carries no example:

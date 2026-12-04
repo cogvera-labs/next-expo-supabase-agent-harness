@@ -156,7 +156,7 @@ rules; hooks, gate scripts and CI enforce them.
   early, row-level security and migrations in the middle, both apps' builds near the end.
   Each gate has a can-fail proof, a recorded way to make it fail
   ([gates catalog](template/base/docs/harness/gates-catalog.md)), and this repository's CI
-  refuses a gate or guard rule without one. 38 canaries, numbered CI steps, break a real
+  refuses a gate or guard rule without one. 39 canaries, numbered CI steps, break a real
   scaffold to watch the matching check go red.
 - **Before a merge.** CI runs the chain against `tools/validate.floor.json`, a frozen,
   hash-pinned copy of the gate list (the CI floor), so a project cannot quietly remove a
