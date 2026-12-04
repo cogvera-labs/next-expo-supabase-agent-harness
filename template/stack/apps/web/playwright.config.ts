@@ -31,19 +31,21 @@ export default defineConfig({
     {
       name: 'chromium',
       // NEW HEADLESS, NOT THE HEADLESS SHELL. Without a `channel`, a headless run launches
-      // Playwright's separate `chromium-headless-shell` build. On macOS the shell Playwright
-      // 1.65 pins (Chrome Headless Shell 159.0.8154.6, revision 1255) stops producing
-      // animation frames while the Mac's display is asleep: requestAnimationFrame never fires,
-      // so every click waits forever for its element to be stable and axe's analyze() never
-      // returns. On an M4 Max under macOS 26.6 on 2026-12-04, 7 of the 14 specs timed out with
-      // the display asleep, and the same shell passed all 14 with it awake. A Mac mini that
-      // runs the lane with no display attached, or overnight with the display asleep, is always
-      // in the failing case.
+      // Playwright's separate `chromium-headless-shell` build. On one Mac (an M4 Max under
+      // macOS 26.6) on 2026-12-04, from 08:40 to 09:16 AWST, the shell Playwright 1.65 pins
+      // (Chrome Headless Shell 159.0.8154.6, revision 1255) produced no animation frames:
+      // requestAnimationFrame never fired, every click waited forever for its element to be
+      // stable, axe's analyze() never returned, and 7 of the 14 specs timed out. In the same
+      // minutes new headless (revision 1255) and the previous shell (156.0.8078.4, revision
+      // 1248) still produced frames. From 08:55 to 09:07 the display toggled on and off about
+      // every 5 s. The trigger is not isolated: two idle display sleeps that evening, of 15
+      // and 41 minutes, gave no stall, and neither did a run with an empty HOME.
       //
       // `channel: 'chromium'` runs the full Chromium build in new headless mode, which
       // Playwright's documentation calls the real browser and more suitable for high-accuracy
-      // end-to-end testing. The web-e2e job's `playwright install --with-deps chromium`
-      // already installs that build.
+      // end-to-end testing. It is a robustness choice, not a proven fix for that stall: new
+      // headless kept producing frames where the shell stalled. The web-e2e job's
+      // `playwright install --with-deps chromium` already installs that build.
       // SOURCE: [corpus: playwright/new-headless]
       use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },

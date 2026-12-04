@@ -466,9 +466,10 @@ test('CANARY — a 0.6.0-vintage install reds on the same suite WITHOUT the bann
 
 test('TEMPLATE — the shipped Playwright project runs new headless, never the headless shell', () => {
   // 2.0.12. With no `channel`, a headless run launches the chromium-headless-shell build, and
-  // on macOS the pinned shell (159.0.8154.6) fires no requestAnimationFrame while the display
-  // is off: 7 of the 14 specs time out. GitHub's Linux runners never see it, so no CI lane
-  // reds a revert; this read of the shipped file is the guard.
+  // on one Mac on 2026-12-04 the pinned shell (159.0.8154.6) fired no requestAnimationFrame
+  // from 08:40 to 09:16 AWST: 7 of the 14 specs timed out, while new headless kept producing
+  // frames. The trigger is not isolated and no CI lane has met it, so no lane reds a revert;
+  // this read of the shipped file is the guard.
   const config = readFileSync(
     fileURLToPath(new URL('../../template/stack/apps/web/playwright.config.ts', import.meta.url)),
     'utf8',

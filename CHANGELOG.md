@@ -50,10 +50,10 @@ holds it:
 ## [2.0.12] — 2026-12-04
 
 **A patch: an unmodified install's browser lane passes on a Mac.** A fresh 2.0.11 scaffold
-failed 8 of its 14 web-e2e specs on macOS with the display asleep: one to the app's own CSP,
-on every machine, and seven to the browser build Playwright launches headless. Both causes
-are in seeded files, so `update` names each fix and `update --refresh-seeded` applies it to
-an untouched copy. The factory now runs the scaffold's browser lane on every pull request;
+failed 8 of its 14 web-e2e specs on a Mac: one to the app's own CSP, on every machine, and
+seven to timeouts in the browser build Playwright launches headless. Both fixes are in
+seeded files, so `update` names each and `update --refresh-seeded` applies it to an
+untouched copy. The factory now runs the scaffold's browser lane on every pull request;
 no lane of this repository ran it before, which is how 2.0.11 shipped with it red.
 
 **Upgrade reds**: none added. An install already has the two below, and each has its remedy
@@ -80,15 +80,19 @@ population. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.11`.
   files are seeded**: `update` names the client fix; the entry file reaches new scaffolds,
   and the runbook says when an existing install wants it too.
 - **The browser lane runs new headless.** With no `channel`, Playwright runs headless
-  Chromium as its separate `chromium-headless-shell` build. On macOS the shell Playwright
-  1.65 pins (159.0.8154.6) stops firing `requestAnimationFrame` while the display is
-  asleep, so clicks never become stable and axe's `analyze()` never returns: 7 of the 14
-  specs time out on a Mac with its display asleep or with none attached. With the display
-  awake the same shell passes all 14, and GitHub's Linux runners never see it. The seeded
-  `apps/web/playwright.config.ts` now sets `channel: 'chromium'`: new headless, the full
-  Chromium build, which the web-e2e job's `playwright install --with-deps chromium`
-  already installs. `quality-gate.yml` is unchanged. **The file is seeded**: `update`
-  names the fix.
+  Chromium as its separate `chromium-headless-shell` build. On one Mac on 2026-12-04, from
+  08:40 to 09:16 AWST, the shell Playwright 1.65 pins (159.0.8154.6) fired no
+  `requestAnimationFrame`, so clicks never became stable, axe's `analyze()` never
+  returned, and 7 of the 14 specs timed out. In the same minutes new headless 159 and the
+  previous shell (156) still produced frames. From 08:55 to 09:07 the display toggled on
+  and off about every 5 s. The trigger is not isolated: two idle display sleeps that
+  evening, of 15 and 41 minutes, gave no stall, nor did a run with an empty HOME, and
+  GitHub's Linux runners have not met it. The seeded `apps/web/playwright.config.ts` now
+  sets `channel: 'chromium'`: new headless, Playwright's real-browser mode, the full
+  Chromium build that the web-e2e job's `playwright install --with-deps chromium` already
+  installs. This is a robustness change, not a proven root-cause fix: new headless kept
+  producing frames where the shell stalled. `quality-gate.yml` is unchanged. **The file
+  is seeded**: `update` names the fix.
 - **The factory runs the scaffold's browser lane.** `bootstrap-linux` now runs the web-e2e
   job's own sequence on its scaffold and live stack, red unless the CSP spec and an axe
   scan pass and red on any skipped spec. Canary 39 deletes the zod switch and requires the
@@ -96,10 +100,10 @@ population. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.11`.
 
 ### What stays open
 
-- **No factory lane runs the browser lane on macOS.** The headless-shell stall shows only on
-  a Mac with its display asleep, and GitHub's macOS runners are not that; the fix rests on
-  runs made on a Mac, and the read of the shipped config in `tests/gates` that reds a
-  revert.
+- **The headless-shell stall is not reproduced on demand, and its trigger is unknown.** It
+  was seen on one Mac, one morning; display sleep alone did not bring it back, and no
+  factory lane runs the browser lane on macOS. A revert of the config is caught by the read
+  of the shipped file in `tests/gates`, not by a lane.
 - **`update` does not plant `apps/web/instrumentation-client.ts` in an existing install.**
   It needs a line in the install's own `apps/web/tsconfig.json`, which `update` never
   rewrites. Without it, a page whose first client module to build a zod schema loads before

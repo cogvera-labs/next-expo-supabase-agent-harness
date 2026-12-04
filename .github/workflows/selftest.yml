@@ -1575,7 +1575,7 @@ jobs:
       # 2.0.12. THE CONSUMER'S BROWSER LANE, RUN HERE. quality-gate.yml's web-e2e job is the only
       # place a scaffold's Playwright suite executes, and until 2.0.12 no lane of this repository
       # ran it. 2.0.11 shipped with that suite red on every fresh scaffold (zod's eval probe
-      # against the app's own CSP), and on a Mac whose display is off 7 more specs timed out in
+      # against the app's own CSP), and on one Mac, one morning, 7 more specs timed out in
       # the headless shell. This step is the job's own sequence on this job's scaffold and live
       # stack: the env `supabase status` publishes, the browser install, the declarations build,
       # then the runner. The witnesses make a run that never reached the CSP spec or an axe scan

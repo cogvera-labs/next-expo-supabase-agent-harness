@@ -926,6 +926,15 @@
     ],
     "docs/runbooks/harness-upgrade.md": [
       {
+        "sha256": "2e0f85464ff372766db48531a572ec8afce6058adca028c9ff26f9d323df2574",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "5b2e5a5d97144ad210f1186e2d727bb8c9e8ce37356138e6db09947b632fd745",
         "sites": [
           [

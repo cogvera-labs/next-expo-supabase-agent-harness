@@ -5121,7 +5121,7 @@ above are still the sweep for an install below 1.1.0.
 
 **What changed.** Through 2.0.11 an install's web-e2e lane had two reds of its own, in seeded
 files, so upgrading does not clear them by itself: the CSP spec, on every machine, and seven
-timeouts on a Mac with its display asleep. `update` names both
+timeouts seen on a Mac in the headless shell. `update` names both
 (`SEEDED SOURCE FIX (2.0.12 · gate web-e2e)`), parks each at
 `.harness/pending/source-fixes.json`, and `doctor` reports each until its probe stops
 matching. Nothing in 2.0.12 adds a red.
@@ -5165,11 +5165,17 @@ after `"next.config.ts"`; without that line `lint` reds the file. The file is on
 
 ### Seven web-e2e specs time out on a Mac
 
-On macOS with the display asleep, or with no display attached, seven specs time out: the
-five that click (sign-in, sign-out, the security route) wait for an element to be stable,
-and the two axe scans never return from `analyze()`. With no `channel`, Playwright runs headless Chromium as its
-`chromium-headless-shell` build, and the shell Playwright 1.65 pins (159.0.8154.6) stops
-firing `requestAnimationFrame` while the display is asleep. Linux CI never meets it. Remedy:
+On one Mac on 2026-12-04, from 08:40 to 09:16 AWST, seven specs timed out: the five that
+click (sign-in, sign-out, the security route) waited for an element to be stable, and the
+two axe scans never returned from `analyze()`. With no `channel`, Playwright runs headless
+Chromium as its `chromium-headless-shell` build, and in those minutes the shell Playwright
+1.65 pins (159.0.8154.6) fired no `requestAnimationFrame`, while new headless and the
+previous shell (156) still produced frames. From 08:55 to 09:07 the display toggled on and
+off about every 5 s. The trigger is not isolated: two idle display sleeps that evening, of
+15 and 41 minutes, gave no stall, nor did a run with an empty HOME, and Linux CI has not
+met it. The remedy moves the lane to new headless, Playwright's real-browser mode, which
+kept producing frames where the shell stalled: a robustness change, not a proven fix for
+the stall. Remedy:
 
 ```
 node <harness>/installer/cli.mjs update --refresh-seeded apps/web/playwright.config.ts
