@@ -495,6 +495,20 @@ const SWEEPS = {
   // only that call. The copied client needs @trpc/client 11.33.0 or later, which a swept leg
   // has: its install resolves the newest release the baseline's `^11.8.1` admits.
   '2.0.11': {},
+  // 2.0.12 withholds apps/web/playwright.config.ts through its seededSourceFixes set, and the
+  // DERIVED pass adopts it from HEAD, which is the whole remedy: the config names
+  // `channel: 'chromium'`, so a headless run uses new headless instead of the headless shell,
+  // which stopped producing animation frames on one Mac one morning. Every release from 0.1.3
+  // through 2.0.11 ships the same project line. From 0.2.0 on, the copies differ from HEAD's
+  // only in comments and that channel; 0.1.3's also booted `next dev`, which the adopted copy
+  // replaces with the production build every later release runs. The set also withholds
+  // packages/platform/env/src/client.ts, adopted the same way: the copy switches zod to
+  // jitless before its first schema, so zod's eval probe stops tripping the app's CSP. That
+  // file is byte-identical in every release from 0.1.3 through 2.0.11. The new
+  // apps/web/instrumentation-client.ts is seedOnInitOnly and NOT adopted: it needs a line in
+  // the install's own apps/web/tsconfig.json, and a pre-2.0.0 install's tsconfig still
+  // references the notes example, so HEAD's copy of either would break it.
+  '2.0.12': {},
 }
 
 /**

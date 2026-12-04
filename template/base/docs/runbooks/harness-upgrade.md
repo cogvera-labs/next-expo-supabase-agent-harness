@@ -5113,6 +5113,79 @@ With no local stack, the run now closes with
 instead of "no gate reported a missing prerequisite". The drift was not checked in that
 run, and the line says where it is. Nothing to fix.
 
+## 2.0.12 — a patch: an unmodified install's browser lane passes on a Mac
+
+**No ramp here applies to any install.** 2.0.12 opens no ramp and moves no deadline. The
+population 2.0.0 reds is restated in this release's record, and the 1.1.0 and 2.0.0 sections
+above are still the sweep for an install below 1.1.0.
+
+**What changed.** Through 2.0.11 an install's web-e2e lane had two reds of its own, in seeded
+files, so upgrading does not clear them by itself: the CSP spec, on every machine, and seven
+timeouts seen on a Mac in the headless shell. `update` names both
+(`SEEDED SOURCE FIX (2.0.12 · gate web-e2e)`), parks each at
+`.harness/pending/source-fixes.json`, and `doctor` reports each until its probe stops
+matching. Nothing in 2.0.12 adds a red.
+
+**What `update` plants.** Owned and re-planted when unmodified: `tools/mcp/corpus/index.json`
+(two new authorities, `playwright/new-headless` and `zod/jitless`),
+`tools/lib/planted-shas.json`, the docs, this runbook and the hooks under `.claude/hooks/`
+(their version stamps). Seeded, so `update` changes none of them:
+`apps/web/playwright.config.ts`, `packages/platform/env/src/client.ts`,
+`apps/web/tsconfig.json` and the new `apps/web/instrumentation-client.ts`, which only a new
+scaffold gets.
+
+### The CSP spec reports `script-src blocked eval`
+
+"the CSP does not block the page it protects" fails with `script-src blocked eval`, twice.
+Zod 4 calls `new Function("")` when the first object schema in the page is built, to learn
+whether it may compile parsers, and the app's CSP bans `'unsafe-eval'`. Remedy: pull the
+corrected env client,
+
+```
+node <harness>/installer/cli.mjs update --refresh-seeded packages/platform/env/src/client.ts
+```
+
+or, by hand, add `z.config({ jitless: true })` to `packages/platform/env/src/client.ts`
+directly below its imports, above the first schema. Zod 4.4.0 and later skip the probe under
+it. Do not add `'unsafe-eval'` to the policy: `security-headers` reds it, and it is the
+defect, not the fix.
+
+The switch is memoised with the probe, so it works only if it runs before the first schema
+in the page is built. Client modules evaluate in import order, so a page whose first
+schema-building module loads before anything imports `@app/env` still reports the eval. A new
+scaffold gets a browser entry that fixes the order for every page; to add it:
+
+```
+node <harness>/installer/cli.mjs update --refresh-seeded apps/web/instrumentation-client.ts
+```
+
+then add `"instrumentation-client.ts",` to the `include` list in `apps/web/tsconfig.json`,
+after `"next.config.ts"`; without that line `lint` reds the file. The file is one import,
+`import '@app/env/client'`, and Next runs it before any other client code.
+
+### Seven web-e2e specs time out on a Mac
+
+On one Mac on 2026-12-04, from 08:40 to 09:16 AWST, seven specs timed out: the five that
+click (sign-in, sign-out, the security route) waited for an element to be stable, and the
+two axe scans never returned from `analyze()`. With no `channel`, Playwright runs headless
+Chromium as its `chromium-headless-shell` build, and in those minutes the shell Playwright
+1.65 pins (159.0.8154.6) fired no `requestAnimationFrame`, while new headless and the
+previous shell (156) still produced frames. From 08:55 to 09:07 the display toggled on and
+off about every 5 s. The trigger is not isolated: two idle display sleeps that evening, of
+15 and 41 minutes, gave no stall, nor did a run with an empty HOME, and Linux CI has not
+met it. The remedy moves the lane to new headless, Playwright's real-browser mode, which
+kept producing frames where the shell stalled: a robustness change, not a proven fix for
+the stall. Remedy:
+
+```
+node <harness>/installer/cli.mjs update --refresh-seeded apps/web/playwright.config.ts
+```
+
+or, by hand, change the project's `use` to
+`{ ...devices['Desktop Chrome'], channel: 'chromium' }`. That is new headless, the full
+Chromium build, which `pnpm --filter web exec playwright install --with-deps chromium`
+already installs.
+
 ## RECOVERY — when an `update` is interrupted or fails
 
 Every real `update` (0.9.0+) records the pre-update state of every path it

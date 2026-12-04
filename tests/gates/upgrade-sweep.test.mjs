@@ -477,6 +477,26 @@ test('2.0.11 — the hop from 2.0.10 adopts the migrated tRPC client, and a swep
   assert.ok(computeSweepSet(MIGRATIONS, '0.3.0', '2.0.11').adopt.includes('apps/mobile/src/lib/trpc/client.ts'))
 })
 
+// ── 2.0.12: the web-e2e lane on macOS parks seeded fixes ──
+test('2.0.12 — the hop from 2.0.11 adopts the new-headless Playwright config and the jitless env client, and a swept v0.3.0 leg adopts both', () => {
+  // SWEEPS['2.0.12'] is empty: the derived pass adopting HEAD's copies is the whole remedy.
+  const paths = (MIGRATIONS['2.0.12'].seededSourceFixes ?? []).flatMap((f) => f.paths ?? [])
+  assert.deepEqual(paths, ['apps/web/playwright.config.ts', 'packages/platform/env/src/client.ts'])
+  assert.doesNotThrow(() => computeSweepSet(MIGRATIONS, '2.0.11', '2.0.12'))
+  const own = computeSweepSet(MIGRATIONS, '2.0.11', '2.0.12')
+  assert.deepEqual(own.adopt, paths)
+  assert.equal(own.grantDoctrine, false)
+  assert.deepEqual(own.tomlSectionAppends, [])
+  const swept = computeSweepSet(MIGRATIONS, '0.3.0', '2.0.12').adopt
+  for (const p of paths) assert.ok(swept.includes(p), `a swept v0.3.0 leg adopts ${p}`)
+
+  // The browser entry is seedOnInitOnly and never adopted: it needs a line in the install's
+  // own apps/web/tsconfig.json, which no sweep rewrites.
+  assert.deepEqual(MIGRATIONS['2.0.12'].seedOnInitOnly, ['apps/web/instrumentation-client.ts'])
+  assert.ok(!swept.includes('apps/web/instrumentation-client.ts'))
+  assert.ok(!swept.includes('apps/web/tsconfig.json'))
+})
+
 test('nextMigrationStamp sorts after every migration the install has, and doctrineMigration carries the adr marker', () => {
   assert.equal(
     nextMigrationStamp(['20260101000000_a.sql', '20260203000100_b.sql', 'README.md', 'x_c.sql']),

@@ -74,6 +74,33 @@ import { z } from 'zod'
 // secret-shaped substring, so nobody has to re-litigate the exception.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// ZOD RUNS JITLESS, AND THE SWITCH HAS TO COME BEFORE THE FIRST SCHEMA.
+//
+// Zod 4 compiles object parsers with `new Function`. To find out whether it may, it calls
+// `new Function("")` once, when the first z.object in the realm is built. The web CSP has no
+// 'unsafe-eval' (tools/security-headers.json bans it), so in a browser that call is blocked
+// and REPORTED. Zod catches the throw and falls back, so nothing visibly broke, but every
+// page load raised `script-src blocked eval` twice: once for the policy and once for its
+// report-only twin. apps/web/e2e/security-headers.spec.ts ("the CSP does not block the page
+// it protects") was red on every fresh scaffold until 2.0.12. A policy that reports a
+// violation on every page load is a policy whose reports nobody reads.
+//
+// The fix is zod's own switch, not a weaker policy. `jitless` makes zod use its interpreted
+// parser and skip the probe (zod 4.4.0 and later; the catalog floor is 4.6.6). The probe's
+// answer is memoised, so the switch must be set before the first schema in the realm is
+// BUILT. That is why it sits above every schema in this file, and why
+// apps/web/instrumentation-client.ts imports this module: Next runs that file before any
+// other client code, so no other client module (contracts, a vertical's domain) can build a
+// schema ahead of it.
+//
+// The switch applies wherever this module loads, the server and the native app included.
+// Neither has a CSP, and both give up only the compiled fast path; in exchange the tests
+// that run on node exercise the same parser the browser runs.
+// SOURCE: [corpus: zod/jitless]
+// ---------------------------------------------------------------------------
+z.config({ jitless: true })
+
 /**
  * The two build-time inlining prefixes. Anything else is a server-side name, and
  * `assertNoServerOnlyKeys` below refuses to let one through a client parser.
