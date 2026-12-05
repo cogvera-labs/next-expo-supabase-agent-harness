@@ -731,14 +731,14 @@
     ],
     "docs/harness/gates-catalog.md": [
       {
-        "sha256": "3aca0581a3182000d6a5119bcfccb6dc6ccbc0819be9311338eefafc741443cd",
+        "sha256": "8a9b4544b93a70bcc9fe5303de045773555a284983201627a2ecad28dce325f4",
         "sites": [
           [
             29320,
             "SECURITY_OWNERS"
           ],
           [
-            161908,
+            163039,
             "SECURITY_TXT_EXPIRES"
           ]
         ]
@@ -926,7 +926,7 @@
     ],
     "docs/runbooks/harness-upgrade.md": [
       {
-        "sha256": "e84f99885a9753f7548d8e08834e98444e03c24b1e6e9f67d95ba49a59d30add",
+        "sha256": "dc97a1e90795484f7f3ad889331e39755a2e406574c2d36da3a1c2fa5f112cfe",
         "sites": [
           [
             14122,
@@ -1405,7 +1405,7 @@
     ],
     "tools/check-rls-manifest.mjs": [
       {
-        "sha256": "93682f3d65210ef41dbefcdbd272018cfc6f74ba519878c8a89b82659459992a"
+        "sha256": "55f002a43ff1394526b985cbbe8b635c38a929f6ca7917ecb9544af17a0c83ac"
       }
     ],
     "tools/check-route-manifest.mjs": [
@@ -1930,7 +1930,7 @@
     ],
     "tools/lib/sql-parse.mjs": [
       {
-        "sha256": "006584373aaaf1f1f806e50e66c767ae48f0291db279ca35d5efa997a474dd88"
+        "sha256": "068309ba00c1d6e6f890902726f30494d2ced654ad73c7b9bcf02e2b225e2aef"
       }
     ],
     "tools/lib/stamp-inputs.mjs": [

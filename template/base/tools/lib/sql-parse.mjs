@@ -436,6 +436,22 @@ export function preFoldHistory(statements) {
 // Statement parsers
 // ---------------------------------------------------------------------------
 
+// `ALTER TABLE [ IF EXISTS ] [ ONLY ] name [ * ]`, in PostgreSQL's own order (2.0.13): IF EXISTS
+// before ONLY, and the optional `*` (descendant tables too, the default) after the name. The
+// toggles below read `(?:ONLY )?name` alone, so `ALTER TABLE IF EXISTS public.notes DISABLE ROW
+// LEVEL SECURITY` matched none of them and the table stayed enabled; the column fold read the
+// two words in the wrong order and took `ONLY` for the table. One prefix, so they cannot differ.
+const ALTER_TABLE_TARGET = String.raw`^ALTER TABLE (?:IF EXISTS )?(?:ONLY )?([a-z0-9_.]+)(?: ?\*)?`
+/** An ALTER TABLE of one target (group 1) whose action is `action`, a regex source. */
+const alterTableDoing = (action) => new RegExp(`${ALTER_TABLE_TARGET} ${action}`, 'i')
+const RLS_ENABLE = alterTableDoing('ENABLE ROW LEVEL SECURITY$')
+const RLS_FORCE = alterTableDoing('FORCE ROW LEVEL SECURITY$')
+const RLS_DISABLE = alterTableDoing('DISABLE ROW LEVEL SECURITY$')
+const RLS_NO_FORCE = alterTableDoing('NO FORCE ROW LEVEL SECURITY$')
+const TRIGGER_DISABLE = alterTableDoing(String.raw`DISABLE TRIGGER\b`)
+/** Any ALTER TABLE: the target (group 1) and its comma-separated actions (group 2). */
+const ALTER_TABLE_ACTIONS = new RegExp(String.raw`${ALTER_TABLE_TARGET}\s+(.+)$`, 'i')
+
 /**
  * RLS toggles, INCLUDING the negations.
  *
@@ -455,27 +471,27 @@ export function parseRlsToggles(statements) {
       forgetIn([enabled, forced, disabled, unforced, triggersDisabled], dropped)
       continue
     }
-    let m = stmt.match(/^ALTER TABLE (?:ONLY )?([a-z0-9_.]+) ENABLE ROW LEVEL SECURITY$/i)
+    let m = stmt.match(RLS_ENABLE)
     if (m) {
       enabled.add(stripSchema(m[1]))
       continue
     }
-    m = stmt.match(/^ALTER TABLE (?:ONLY )?([a-z0-9_.]+) FORCE ROW LEVEL SECURITY$/i)
+    m = stmt.match(RLS_FORCE)
     if (m) {
       forced.add(stripSchema(m[1]))
       continue
     }
-    m = stmt.match(/^ALTER TABLE (?:ONLY )?([a-z0-9_.]+) DISABLE ROW LEVEL SECURITY$/i)
+    m = stmt.match(RLS_DISABLE)
     if (m) {
       disabled.set(stripSchema(m[1]), stmt)
       continue
     }
-    m = stmt.match(/^ALTER TABLE (?:ONLY )?([a-z0-9_.]+) NO FORCE ROW LEVEL SECURITY$/i)
+    m = stmt.match(RLS_NO_FORCE)
     if (m) {
       unforced.set(stripSchema(m[1]), stmt)
       continue
     }
-    m = stmt.match(/^ALTER TABLE (?:ONLY )?([a-z0-9_.]+) DISABLE TRIGGER\b/i)
+    m = stmt.match(TRIGGER_DISABLE)
     if (m) triggersDisabled.set(stripSchema(m[1]), stmt)
   }
   return { enabled, forced, disabled, unforced, triggersDisabled }
@@ -1013,7 +1029,7 @@ export function parseColumnFacts(statements) {
       applyCreateColumns(colsOf(stripSchema(create[1])), stmt, stripSchema(create[1]))
       continue
     }
-    const alter = stmt.match(/^ALTER TABLE (?:ONLY )?(?:IF EXISTS )?([a-z0-9_.]+)\s+(.+)$/i)
+    const alter = stmt.match(ALTER_TABLE_ACTIONS)
     if (alter === null) continue
     const cols = colsOf(stripSchema(alter[1]))
     const table = stripSchema(alter[1])

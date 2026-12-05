@@ -1068,7 +1068,11 @@ caller is admitted to reading only. The read must be served to both `anon` and `
 or the entry is stale. A listed table stays in both runtime registries, marked: its
 `ISOLATION_TARGETS` entry carries `read: 'public'` immediately after `ownerColumn`, and
 `rls_structure.test.sql` lists it in `rls_public_read`. The gate holds both marks equal to the
-declaration, both ways, and counts every `read: 'public'` so a mark it cannot attribute is red. A
+declaration, both ways, and counts every `read: 'public'` so a mark it cannot attribute is red.
+`rls_public_read` is filled by exactly one INSERT of literal names and named anywhere else only
+after FROM or JOIN: a second INSERT, an `INSERT … SELECT`, any other write to it, or a
+`CREATE … AS` fails the gate closed, declaration or not, because a row the gate never reads is a
+table whose `true` read the structural suite stops asserting against. A
 structural suite with no `rls_public_read` block predates 2.0.13 and reds once a table is
 declared. A table listed here and exempted in `tools/rls-exempt.json` is red: the exemption
 would drop the very checks that keep its writes org-scoped. This is a declaration, not an
@@ -1082,7 +1086,16 @@ both read policies and on both marks; `WITH CHECK (true)` on INSERT, `USING (tru
 or DELETE, or a FOR ALL `true` policy on a listed table → FAIL; a scoped INSERT TO `anon` → FAIL;
 a SELECT `USING (true)` with no TO → FAIL; a missing or misplaced mark, an unlisted
 `rls_public_read`, an exempted or undeclared table, a read served to one role only, and a
-malformed or reasonless entry → FAIL.
+malformed or reasonless entry → FAIL; a second `INSERT INTO rls_public_read`, one that selects
+its rows from `rls_targets`, a DELETE, UPDATE or TRUNCATE of it, a write inside a DO body, and the
+table created `AS` a query → FAIL.
+
+**`ALTER TABLE` in PostgreSQL's order (2.0.13).** The negation set reads `ALTER TABLE [IF EXISTS]
+[ONLY] name [*]`. Before 2.0.13 a `DISABLE ROW LEVEL SECURITY`, `NO FORCE` or `DISABLE TRIGGER`
+behind `IF EXISTS`, or after `name *`, matched no pattern and the table stayed covered. The column
+fold `tenancy` reads shares the prefix: it had read `IF EXISTS ONLY` the wrong way round and taken
+`ONLY` for the table. **Anti-vacuity:** each of the three behind `IF EXISTS`, `IF EXISTS ONLY` or
+`name *` → FAIL; in `tenancy`, a `DROP NOT NULL` on the tenant key behind `IF EXISTS ONLY` → FAIL.
 
 ### 18. tenancy — `node tools/check-tenancy.mjs`
 

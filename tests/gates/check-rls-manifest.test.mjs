@@ -1441,14 +1441,26 @@ test('RED (2.0.13): a declared table that is also EXEMPT, or not declared in any
 })
 
 test('FAIL CLOSED (2.0.13): an unreadable or malformed declaration never reads as none', () => {
-  for (const [what, tenancy] of [
-    ['not JSON', '{ publicReadTables: '],
-    ['no reason', declared([{ table: 'thing' }])],
-    ['not an array', `${JSON.stringify({ publicReadTables: 'thing' })}\n`],
+  for (const [what, tenancy, own] of [
+    ['not JSON', '{ publicReadTables: ', 'tools/tenancy.json is not valid JSON ('],
+    [
+      'no reason',
+      declared([{ table: 'thing' }]),
+      'tools/tenancy.json: every "publicReadTables" entry must be {"table", "reason"}',
+    ],
+    [
+      'not an array',
+      `${JSON.stringify({ publicReadTables: 'thing' })}\n`,
+      'tools/tenancy.json: "publicReadTables" must be an array of {"table", "reason"} entries',
+    ],
   ]) {
     const r = runGate(publicFixture({ tenancy }))
     assert.equal(r.code, 1, `${what}: ${r.out}`)
-    assert.ok(r.out.includes('tools/tenancy.json'), `${what}: ${r.out}`)
+    // Its OWN message: a red for some other reason would pass a bare `tools/tenancy.json`.
+    assert.ok(r.out.includes(own), `${what}: ${r.out}`)
+    // …and not the reading of it as EMPTY, which reds the marks and the `true` reads instead.
+    assert.ok(!r.out.includes("marks it `read: 'public'`"), `${what}: read as empty: ${r.out}`)
+    assert.ok(!r.out.includes('has a vacuous USING (true)'), `${what}: read as empty: ${r.out}`)
   }
 })
 
@@ -1503,5 +1515,121 @@ test('RED (2.0.13): a read mark the gate cannot attribute — quoted, or out of 
 test('GREEN (2.0.13): a probe row column named `read` is not a mark', () => {
   const target = "{\n    table: 'thing',\n    ownerColumn: 'owner_id',\n    read: 'public',\n    row: () => ({ read: 'rls read 0', note: 'x' }),\n  }"
   const r = runGate(publicFixture({ dbContext: dbctx(target) }))
+  assert.equal(r.code, 0, r.out)
+})
+
+// The structural suite's list is ONE literal INSERT (2.0.13 review). The gate read the first
+// `INSERT INTO rls_public_read` only, so a second one, or a first one that SELECTs its rows from
+// rls_targets, lifted the suite's no-`true` and no-anon assertions on tables nobody declared
+// while the gate compared a list that said otherwise. Red with nothing declared at all.
+const PUBLIC_LIST_RULE = 'rls_public_read must be filled by exactly ONE INSERT of literal table names'
+/** `dir`'s structure file passed through `edit`. */
+function editStructure(dir, edit) {
+  const path = join(dir, 'supabase/tests/rls_structure.test.sql')
+  const before = readFileSync(path, 'utf8')
+  const after = edit(before)
+  assert.notEqual(after, before, 'the structure edit matched nothing')
+  writeFileSync(path, after)
+  return dir
+}
+const beforeRollback = (extra) => (text) => text.replace('ROLLBACK;\n', `${extra}\nROLLBACK;\n`)
+const LITERAL_INSERT = /INSERT INTO rls_public_read[^;]*;/
+
+test('FAIL CLOSED (2.0.13): only the one literal INSERT writes rls_public_read', () => {
+  const extras = {
+    'a second literal INSERT': "INSERT INTO rls_public_read (table_name) VALUES ('thing');",
+    'a second INSERT that selects the targets':
+      'INSERT INTO rls_public_read (table_name) SELECT table_name FROM rls_targets;',
+    'a DELETE': "DELETE FROM rls_public_read WHERE table_name = 'thing';",
+    'an UPDATE': "UPDATE rls_public_read SET table_name = 'thing';",
+    'a TRUNCATE': 'TRUNCATE rls_public_read;',
+    'a write inside a DO body':
+      'DO $$ BEGIN INSERT INTO rls_public_read SELECT table_name FROM rls_targets; END $$;',
+  }
+  for (const [what, extra] of Object.entries(extras)) {
+    const r = runGate(editStructure(fixture(), beforeRollback(extra)))
+    assert.equal(r.code, 1, `${what}: ${r.out}`)
+    assert.ok(r.out.includes(PUBLIC_LIST_RULE), `${what}: ${r.out}`)
+  }
+  const edits = {
+    'the one INSERT selecting its rows from rls_targets': (t) =>
+      t.replace(
+        LITERAL_INSERT,
+        'INSERT INTO rls_public_read (table_name) SELECT table_name FROM rls_targets;',
+      ),
+    'the table created AS a query of the targets': (t) =>
+      t.replace(
+        'CREATE TEMPORARY TABLE rls_public_read (table_name text PRIMARY KEY);',
+        'CREATE TEMPORARY TABLE rls_public_read AS SELECT table_name FROM rls_targets;',
+      ),
+    // …and with no INSERT at all, which would otherwise read as a block that predates 2.0.13.
+    'the table created AS a query, with no INSERT': (t) =>
+      t
+        .replace(
+          'CREATE TEMPORARY TABLE rls_public_read (table_name text PRIMARY KEY);',
+          'CREATE TEMPORARY TABLE rls_public_read AS SELECT table_name FROM rls_targets;',
+        )
+        .replace(LITERAL_INSERT, ''),
+  }
+  for (const [what, edit] of Object.entries(edits)) {
+    const r = runGate(editStructure(fixture(), edit))
+    assert.equal(r.code, 1, `${what}: ${r.out}`)
+    assert.ok(r.out.includes(PUBLIC_LIST_RULE), `${what}: ${r.out}`)
+  }
+})
+
+test('GREEN (2.0.13): the literal list as VALUES, a commented-out INSERT, and reads after FROM / JOIN', () => {
+  const values = runGate(
+    editStructure(publicFixture(), (t) =>
+      t.replace(LITERAL_INSERT, "INSERT INTO rls_public_read (table_name) VALUES ('thing');"),
+    ),
+  )
+  assert.equal(values.code, 0, values.out)
+  const reads = runGate(
+    editStructure(
+      publicFixture(),
+      beforeRollback(`-- INSERT INTO rls_public_read (table_name) SELECT table_name FROM rls_targets;
+SELECT is_empty($$ SELECT r.table_name FROM rls_public_read r JOIN rls_targets t USING (table_name) WHERE false $$, 'reads');
+SELECT is_empty($$ SELECT p.policyname FROM pg_policies p JOIN rls_public_read r ON r.table_name = p.tablename WHERE false $$, 'joins');`),
+    ),
+  )
+  assert.equal(reads.code, 0, reads.out)
+})
+
+// A negation behind `IF EXISTS`, `ONLY` or a trailing `*` (2.0.13 review): the toggles read
+// `(?:ONLY )?name` alone, so each of these matched no pattern and the table stayed covered.
+test('RED (2.0.13): DISABLE / NO FORCE / DISABLE TRIGGER behind IF EXISTS, ONLY or `name *` are still negations', () => {
+  for (const stmt of [
+    'ALTER TABLE IF EXISTS public.thing DISABLE ROW LEVEL SECURITY;',
+    'ALTER TABLE IF EXISTS ONLY public.thing DISABLE ROW LEVEL SECURITY;',
+    'ALTER TABLE public.thing * DISABLE ROW LEVEL SECURITY;',
+  ]) {
+    const r = runGate(fixture({ migration: `${migration()}\n${stmt}` }))
+    assert.equal(r.code, 1, `${stmt}: ${r.out}`)
+    assert.ok(r.out.includes('thing: RLS is DISABLED by a later migration'), `${stmt}: ${r.out}`)
+  }
+  const unforced = runGate(
+    fixture({
+      migration: `${migration()}\nALTER TABLE IF EXISTS ONLY public.thing NO FORCE ROW LEVEL SECURITY;`,
+    }),
+  )
+  assert.equal(unforced.code, 1, unforced.out)
+  assert.ok(unforced.out.includes('thing: FORCE is removed by NO FORCE'), unforced.out)
+  const triggers = runGate(
+    fixture({ migration: `${migration()}\nALTER TABLE IF EXISTS public.thing DISABLE TRIGGER ALL;` }),
+  )
+  assert.equal(triggers.code, 1, triggers.out)
+  assert.ok(triggers.out.includes('thing: triggers are DISABLED'), triggers.out)
+})
+
+test('GREEN (2.0.13): ENABLE and FORCE behind IF EXISTS, ONLY or `name *` count as written', () => {
+  const r = runGate(
+    fixture({
+      migration: migration({
+        enable: 'ALTER TABLE IF EXISTS ONLY public.thing ENABLE ROW LEVEL SECURITY;',
+        force: 'ALTER TABLE IF EXISTS public.thing * FORCE ROW LEVEL SECURITY;',
+      }),
+    }),
+  )
   assert.equal(r.code, 0, r.out)
 })

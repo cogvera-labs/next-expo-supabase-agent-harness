@@ -401,6 +401,20 @@ ALTER TABLE public.notes ADD CONSTRAINT notes_pkey PRIMARY KEY (id, org_id);`
   assert.equal(r.code, 0, r.out)
 })
 
+// `ALTER TABLE [IF EXISTS] [ONLY] name [*]` (2.0.13 review): the column fold read the two words in
+// the wrong order and took `ONLY` for the table, so this DROP NOT NULL landed on a table called
+// `only` and the tenant key still read NOT NULL.
+test('RED (2.0.13): a DROP NOT NULL on the tenant key behind ALTER TABLE IF EXISTS ONLY is read as written', () => {
+  for (const stmt of [
+    'ALTER TABLE IF EXISTS ONLY public.notes ALTER COLUMN org_id DROP NOT NULL;',
+    'ALTER TABLE IF EXISTS public.notes * ALTER COLUMN org_id DROP NOT NULL;',
+  ]) {
+    const r = runGate(fixture({ migration: tenancyMigration({ extra: stmt }) }))
+    assert.equal(r.code, 1, `${stmt}: ${r.out}`)
+    assert.ok(r.out.includes('notes.org_id: not NOT NULL'), `${stmt}: ${r.out}`)
+  }
+})
+
 test('RED: a tenant key with no FOREIGN KEY to the org table', () => {
   const notesTable = NOTES_TABLE_SQL.replace(' REFERENCES public.orgs (id) ON DELETE CASCADE', '')
   assert.notEqual(notesTable, NOTES_TABLE_SQL, 'the mutation matched nothing — the fixture SQL moved')
@@ -1603,21 +1617,47 @@ test('RED (2.0.13): a table both declared and in exemptTables bounds no write', 
 })
 
 test('FAIL CLOSED (2.0.13): a malformed declaration never reads as an empty one', () => {
-  const cases = {
-    'missing reason': [{ table: 'notes' }],
-    'a reason too short to say what is public': [{ table: 'notes', reason: 'public data' }],
-    'a key the declaration does not have': [{ table: 'notes', reason: PUBLIC_REASON, ops: ['INSERT'] }],
-    'a table that is not an identifier': [{ table: 'notes; drop', reason: PUBLIC_REASON }],
-    'the same table twice': [
-      { table: 'notes', reason: PUBLIC_REASON },
-      { table: 'public.notes', reason: PUBLIC_REASON },
-    ],
-    'not an array': { notes: PUBLIC_REASON },
-  }
-  for (const [what, entries] of Object.entries(cases)) {
+  const ENTRY_SHAPE =
+    'tools/tenancy.json: every "publicReadTables" entry must be {"table", "reason"} (an optional "//" note aside, and no other key), with a reason of at least 40 characters'
+  /** @type {{ what: string, entries: unknown, own: string }[]} */
+  const cases = [
+    { what: 'missing reason', entries: [{ table: 'notes' }], own: ENTRY_SHAPE },
+    {
+      what: 'a reason too short to say what is public',
+      entries: [{ table: 'notes', reason: 'public data' }],
+      own: ENTRY_SHAPE,
+    },
+    {
+      what: 'a key the declaration does not have',
+      entries: [{ table: 'notes', reason: PUBLIC_REASON, ops: ['INSERT'] }],
+      own: ENTRY_SHAPE,
+    },
+    {
+      what: 'a table that is not an identifier',
+      entries: [{ table: 'notes; drop', reason: PUBLIC_REASON }],
+      own: ENTRY_SHAPE,
+    },
+    {
+      what: 'the same table twice',
+      entries: [
+        { table: 'notes', reason: PUBLIC_REASON },
+        { table: 'public.notes', reason: PUBLIC_REASON },
+      ],
+      own: `tools/tenancy.json: "publicReadTables" names 'public.notes' twice: one table, one reviewed declaration`,
+    },
+    {
+      what: 'not an array',
+      entries: { notes: PUBLIC_REASON },
+      own: 'tools/tenancy.json: "publicReadTables" must be an array of {"table", "reason"} entries',
+    },
+  ]
+  for (const { what, entries, own } of cases) {
     const r = runGate(fixture({ migration: tenancyMigration({ extra: PUBLIC_READ_SQL }), config: declare(entries) }))
     assert.equal(r.code, 1, `${what}: ${r.out}`)
-    assert.ok(r.out.includes('publicReadTables'), `${what}: ${r.out}`)
+    // Its OWN message: a red for some other reason would pass a bare `publicReadTables`.
+    assert.ok(r.out.includes(own), `${what}: ${r.out}`)
+    // …and not the reading of it as EMPTY, under which the two `true` reads are judged instead.
+    assert.ok(!r.out.includes('is the literal true —'), `${what}: read as empty: ${r.out}`)
   }
 })
 

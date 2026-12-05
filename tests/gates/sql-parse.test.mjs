@@ -325,3 +325,33 @@ DROP FUNCTION audit.g;`
   // The normalized text has lost the line break that ends the comment.
   assert.match(spans[0].text, /-- the parent's own RLS, not the partition's RETURN 1;/)
 })
+
+// `ALTER TABLE [ IF EXISTS ] [ ONLY ] name [ * ]` (2.0.13 review). The toggles read `ONLY name`
+// alone, so a DISABLE behind IF EXISTS matched nothing and the table stayed enabled; the column
+// fold read the two words in the wrong order and took `ONLY` for the table, so a DROP NOT NULL
+// on the tenant key landed on a table called `only`.
+test('ALTER TABLE in PostgreSQL order: IF EXISTS, then ONLY, then the name and an optional *', () => {
+  const t = sql.parseRlsToggles(
+    stmts(`${WIDGETS}
+ALTER TABLE IF EXISTS public.widgets FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ONLY public.widgets DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.widgets * NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.widgets* DISABLE TRIGGER ALL;`),
+  )
+  assert.equal(t.enabled.has('widgets'), true)
+  assert.equal(t.forced.has('widgets'), true, 'FORCE behind IF EXISTS')
+  assert.equal(t.disabled.has('widgets'), true, 'DISABLE behind IF EXISTS ONLY')
+  assert.equal(t.unforced.has('widgets'), true, 'NO FORCE after `name *`')
+  assert.equal(t.triggersDisabled.has('widgets'), true, 'DISABLE TRIGGER after `name*`')
+  for (const set of [t.enabled, t.forced, t.disabled, t.unforced, t.triggersDisabled]) {
+    assert.equal(set.has('if') || set.has('only') || set.has('exists'), false, 'a keyword is never a table')
+  }
+  // The column fold: the tenant key loosened behind `IF EXISTS ONLY` is a fact about notes.
+  const facts = sql.parseColumnFacts(
+    stmts(`${ORGS}\n${NOTES}\nALTER TABLE IF EXISTS ONLY public.notes ALTER COLUMN org_id DROP NOT NULL;`),
+  )
+  assert.equal(facts.has('only'), false, '`ONLY` is a keyword, not the table')
+  assert.equal(facts.get('notes').get('org_id').notNull, false)
+  const star = sql.parseColumnFacts(stmts(`${ORGS}\n${NOTES}\nALTER TABLE public.notes * ADD COLUMN title text NOT NULL;`))
+  assert.equal(star.get('notes').get('title').notNull, true)
+})

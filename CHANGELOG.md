@@ -57,7 +57,12 @@ read instead of calling it vacuous, and `tenancy` accepts it instead of matching
 the predicate forms. It is not an exemption: the table keeps every other check, and a
 `tools/rls-exempt.json` entry for it is red.
 
-**Upgrade reds**: none added. The list is empty by default, and an install whose seeded
+**Upgrade reds**: two kinds, and each is a real hole (see Fixed). A `DISABLE ROW LEVEL
+SECURITY`, `NO FORCE ROW LEVEL SECURITY` or `DISABLE TRIGGER` written as `ALTER TABLE IF EXISTS
+…`, or after a trailing `name *`, read as no statement at all and now reds as the negation it
+is. A column change written as `ALTER TABLE IF EXISTS ONLY …` landed on a table called `only`;
+it now lands on its table, so a `DROP NOT NULL` on the tenant key there reds `tenancy`. Nothing
+else is added. The list is empty by default, and an install whose seeded
 `tools/tenancy.json` has no `publicReadTables` key declares nothing. A `USING (true)` on a
 tenant table was red before this release and is red after it, with a message that names the
 declaration.
@@ -95,7 +100,7 @@ No gate is added, the chain length does not change, and no ramp opens or moves. 
   sub-select (a literal `true` resolves no identity). Nothing else is excluded.
 
 **Files**: `tools/check-tenancy.mjs`, `tools/check-rls-manifest.mjs`, the new
-`tools/lib/public-read.mjs`, `tools/lib/stamp-inputs.mjs` and
+`tools/lib/public-read.mjs`, `tools/lib/stamp-inputs.mjs`, `tools/lib/sql-parse.mjs` and
 `tests/rls/cross-tenant-isolation.test.ts` are owned. `update` re-plants each one when it is
 unmodified. The isolation suite reads the mark through `in`, so it still type-checks against a
 `db-context.ts` that predates the field. `tools/tenancy.json`, `tests/rls/db-context.ts` and
@@ -103,11 +108,36 @@ unmodified. The isolation suite reads the mark through `in`, so it still type-ch
 of them. Keeping the old copies breaks nothing until a table is declared. Before that, refresh
 the structure suite. The runbook's 2.0.13 section has the steps.
 
+### Fixed
+
+- **`schema-rls` reads `rls_public_read` as one literal list, and nothing else may write it.**
+  The gate read only the first `INSERT INTO rls_public_read`. A second INSERT, or a first one
+  that took its rows from `rls_targets` (`INSERT … SELECT table_name FROM rls_targets`), lifted
+  the structural suite's no-`true` and no-anon assertions on tables nobody declared, while the
+  gate compared a list that said otherwise. The table is now filled by exactly one INSERT of
+  literal names (`SELECT unnest(ARRAY['<table>', …]::text[])`, or `VALUES ('<table>'), …`) and
+  named anywhere else only after FROM or JOIN. A second INSERT, an UPDATE, DELETE, TRUNCATE,
+  COPY or `CREATE … AS`, a write inside a DO body, or a non-literal INSERT fails the gate
+  closed, with or without a declaration. Statements are read through the shared splitter, so
+  a commented-out INSERT is not one.
+- **`ALTER TABLE` in PostgreSQL's order.** `tools/lib/sql-parse.mjs` read the RLS toggles as
+  `ALTER TABLE [ONLY] name`, so `ALTER TABLE IF EXISTS public.notes DISABLE ROW LEVEL
+  SECURITY` matched nothing and `schema-rls` kept the table enabled. The column fold read the
+  two words the wrong way round and took `ONLY` for the table in `ALTER TABLE IF EXISTS ONLY
+  …`, so a `DROP NOT NULL` on the tenant key landed on a table called `only`. Both now read
+  `ALTER TABLE [IF EXISTS] [ONLY] name [*]` from one shared prefix.
+
 ### What stays open
 
 - **No factory lane runs the two runtime suites against a declared table.** The shipped tree
   declares none. The selftests prove the two gates' readings. They do not prove the client or
   pgTAP assertions against a live stack.
+- **A policy whose quoted name holds a space is invisible to the static gates.** The splitter
+  unwraps `"open read"` to `open read`, and the CREATE, DROP and ALTER POLICY patterns read a
+  name as one word, so `CREATE POLICY "open read" ON …` is no policy to `schema-rls` or
+  `tenancy`. The structural suite still reds a `true` or anon policy it does not license, and
+  `schema-rls` still reds a grant no visible policy admits. A fix has to keep the quoted name
+  whole in the splitter and change all three patterns together, so it is not in this release.
 
 ## [2.0.12] — 2026-12-04
 

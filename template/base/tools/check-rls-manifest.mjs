@@ -68,7 +68,8 @@
 // marked so the runtime suites assert the right thing: ISOLATION_TARGETS carries `read:
 // 'public'` right after its ownerColumn (cross-tenant and anonymous WRITES refused, reads served)
 // and rls_structure.test.sql lists it in rls_public_read (the structural suite lifts that shape
-// alone). Both marks are held equal to the declaration, both ways.
+// alone). Both marks are held equal to the declaration, both ways. The rls_public_read list is
+// ONE INSERT of literal names; any other write to that table fails the gate closed.
 //
 // AND THE GRANT BOUND IN 1.1.0 (#74). The closure above runs one way, and its fold starts
 // empty, so it never saw what Supabase's default privileges hand a role on a new `public`
@@ -271,8 +272,53 @@ if (existsSync(DB_CONTEXT)) {
   readKeys = [...ctx.matchAll(/[{,]\s*['"]?read['"]?\s*:\s*['"]public['"]/g)].length
 }
 
+// The structural suite's own copy of the declaration (2.0.13), read from the statements the shared
+// splitter returns (comments gone, a DO body carried whole). The list is ONE INSERT of literal
+// names, and nothing else may write the table. A second INSERT, an `INSERT … SELECT … FROM
+// rls_targets`, an UPDATE, DELETE, COPY or `CREATE … AS` puts rows there that a reading of one
+// literal list never sees, and every such row is a table whose `true` read the suite stops
+// asserting against. That file fails closed whether or not anything is declared.
+const PUBLIC_READ_NAME = String.raw`'[a-z0-9_]+'`
+const PUBLIC_READ_INSERT = new RegExp(
+  String.raw`^INSERT INTO rls_public_read \(table_name\) (?:SELECT unnest\(ARRAY\[(?: ?${PUBLIC_READ_NAME}(?: ?, ?${PUBLIC_READ_NAME})* ?)?\]::text\[\]\)|VALUES \( ?${PUBLIC_READ_NAME} ?\)(?: ?, ?\( ?${PUBLIC_READ_NAME} ?\))*)$`,
+  'i',
+)
+const PUBLIC_READ_CREATE =
+  /^CREATE TEMPORARY TABLE rls_public_read \(table_name text PRIMARY KEY\)$/i
+// The table named as a READ: right after FROM or JOIN, and not as DELETE's target.
+const PUBLIC_READ_SOURCE = /(?<!\bDELETE )\b(?:FROM|JOIN) (?:pg_temp\.)?rls_public_read\b/gi
+const namesPublicRead = (s) => /\brls_public_read\b/i.test(s)
+
+/**
+ * The names the structural suite lists in rls_public_read, or null when the file predates the
+ * block (no INSERT INTO rls_public_read at all). Fails the gate when anything but the one literal
+ * INSERT writes the table, with or without that INSERT (a `CREATE … AS` alone fills it too).
+ * @param {string} structure @returns {Set<string> | null}
+ */
+function structurePublicRead(structure) {
+  const naming = splitStatements(structure).filter(namesPublicRead)
+  const inserts = naming.filter((s) => /\bINSERT INTO (?:pg_temp\.)?rls_public_read\b/i.test(s))
+  const writes = naming.filter(
+    (s) =>
+      !PUBLIC_READ_CREATE.test(s) &&
+      !PUBLIC_READ_INSERT.test(s) &&
+      namesPublicRead(s.replace(PUBLIC_READ_SOURCE, '')),
+  )
+  const offending = inserts.length > 1 ? [...new Set([...inserts, ...writes])] : writes
+  if (offending.length > 0) {
+    const shown = offending.map((s) => `\`${s.length > 160 ? `${s.slice(0, 160)}…` : s}\``)
+    fail(
+      GATE,
+      `${PGTAP_STRUCTURE}: rls_public_read must be filled by exactly ONE INSERT of literal table names — \`INSERT INTO rls_public_read (table_name) SELECT unnest(ARRAY['<table>', …]::text[])\` (or VALUES ('<table>'), …) — and named elsewhere only as a read (after FROM or JOIN). Found ${inserts.length} INSERT(s), and ${shown.length} statement(s) this gate cannot read as that list: ${shown.join('; ')}. Any other write puts rows there this gate never sees, and the structural suite stops asserting against each one's \`true\` read`,
+    )
+  }
+  // No INSERT and nothing else writing it: the block predates 2.0.13, or the list was never filled.
+  if (inserts.length === 0) return null
+  return new Set([...inserts[0].matchAll(/'([a-z0-9_]+)'/gi)].map((m) => m[1]))
+}
+
 let pgtapTargets = null
-// The structural suite's own copy of the declaration (2.0.13): null when the file predates it.
+// null when the structural suite predates the declared public read (structurePublicRead).
 let pgtapPublic = null
 if (existsSync(PGTAP_STRUCTURE)) {
   const structure = readFileSync(PGTAP_STRUCTURE, 'utf8')
@@ -283,10 +329,7 @@ if (existsSync(PGTAP_STRUCTURE)) {
       pgtapTargets.set(m[1], m[2])
     }
   }
-  const publicInsert = structure.match(/INSERT\s+INTO\s+rls_public_read\b[^;]*;/i)?.[0]
-  if (publicInsert !== undefined) {
-    pgtapPublic = new Set([...publicInsert.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]))
-  }
+  pgtapPublic = structurePublicRead(structure)
 }
 
 const OPS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE']

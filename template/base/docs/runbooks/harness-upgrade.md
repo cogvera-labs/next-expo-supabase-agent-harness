@@ -5197,15 +5197,25 @@ may read, each `{"table", "reason"}`, with a reason of at least 40 characters. O
 table a PERMISSIVE FOR SELECT policy `USING (true)`, with no `WITH CHECK`, TO `anon` and/or
 `authenticated`, is accepted by `tenancy` and `schema-rls`. Every write on that table stays
 under the predicate forms and the isolation suites. It is not an exemption: do not add the
-table to `tools/rls-exempt.json`, which reds. Nothing in 2.0.13 adds a red. An install that
-declares nothing needs no step.
+table to `tools/rls-exempt.json`, which reds. An install that declares nothing needs no step
+for it.
+
+**Two upgrade reds, each a real hole.** `tools/lib/sql-parse.mjs` now reads `ALTER TABLE
+[IF EXISTS] [ONLY] name [*]` in PostgreSQL's order. A `DISABLE ROW LEVEL SECURITY`, `NO FORCE
+ROW LEVEL SECURITY` or `DISABLE TRIGGER` written behind `IF EXISTS`, or after a trailing
+`name *`, used to read as no statement; `schema-rls` now reds it as the negation it is, names
+the migration, and says what to do. A column change written as `ALTER TABLE IF EXISTS ONLY …`
+used to land on a table called `only`; it now lands on its table, so a `DROP NOT NULL` on the
+tenant key there reds `tenancy`. Restore the key in a NEW migration with `ALTER TABLE … ALTER
+COLUMN <tenant column> SET NOT NULL`. An install that writes neither spelling sees no red.
 
 **What `update` plants.** Owned and re-planted when unmodified: `tools/check-tenancy.mjs`,
 `tools/check-rls-manifest.mjs`, the new `tools/lib/public-read.mjs`,
-`tools/lib/stamp-inputs.mjs`, `tests/rls/cross-tenant-isolation.test.ts`,
-`tools/lib/planted-shas.json`, the docs, this runbook and the hooks under `.claude/hooks/`
-(their version stamps). Seeded, so `update` changes none of them: `tools/tenancy.json`,
-`tests/rls/db-context.ts` and `supabase/tests/rls_structure.test.sql`.
+`tools/lib/stamp-inputs.mjs`, `tools/lib/sql-parse.mjs`,
+`tests/rls/cross-tenant-isolation.test.ts`, `tools/lib/planted-shas.json`, the docs, this
+runbook and the hooks under `.claude/hooks/` (their version stamps). Seeded, so `update`
+changes none of them: `tools/tenancy.json`, `tests/rls/db-context.ts` and
+`supabase/tests/rls_structure.test.sql`.
 
 ### Declaring a public read
 
@@ -5243,7 +5253,8 @@ Only once a person has decided that anyone on the internet may read every row of
 4. Mark the table in both registries. In `tests/rls/db-context.ts`, add `read: 'public',`
    immediately after the entry's `ownerColumn`. If the `IsolationTarget` interface has no `read`
    field, add `read?: 'public'`. In `supabase/tests/rls_structure.test.sql`, add the name to the
-   `rls_public_read` array. Keep the table's `rls_targets` row.
+   `rls_public_read` array. Keep the table's `rls_targets` row. Keep the array the one INSERT
+   of literal names: `schema-rls` fails closed on a second INSERT or any other write to it.
 5. Run `node tools/check-tenancy.mjs`, `node tools/check-rls-manifest.mjs` and
    `node tests/rls/run-rls.mjs`. A table whose read reaches only one role, a `true` in any
    write policy, an anonymous write, or a mark without the entry is red.
