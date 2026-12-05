@@ -1461,3 +1461,199 @@ test('RAMP (1.1.0): a wrong CREATE predicate stays hard on a 1.0.3 install even 
   assert.ok(r.out.includes('matches NO reviewed predicate form'), r.out)
   assert.ok(!r.out.includes('NOTE — (ramp) notes: policy notes_select_org'), r.out)
 })
+
+// ── the declared public read (2.0.13) ─────────────────────────────────────────
+// publicReadTables lifts EXACTLY one policy shape on exactly the listed table: PERMISSIVE FOR
+// SELECT, USING the literal true, no WITH CHECK, TO anon and/or authenticated, served to BOTH
+// roles. Every case perturbs one rule of that sentence; each GREEN has its red twin.
+
+const PUBLIC_REASON = 'Anyone on the internet can read every note title, the published notice board.'
+const PUBLIC_READ_SQL = `CREATE POLICY notes_select_public_anon ON public.notes AS PERMISSIVE FOR SELECT TO anon USING (true);
+CREATE POLICY notes_select_public_auth ON public.notes AS PERMISSIVE FOR SELECT TO authenticated USING (true);`
+const declare = (entries) => (c) => ({ ...c, publicReadTables: entries })
+const NOTES_DECLARED = declare([{ table: 'notes', reason: PUBLIC_REASON }])
+
+test('GREEN (2.0.13): a declared table with its USING (true) read TO anon and TO authenticated', () => {
+  const r = runGate(fixture({ migration: tenancyMigration({ extra: PUBLIC_READ_SQL }), config: NOTES_DECLARED }))
+  assert.equal(r.code, 0, r.out)
+  assert.ok(r.out.includes('DECLARED PUBLIC READ, writes org-scoped: notes'), r.out)
+})
+
+test('GREEN (2.0.13): one policy naming both roles serves the declared read too', () => {
+  const extra =
+    'CREATE POLICY notes_select_public ON public.notes FOR SELECT TO anon, authenticated USING (true);'
+  const r = runGate(fixture({ migration: tenancyMigration({ extra }), config: NOTES_DECLARED }))
+  assert.equal(r.code, 0, r.out)
+})
+
+test('GREEN (2.0.13): a contract seeded before 2.0.13 has no publicReadTables key, and reads as none', () => {
+  const r = runGate(
+    fixture({
+      config: (c) => {
+        const { publicReadTables, publicReadTablesComment, ...rest } = c
+        assert.deepEqual(publicReadTables, [], 'the shipped contract declares no public read')
+        assert.equal(typeof publicReadTablesComment, 'string')
+        return rest
+      },
+    }),
+  )
+  assert.equal(r.code, 0, r.out)
+})
+
+test('RED (2.0.13): the same USING (true) read on an UNDECLARED table', () => {
+  // The negative control for the GREEN above: identical tree, no entry.
+  const r = runGate(fixture({ migration: tenancyMigration({ extra: PUBLIC_READ_SQL }) }))
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('notes: policy notes_select_public_auth USING is the literal true'), r.out)
+  assert.ok(r.out.includes('notes: policy notes_select_public_anon is granted TO anon'), r.out)
+  assert.ok(r.out.includes('publicReadTables'), r.out)
+})
+
+test('RED (2.0.13): a declared table does not license `true` in any WRITE policy, or FOR ALL', () => {
+  const writes = {
+    'FOR ALL': 'CREATE POLICY notes_all_open ON public.notes FOR ALL TO authenticated USING (true) WITH CHECK (true);',
+    INSERT: 'CREATE POLICY notes_insert_open ON public.notes FOR INSERT TO authenticated WITH CHECK (true);',
+    UPDATE: 'CREATE POLICY notes_update_open ON public.notes FOR UPDATE TO authenticated USING (true) WITH CHECK (true);',
+    DELETE: 'CREATE POLICY notes_delete_open ON public.notes FOR DELETE TO authenticated USING (true);',
+  }
+  for (const [op, sql] of Object.entries(writes)) {
+    const r = runGate(
+      fixture({ migration: tenancyMigration({ extra: `${PUBLIC_READ_SQL}\n${sql}` }), config: NOTES_DECLARED }),
+    )
+    assert.equal(r.code, 1, `${op}: ${r.out}`)
+    assert.match(r.out, /notes: policy notes_(all|insert|update|delete)_open (USING|WITH CHECK) is the literal true/, `${op}: ${r.out}`)
+  }
+})
+
+test('RED (2.0.13): a declared table does not license an ANONYMOUS write, even a scoped one', () => {
+  const extra = `${PUBLIC_READ_SQL}
+CREATE POLICY notes_insert_anon ON public.notes FOR INSERT TO anon WITH CHECK (${RANK(20)});`
+  const r = runGate(fixture({ migration: tenancyMigration({ extra }), config: NOTES_DECLARED }))
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('notes: policy notes_insert_anon is granted TO anon'), r.out)
+})
+
+test('RED (2.0.13): the read must be the exact shape — TO PUBLIC, TO another role, or RESTRICTIVE is not it', () => {
+  const variants = {
+    'no TO clause': 'CREATE POLICY notes_select_everyone ON public.notes FOR SELECT USING (true);',
+    'TO service_role': 'CREATE POLICY notes_select_svc ON public.notes FOR SELECT TO service_role USING (true);',
+  }
+  for (const [what, sql] of Object.entries(variants)) {
+    const r = runGate(
+      fixture({ migration: tenancyMigration({ extra: `${PUBLIC_READ_SQL}\n${sql}` }), config: NOTES_DECLARED }),
+    )
+    assert.equal(r.code, 1, `${what}: ${r.out}`)
+    assert.ok(r.out.includes('is the literal true'), `${what}: ${r.out}`)
+  }
+  // A RESTRICTIVE true subtracts nothing and serves nothing: the declared read is then missing.
+  const restrictive = PUBLIC_READ_SQL.replaceAll('AS PERMISSIVE', 'AS RESTRICTIVE')
+  const r = runGate(fixture({ migration: tenancyMigration({ extra: restrictive }), config: NOTES_DECLARED }))
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes("declares 'notes' publicly readable, but no PERMISSIVE FOR SELECT policy"), r.out)
+})
+
+test('RED (2.0.13): a STALE declaration — no read policy at all, or none for one of the two roles', () => {
+  const none = runGate(fixture({ config: NOTES_DECLARED }))
+  assert.equal(none.code, 1, none.out)
+  assert.ok(none.out.includes('is TO anon — the entry declares a read the schema does not serve'), none.out)
+  assert.ok(none.out.includes('is TO authenticated — the entry declares a read'), none.out)
+  const anonOnly = runGate(
+    fixture({
+      migration: tenancyMigration({
+        extra: 'CREATE POLICY notes_select_public_anon ON public.notes FOR SELECT TO anon USING (true);',
+      }),
+      config: NOTES_DECLARED,
+    }),
+  )
+  assert.equal(anonOnly.code, 1, anonOnly.out)
+  assert.ok(anonOnly.out.includes('is TO authenticated — the entry declares a read'), anonOnly.out)
+  assert.ok(!anonOnly.out.includes('is TO anon — the entry declares a read'), anonOnly.out)
+})
+
+test('RED (2.0.13): a declaration naming a table no migration creates is stale', () => {
+  const r = runGate(fixture({ config: declare([{ table: 'prices', reason: PUBLIC_REASON }]) }))
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes("publicReadTables names 'prices' but no migration creates it"), r.out)
+})
+
+test('RED (2.0.13): the seat table, the audit trail and the org table can never be declared', () => {
+  for (const [table, expected] of [
+    ['memberships', 'can never be publicly readable'],
+    ['audit.events', 'can never be publicly readable'],
+    ['orgs', 'carries no org_id column'],
+  ]) {
+    const r = runGate(fixture({ config: declare([{ table, reason: PUBLIC_REASON }]) }))
+    assert.equal(r.code, 1, `${table}: ${r.out}`)
+    assert.ok(r.out.includes(expected), `${table}: ${r.out}`)
+  }
+})
+
+test('RED (2.0.13): a table both declared and in exemptTables bounds no write', () => {
+  const r = runGate(
+    fixture({
+      migration: tenancyMigration({ extra: PUBLIC_READ_SQL }),
+      config: (c) => ({
+        ...NOTES_DECLARED(c),
+        exemptTables: [{ table: 'notes', reason: 'judged elsewhere' }],
+      }),
+    }),
+  )
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes("'notes' is in both publicReadTables and exemptTables"), r.out)
+})
+
+test('FAIL CLOSED (2.0.13): a malformed declaration never reads as an empty one', () => {
+  const cases = {
+    'missing reason': [{ table: 'notes' }],
+    'a reason too short to say what is public': [{ table: 'notes', reason: 'public data' }],
+    'a key the declaration does not have': [{ table: 'notes', reason: PUBLIC_REASON, ops: ['INSERT'] }],
+    'a table that is not an identifier': [{ table: 'notes; drop', reason: PUBLIC_REASON }],
+    'the same table twice': [
+      { table: 'notes', reason: PUBLIC_REASON },
+      { table: 'public.notes', reason: PUBLIC_REASON },
+    ],
+    'not an array': { notes: PUBLIC_REASON },
+  }
+  for (const [what, entries] of Object.entries(cases)) {
+    const r = runGate(fixture({ migration: tenancyMigration({ extra: PUBLIC_READ_SQL }), config: declare(entries) }))
+    assert.equal(r.code, 1, `${what}: ${r.out}`)
+    assert.ok(r.out.includes('publicReadTables'), `${what}: ${r.out}`)
+  }
+})
+
+test('the declared-read shape, read in-process (tools/lib/public-read.mjs)', async () => {
+  const lib = await import(new URL('../../template/base/tools/lib/public-read.mjs', import.meta.url).href)
+  assert.deepEqual(lib.publicReadEntries({}), { entries: [], problem: null })
+  assert.deepEqual(lib.publicReadEntries(null), { entries: [], problem: null })
+  assert.match(lib.publicReadEntries({ publicReadTables: 'notes' }).problem, /must be an array/)
+  assert.match(lib.publicReadEntries({ publicReadTables: [null] }).problem, /at least 40 characters/)
+  const ok = [{ table: 'Public.Notes', reason: PUBLIC_REASON, '//': 'cited' }]
+  assert.deepEqual(lib.publicReadEntries({ publicReadTables: ok }), { entries: ok, problem: null })
+  assert.equal(lib.publicReadTableName(' Public.Notes '), 'notes')
+  assert.equal(lib.publicReadTableName('audit.events'), 'audit.events')
+  for (const yes of ['true', '(true)', ' ( TRUE ) ']) assert.equal(lib.literalTrue(yes), true, yes)
+  for (const no of [null, 'false', 'true OR false', '((true))']) assert.equal(lib.literalTrue(no), false, String(no))
+  const declared = new Set(['notes'])
+  const read = { permissive: 'PERMISSIVE', roles: ['anon'], using: 'true', check: null }
+  assert.equal(lib.isDeclaredPublicRead(declared, 'notes', 'SELECT', read), true)
+  // Each field of the shape, perturbed alone, is no longer the licensed read.
+  /** @type {[string, string, typeof read, string][]} */
+  const perturbed = [
+    ['undeclared table', 'SELECT', read, 'other'],
+    ['a write', 'UPDATE', read, 'notes'],
+    ['FOR ALL', 'ALL', read, 'notes'],
+    ['restrictive', 'SELECT', { ...read, permissive: 'RESTRICTIVE' }, 'notes'],
+    ['a real predicate', 'SELECT', { ...read, using: 'org_id IS NOT NULL' }, 'notes'],
+    ['a WITH CHECK', 'SELECT', { ...read, check: 'true' }, 'notes'],
+    ['no TO clause', 'SELECT', { ...read, roles: [] }, 'notes'],
+    ['TO public', 'SELECT', { ...read, roles: ['public'] }, 'notes'],
+    ['TO service_role too', 'SELECT', { ...read, roles: ['anon', 'service_role'] }, 'notes'],
+  ]
+  for (const [what, op, p, table] of perturbed) {
+    assert.equal(lib.isDeclaredPublicRead(declared, table, op, p), false, what)
+  }
+  const both = { ...read, op: 'SELECT', roles: ['anon', 'authenticated'] }
+  assert.deepEqual(lib.unservedPublicReadRoles(declared, 'notes', [both]), [])
+  assert.deepEqual(lib.unservedPublicReadRoles(declared, 'notes', [{ ...read, op: 'SELECT' }]), ['authenticated'])
+  assert.deepEqual(lib.unservedPublicReadRoles(declared, 'notes', []), ['anon', 'authenticated'])
+})

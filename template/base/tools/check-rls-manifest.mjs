@@ -59,6 +59,17 @@
 // reports a DROP TABLE or ALTER POLICY whose target no earlier migration left in place.
 // Findings only the fold produced rode a 1.1.0 ramp until 1.2.0, expired at 2.0.0 (the block at the end).
 //
+// AND THE DECLARED PUBLIC READ IN 2.0.13. `USING (true)` is vacuous on every table but one kind:
+// a table tools/tenancy.json publicReadTables declares readable by anyone, with a reason. There
+// the gate accepts exactly one policy shape — PERMISSIVE FOR SELECT, USING the literal true, no
+// WITH CHECK, TO anon and/or authenticated (tools/lib/public-read.mjs, the reading tenancy shares)
+// — and nothing broader: a `true` in any other policy, an anonymous write policy and an exempt
+// declared table all red. The table stays under every other rule here and in BOTH registries,
+// marked so the runtime suites assert the right thing: ISOLATION_TARGETS carries `read:
+// 'public'` right after its ownerColumn (cross-tenant and anonymous WRITES refused, reads served)
+// and rls_structure.test.sql lists it in rls_public_read (the structural suite lifts that shape
+// alone). Both marks are held equal to the declaration, both ways.
+//
 // AND THE GRANT BOUND IN 1.1.0 (#74). The closure above runs one way, and its fold starts
 // empty, so it never saw what Supabase's default privileges hand a role on a new `public`
 // table: the 1.0.2 escape was a grant wider than its policies, and no static check found it.
@@ -76,6 +87,14 @@
 // SOURCE: docs/harness/README.md (schema-rls gate) [corpus: postgres/rls-force]
 import { existsSync, readFileSync } from 'node:fs'
 import { fail, failures, ok, rampNote, skipOrFail } from './lib/gate.mjs'
+import {
+  isDeclaredPublicRead,
+  literalTrue,
+  PUBLIC_READ_KEY,
+  publicReadEntries,
+  publicReadTableName,
+  unservedPublicReadRoles,
+} from './lib/public-read.mjs'
 import {
   foldOnlyFindings,
   foldTouches,
@@ -119,6 +138,7 @@ const MFA_PROOF = 'supabase/tests/mfa_aal2.test.sql'
 const CONFIG_TOML = 'supabase/config.toml'
 const GRANT_ALLOW = 'tools/grant-bound-allow.json'
 const GENERATED_GRANTS = 'supabase/tests/rls_grants.generated.test.sql'
+const TENANCY = 'tools/tenancy.json'
 const RAMP = '0.2.0'
 const RAMP_GRANTS = '0.6.0'
 
@@ -171,6 +191,28 @@ function reviewedList(path, key, itemKey) {
 const exempt = new Set(reviewedList(EXEMPT, 'exempt', 'table').keys())
 const definerAllow = reviewedList(DEFINER_ALLOW, 'allow', 'function')
 
+// 2b. The declared public read (2.0.13), from the tenancy contract. Absent file or key: none
+//     (the tenancy gate owns the contract's existence). Unreadable or malformed fails closed — an
+//     unreadable declaration is not an empty one, and reading it as empty would only ever be
+//     STRICTER here, but a silent difference between the two gates' readings is how they drift.
+function readDeclaredPublic() {
+  const text = textOrNull(TENANCY)
+  if (text === null) return new Set()
+  let cfg
+  try {
+    cfg = JSON.parse(text)
+  } catch (e) {
+    fail(
+      GATE,
+      `${TENANCY} is not valid JSON (${e.message}) — schema-rls reads its ${PUBLIC_READ_KEY}, and the gate fails closed rather than guessing`,
+    )
+  }
+  const { entries, problem } = publicReadEntries(cfg)
+  if (problem !== null) fail(GATE, `${TENANCY}: ${problem}`)
+  return new Set(entries.map((e) => publicReadTableName(e.table)))
+}
+const declaredPublic = readDeclaredPublic()
+
 // 3. Statement-level parse of the APPLIED migration SQL — the history a database
 //    actually replays. RLS is only real once it is in a migration; a policy that
 //    lives only in the declarative schema never ran. Parsed PER FILE so a negation
@@ -205,6 +247,10 @@ function fileOf(stmt) {
 //    then inert and the pg_catalog twins still enforce the fact at runtime.
 let isolationTargets = null
 const targetOwnerColumns = new Map()
+// Targets marked `read: 'public'` (2.0.13), and how many such marks the file holds at all: a
+// mark that does not sit right after its ownerColumn is one this parse cannot attribute.
+const publicTargets = new Set()
+let readKeys = 0
 if (existsSync(DB_CONTEXT)) {
   const ctx = readFileSync(DB_CONTEXT, 'utf8')
   isolationTargets = new Set([...ctx.matchAll(/\btable:\s*['"]([a-z0-9_]+)['"]/g)].map((m) => m[1]))
@@ -213,18 +259,33 @@ if (existsSync(DB_CONTEXT)) {
   )) {
     targetOwnerColumns.set(m[1], m[2])
   }
+  for (const m of ctx.matchAll(
+    /\btable:\s*['"]([a-z0-9_]+)['"]\s*,\s*ownerColumn:\s*['"][a-z0-9_]+['"]\s*,\s*read:\s*['"]public['"]/g,
+  )) {
+    publicTargets.add(m[1])
+  }
+  // Every `read: 'public'` property of an object literal (after `{` or `,`, the key quoted or
+  // not), so a mark written inline, on its own line, or out of order is counted; prose in a
+  // comment is not a property, and a probe row's own `read` column (a field of that name) holds
+  // a generated value, never the literal 'public' (the only value IsolationTarget admits).
+  readKeys = [...ctx.matchAll(/[{,]\s*['"]?read['"]?\s*:\s*['"]public['"]/g)].length
 }
 
 let pgtapTargets = null
+// The structural suite's own copy of the declaration (2.0.13): null when the file predates it.
+let pgtapPublic = null
 if (existsSync(PGTAP_STRUCTURE)) {
-  const insert = readFileSync(PGTAP_STRUCTURE, 'utf8').match(
-    /INSERT\s+INTO\s+rls_targets\b[^;]*;/i,
-  )?.[0]
+  const structure = readFileSync(PGTAP_STRUCTURE, 'utf8')
+  const insert = structure.match(/INSERT\s+INTO\s+rls_targets\b[^;]*;/i)?.[0]
   if (insert !== undefined) {
     pgtapTargets = new Map()
     for (const m of insert.matchAll(/\(\s*'([a-z0-9_]+)'\s*,\s*'([a-z0-9_]+)'\s*\)/g)) {
       pgtapTargets.set(m[1], m[2])
     }
+  }
+  const publicInsert = structure.match(/INSERT\s+INTO\s+rls_public_read\b[^;]*;/i)?.[0]
+  if (publicInsert !== undefined) {
+    pgtapPublic = new Set([...publicInsert.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]))
   }
 }
 
@@ -291,11 +352,34 @@ function resolved(body) {
 // have no FROM and are exactly the shape that hoists.
 const SUBSELECT_WITH_FROM = /\(\s*select\b[^()]*(?:\([^()]*\)[^()]*)*\bfrom\b/i
 
+/**
+ * A policy on a declared table OTHER than the licensed read. The anonymous caller is admitted
+ * there, so an anon (or PUBLIC) policy is no longer a dead letter: it is an anonymous write or a
+ * second, undeclared read.
+ */
+function checkDeclaredTablePolicy(table, op, p) {
+  if (p.roles.length > 0 && !p.roles.some((r) => r === 'anon' || r === 'public')) return
+  errs.push(
+    `${table}: policy ${p.name} (FOR ${op}) is TO ${p.roles.length === 0 ? 'PUBLIC (no TO clause)' : p.roles.join(', ')} on a table ${TENANCY} declares publicly readable — the declaration admits the anonymous caller to ONE act, reading, through a PERMISSIVE FOR SELECT USING (true) policy. Every other policy here stays TO authenticated: an anonymous write has no tenant to be scoped to`,
+  )
+}
+
+/** A declaration whose read the live policies do not serve, to either client role, is stale. */
+function checkDeclaredReadServed(table, byOp) {
+  const live = [...byOp].flatMap(([op, list]) => list.map((p) => ({ ...p, op })))
+  const unserved = unservedPublicReadRoles(declaredPublic, table, live)
+  if (unserved.length === 0) return
+  errs.push(
+    `${table}: ${TENANCY} ${PUBLIC_READ_KEY} declares it publicly readable, but no PERMISSIVE FOR SELECT policy USING (true) with no WITH CHECK is TO ${unserved.join(' or ')} — the entry declares a read the schema does not serve; stale declarations hide future holes. Serve the read to anon and authenticated, or remove the entry`,
+  )
+}
+
 function checkPredicate(table, policyName, kind, body) {
   if (body === null) return
-  const trimmed = body.trim().toLowerCase()
-  if (trimmed === 'true' || trimmed === '(true)') {
-    errs.push(`${table}: policy ${policyName} has a vacuous ${kind} (true) — it permits every row`)
+  if (literalTrue(body)) {
+    errs.push(
+      `${table}: policy ${policyName} has a vacuous ${kind} (true) — it permits every row. The one place it is legal is a PERMISSIVE FOR SELECT policy, USING (true) with no WITH CHECK, TO anon and/or authenticated, on a table ${TENANCY} declares in ${PUBLIC_READ_KEY} with a reason`,
+    )
     return
   }
   const full = resolved(body)
@@ -352,12 +436,16 @@ for (const table of [...declaredTables].sort()) {
       errs.push(`${table}: no PERMISSIVE policy FOR ${op} (per-operation policies required)`)
     }
   }
-  for (const [, list] of byOp) {
+  for (const [op, list] of byOp) {
     for (const p of list) {
+      // The declared public read lifts this one shape's USING (true), and nothing broader.
+      if (isDeclaredPublicRead(declaredPublic, table, op, p)) continue
       checkPredicate(table, p.name, 'USING', p.using)
       checkPredicate(table, p.name, 'WITH CHECK', p.check)
+      if (declaredPublic.has(table)) checkDeclaredTablePolicy(table, op, p)
     }
   }
+  if (declaredPublic.has(table)) checkDeclaredReadServed(table, byOp)
 
   if (isolationTargets !== null && !isolationTargets.has(table)) {
     errs.push(
@@ -383,6 +471,59 @@ for (const table of [...declaredTables].sort()) {
         `${table}: the two registries disagree on the owner column — ${DB_CONTEXT} says '${ownerCol}', ${PGTAP_STRUCTURE} says '${pgtapOwner}'`,
       )
     }
+  }
+}
+
+// The declared public read's own closure (2.0.13). The declaration is the tenancy contract's; what
+// this gate owns is that both runtime suites KNOW about it, because each asserts the opposite of a
+// public read by default — the client suite that another tenant and anon see nothing, the
+// structural suite that no policy is `true` or TO anon — and would red the declared read, or, the
+// other way round, be told a tenant table is public and stop asserting its isolation.
+for (const table of [...declaredPublic].sort()) {
+  if (!declaredTables.has(table)) {
+    errs.push(
+      `${table}: ${TENANCY} ${PUBLIC_READ_KEY} declares it publicly readable, but no schema in ${SCHEMAS_DIR} declares it — stale declarations hide future holes; remove the entry or add the table`,
+    )
+    continue
+  }
+  if (exempt.has(table)) {
+    errs.push(
+      `${table}: declared publicly readable in ${TENANCY} AND exempted in ${EXEMPT} — the exemption drops it out of every check that keeps its writes org-scoped and proven, which is what the declaration depends on. Remove the exemption`,
+    )
+    continue
+  }
+  if (isolationTargets !== null && isolationTargets.has(table) && !publicTargets.has(table)) {
+    errs.push(
+      `${table}: declared publicly readable in ${TENANCY}, but its ISOLATION_TARGETS entry (${DB_CONTEXT}) carries no \`read: 'public'\` right after ownerColumn — the client suite would assert another tenant and anon read NOTHING from it, the opposite of the declaration`,
+    )
+  }
+  if (pgtapTargets !== null && pgtapPublic === null) {
+    errs.push(
+      `${table}: declared publicly readable in ${TENANCY}, but ${PGTAP_STRUCTURE} has no rls_public_read declaration — it predates 2.0.13, so its no-\`true\` and no-anon assertions red the declared read. Refresh it (\`installer update --refresh-seeded ${PGTAP_STRUCTURE}\`, or copy the template's rls_public_read block) and list the table there`,
+    )
+  } else if (pgtapPublic !== null && !pgtapPublic.has(table)) {
+    errs.push(
+      `${table}: declared publicly readable in ${TENANCY}, but not listed in rls_public_read (${PGTAP_STRUCTURE}) — the structural suite would red its declared read as vacuous; add '${table}' to that array`,
+    )
+  }
+}
+for (const table of [...publicTargets].sort()) {
+  if (!declaredPublic.has(table)) {
+    errs.push(
+      `${table}: ISOLATION_TARGETS (${DB_CONTEXT}) marks it \`read: 'public'\`, but ${TENANCY} ${PUBLIC_READ_KEY} does not declare it — the client suite would stop asserting that its rows are hidden from other tenants. Remove the mark, or declare the read with a reason`,
+    )
+  }
+}
+if (readKeys !== publicTargets.size) {
+  errs.push(
+    `${DB_CONTEXT}: ${readKeys} \`read: 'public'\` mark(s), but only ${publicTargets.size} sit as \`read: 'public'\` immediately after a target's ownerColumn — this gate attributes a mark only in that position (table, ownerColumn, read), and a mark it cannot attribute is one nobody checks`,
+  )
+}
+for (const table of [...(pgtapPublic ?? [])].sort()) {
+  if (!declaredPublic.has(table)) {
+    errs.push(
+      `${table}: listed in rls_public_read (${PGTAP_STRUCTURE}) but ${TENANCY} ${PUBLIC_READ_KEY} does not declare it — the structural suite would accept a \`true\` read nobody reviewed; remove it from that array`,
+    )
   }
 }
 
@@ -876,5 +1017,5 @@ failures(
 )
 ok(
   GATE,
-  `${declaredTables.size} table(s): FORCE RLS (never disabled) + per-op policies + real, uncorrelated predicates + owner-column indexes + dual isolation-registry coverage + every policy role holds a matching table GRANT + every privilege anon and authenticated hold is admitted by a policy + the platform default revoked from all three roles${existsSync(PGTAP_DIR) && grantFold.tables.size > 0 ? ` + ${GENERATED_GRANTS} in sync` : ''}${functions.some((f) => f.securityDefiner) ? ` + ${functions.filter((f) => f.securityDefiner).length} reviewed definer function(s)` : ''}`,
+  `${declaredTables.size} table(s): FORCE RLS (never disabled) + per-op policies + real, uncorrelated predicates${declaredPublic.size > 0 ? ` (${declaredPublic.size} declared public read(s): ${[...declaredPublic].sort().join(', ')})` : ''} + owner-column indexes + dual isolation-registry coverage + every policy role holds a matching table GRANT + every privilege anon and authenticated hold is admitted by a policy + the platform default revoked from all three roles${existsSync(PGTAP_DIR) && grantFold.tables.size > 0 ? ` + ${GENERATED_GRANTS} in sync` : ''}${functions.some((f) => f.securityDefiner) ? ` + ${functions.filter((f) => f.securityDefiner).length} reviewed definer function(s)` : ''}`,
 )

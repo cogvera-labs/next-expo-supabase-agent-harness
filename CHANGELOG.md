@@ -47,6 +47,68 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.0.13] — 2026-12-05
+
+**A patch: a declared public read.** The owner approved this change on 2026-12-05, in this
+form: `tools/tenancy.json` gains a declared list, `publicReadTables`, and a table on it may
+have a SELECT policy `USING (true)` TO `anon` and `authenticated`, each entry with a reason.
+Writes to that table stay org-scoped and isolation-tested. `schema-rls` accepts the declared
+read instead of calling it vacuous, and `tenancy` accepts it instead of matching it against
+the predicate forms. It is not an exemption: the table keeps every other check, and a
+`tools/rls-exempt.json` entry for it is red.
+
+**Upgrade reds**: none added. The list is empty by default, and an install whose seeded
+`tools/tenancy.json` has no `publicReadTables` key declares nothing. A `USING (true)` on a
+tenant table was red before this release and is red after it, with a message that names the
+declaration.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record restates 2.0.0's `rampExpiry` population.
+`scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.12`.
+
+### Added
+
+- **`publicReadTables` in `tools/tenancy.json`.** Each entry is `{"table", "reason"}`, with an
+  optional `"//"` note and no other key. The reason must be at least 40 characters and say
+  what anyone can read. An entry allows exactly one policy shape on that table: PERMISSIVE,
+  FOR SELECT, `USING` the literal `true`, no `WITH CHECK`, TO `anon` and/or `authenticated`.
+  The read must reach both roles. Both gates read the list through one new module,
+  `tools/lib/public-read.mjs`, so they cannot read it differently.
+- **What stays red on a declared table.** A `true` in any INSERT, UPDATE, DELETE or FOR ALL
+  policy. Any other policy TO `anon` or with no TO clause. A RESTRICTIVE or `service_role`
+  read. A write policy that matches no reviewed predicate form. The table still needs its NOT
+  NULL tenant key, its freeze trigger, ENABLE and FORCE, and composite uniques.
+- **What reds an entry.** A missing or short reason, an unknown key, or a duplicate. A table
+  that no migration creates, or that has no tenant column. The membership table, the audit
+  table, or a non-public schema. A table also in `exemptTables` or in `tools/rls-exempt.json`.
+  A read that is not served to both `anon` and `authenticated` (stale).
+- **Both runtime suites still test the table.** A declared table stays in `ISOLATION_TARGETS`
+  and in `rls_targets`, and is marked in each. In `tests/rls/db-context.ts`, `read: 'public'`
+  goes immediately after `ownerColumn`. In `supabase/tests/rls_structure.test.sql` the table is
+  listed in a new `rls_public_read` array. `schema-rls` holds both marks equal to the
+  declaration, both ways, and reds a `read: 'public'` mark it cannot attribute. With the mark,
+  the client suite asserts that another tenant and an anonymous client can read the row. It also
+  asserts that a cross-tenant INSERT, UPDATE or DELETE, and any anonymous write, is refused or
+  matches nothing, and that the row is still there afterwards. The structural suite asserts that the
+  allowed policy and both SELECT grants exist. It lifts that one policy from exactly three
+  assertions: no literal `true`, no policy TO `anon` or `public`, and identity through a scalar
+  sub-select (a literal `true` resolves no identity). Nothing else is excluded.
+
+**Files**: `tools/check-tenancy.mjs`, `tools/check-rls-manifest.mjs`, the new
+`tools/lib/public-read.mjs`, `tools/lib/stamp-inputs.mjs` and
+`tests/rls/cross-tenant-isolation.test.ts` are owned. `update` re-plants each one when it is
+unmodified. The isolation suite reads the mark through `in`, so it still type-checks against a
+`db-context.ts` that predates the field. `tools/tenancy.json`, `tests/rls/db-context.ts` and
+`supabase/tests/rls_structure.test.sql` (stack and demo) are seeded, so `update` changes none
+of them. Keeping the old copies breaks nothing until a table is declared. Before that, refresh
+the structure suite. The runbook's 2.0.13 section has the steps.
+
+### What stays open
+
+- **No factory lane runs the two runtime suites against a declared table.** The shipped tree
+  declares none. The selftests prove the two gates' readings. They do not prove the client or
+  pgTAP assertions against a live stack.
+
 ## [2.0.12] — 2026-12-04
 
 **A patch: an unmodified install's browser lane passes on a Mac.** A fresh 2.0.11 scaffold

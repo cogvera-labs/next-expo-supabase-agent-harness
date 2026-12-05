@@ -7,7 +7,10 @@
 // confirms the row exists and belongs to someone else), a cross-tenant DELETE matches
 // nothing, an INSERT smuggling another tenant's scope is rejected, a direct write to a
 // seat table is refused outright, and an anonymous client — which holds no grant —
-// reads nothing.
+// reads nothing. A table tools/tenancy.json declares publicly readable (2.0.13, marked
+// `read: 'public'` in ISOLATION_TARGETS) flips only the READ half: another tenant and an
+// anonymous client must see its rows, and every write that is not the tenant's own is still
+// refused or matches nothing.
 //
 // This is the client-path twin of supabase/tests/rls_isolation.test.sql (pgTAP, the DB
 // boundary via raw role-switch). Both run from `node tests/rls/run-rls.mjs`, and only from
@@ -36,6 +39,13 @@ import {
 // keep the call on one line goes in a loop over plain `it`, which both versions leave alone.
 const SEAT_TARGETS = ISOLATION_TARGETS.filter((t) => t.provision === 'rpc')
 const DIRECT_TARGETS = ISOLATION_TARGETS.filter((t) => t.provision === 'direct')
+// The declared public reads (2.0.13), and every other target. The two sets never overlap, so a
+// table is asserted EITHER hidden from other tenants OR served to them, never neither. The mark
+// is read through `in`, not the interface: db-context.ts is seeded, so an install whose copy
+// predates the `read` field still type-checks this owned file, and simply has no marks.
+const isPublicRead = (t: object): boolean => 'read' in t && t.read === 'public'
+const PRIVATE_TARGETS = ISOLATION_TARGETS.filter((t) => !isPublicRead(t))
+const PUBLIC_READ_TARGETS = ISOLATION_TARGETS.filter(isPublicRead)
 
 // NEVER A SKIP. vitest.config.ts defines the `rls` project only when RLS_SUITE_READY=1,
 // which `node tests/rls/run-rls.mjs` sets once the stack answered, so no other lane collects
@@ -87,7 +97,7 @@ describe('cross-tenant isolation via the Supabase client', () => {
     await deleteTenant(svc, TENANT_B)
   })
 
-  it.each(ISOLATION_TARGETS)('isolates $table across tenants through PostgREST', async (t) => {
+  it.each(PRIVATE_TARGETS)('isolates $table across tenants through PostgREST', async (t) => {
     // POSITIVE CONTROL: A sees its OWN row. Without it, a deny-all database would pass
     // every assertion below for the worst possible reason.
     const own = await a.from(t.table).select(t.ownerColumn).eq(t.ownerColumn, t.scopeValue(ctxA))
@@ -113,6 +123,97 @@ describe('cross-tenant isolation via the Supabase client', () => {
       `B must still see its own ${t.table} row`,
     ).toBeGreaterThanOrEqual(1)
   })
+
+  // THE DECLARED PUBLIC READ (2.0.13). The read assertions flip and the write assertions do not
+  // move. Every refusal below is judged against a row the same caller has just been SHOWN, so
+  // none of them can pass for want of a target — the reason the private case needs its own
+  // positive control is the reason this one reads first.
+  for (const t of PUBLIC_READ_TARGETS) {
+    it(`serves ${t.table} to everyone and refuses every write but its own tenant's`, async () => {
+      // POSITIVE CONTROL: B sees its own row, so every read and write below aims at a real one.
+      const bOwn = await b.from(t.table).select(t.ownerColumn).eq(t.ownerColumn, t.scopeValue(ctxB))
+      expect(bOwn.error, `B own-read ${t.table}: ${bOwn.error?.message}`).toBeNull()
+      expect(bOwn.data?.length ?? 0, `B must see its own ${t.table} row`).toBeGreaterThanOrEqual(1)
+
+      // THE DECLARED READ: another tenant and a caller with no identity both see B's row.
+      const cross = await a
+        .from(t.table)
+        .select(t.ownerColumn)
+        .eq(t.ownerColumn, t.scopeValue(ctxB))
+      expect(cross.error, `A cross-read ${t.table}: ${cross.error?.message}`).toBeNull()
+      expect(
+        cross.data?.length ?? 0,
+        `A must READ B's ${t.table} row: the table is declared publicly readable`,
+      ).toBeGreaterThanOrEqual(1)
+      const anon = anonClient()
+      const anonRead = await anon
+        .from(t.table)
+        .select(t.ownerColumn)
+        .eq(t.ownerColumn, t.scopeValue(ctxB))
+      expect(anonRead.error, `anon read ${t.table}: ${anonRead.error?.message}`).toBeNull()
+      expect(
+        anonRead.data?.length ?? 0,
+        `anon must READ B's ${t.table} row: the table is declared publicly readable`,
+      ).toBeGreaterThanOrEqual(1)
+
+      // WRITES STAY ORG-SCOPED. An INSERT smuggling B's scope is refused, for A and for anon.
+      const smuggle = await a.from(t.table).insert(t.row(ctxB))
+      expect(smuggle.error, `A smuggling B's scope into ${t.table} must be rejected`).not.toBeNull()
+      const anonIns = await anon.from(t.table).insert(t.row(ctxB))
+      expect(anonIns.error, `anon must not be able to INSERT into ${t.table}`).not.toBeNull()
+
+      // An UPDATE of a row the caller can SEE matches nothing. The patch rewrites the tenant key
+      // to the value it already holds, so a wrongly admitted update changes no data and trips no
+      // freeze: it can only show up as a returned row or a raised policy violation. For A both
+      // are red; anon holds no UPDATE grant, so for it an error is the refusal and a row is red.
+      const patch = { [t.ownerColumn]: t.scopeValue(ctxB) }
+      const upd = await a
+        .from(t.table)
+        .update(patch)
+        .eq(t.ownerColumn, t.scopeValue(ctxB))
+        .select(t.ownerColumn)
+      expect(
+        upd.error,
+        `A cross-update ${t.table} must not raise: ${upd.error?.message}`,
+      ).toBeNull()
+      expect(upd.data ?? [], `A must update none of B's ${t.table} rows`).toHaveLength(0)
+      const anonUpd = await anon
+        .from(t.table)
+        .update(patch)
+        .eq(t.ownerColumn, t.scopeValue(ctxB))
+        .select(t.ownerColumn)
+      expect(anonUpd.data ?? [], `anon must update none of B's ${t.table} rows`).toHaveLength(0)
+
+      // A DELETE of a row the caller can SEE matches nothing, for A and for anon.
+      const del = await a
+        .from(t.table)
+        .delete()
+        .eq(t.ownerColumn, t.scopeValue(ctxB))
+        .select(t.ownerColumn)
+      expect(
+        del.error,
+        `A cross-delete ${t.table} must not raise: ${del.error?.message}`,
+      ).toBeNull()
+      expect(del.data ?? [], `A must delete none of B's ${t.table} rows`).toHaveLength(0)
+      const anonDel = await anon
+        .from(t.table)
+        .delete()
+        .eq(t.ownerColumn, t.scopeValue(ctxB))
+        .select(t.ownerColumn)
+      expect(anonDel.data ?? [], `anon must delete none of B's ${t.table} rows`).toHaveLength(0)
+
+      // And B's row is still there, as B reads it.
+      const after = await b
+        .from(t.table)
+        .select(t.ownerColumn)
+        .eq(t.ownerColumn, t.scopeValue(ctxB))
+      expect(after.error, `B re-read ${t.table}: ${after.error?.message}`).toBeNull()
+      expect(
+        after.data?.length ?? 0,
+        `B's ${t.table} row must survive every write A and anon attempted`,
+      ).toBeGreaterThanOrEqual(1)
+    })
+  }
 
   it.each(SEAT_TARGETS)('refuses a DIRECT write to the seat table $table', async (t) => {
     // The seat tables are read-only to `authenticated`: every write goes through an
@@ -217,7 +318,7 @@ describe('cross-tenant isolation via the Supabase client', () => {
     // nothing — whether PostgREST answers with a permission error or an empty set, the
     // one thing that must never come back is a row.
     const anon = anonClient()
-    for (const t of ISOLATION_TARGETS) {
+    for (const t of PRIVATE_TARGETS) {
       const res = await anon.from(t.table).select(t.ownerColumn)
       expect(res.data ?? [], `anon must read zero rows from ${t.table}`).toHaveLength(0)
     }

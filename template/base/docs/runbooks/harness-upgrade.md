@@ -5186,6 +5186,68 @@ or, by hand, change the project's `use` to
 Chromium build, which `pnpm --filter web exec playwright install --with-deps chromium`
 already installs.
 
+## 2.0.13 — a patch: a declared public read
+
+**No ramp here applies to any install.** 2.0.13 opens no ramp and moves no deadline. The
+population 2.0.0 reds is restated in this release's record, and the 1.1.0 and 2.0.0 sections
+above are still the sweep for an install below 1.1.0.
+
+**What changed.** `tools/tenancy.json` can declare `publicReadTables`: tables whose rows anyone
+may read, each `{"table", "reason"}`, with a reason of at least 40 characters. On a listed
+table a PERMISSIVE FOR SELECT policy `USING (true)`, with no `WITH CHECK`, TO `anon` and/or
+`authenticated`, is accepted by `tenancy` and `schema-rls`. Every write on that table stays
+under the predicate forms and the isolation suites. It is not an exemption: do not add the
+table to `tools/rls-exempt.json`, which reds. Nothing in 2.0.13 adds a red. An install that
+declares nothing needs no step.
+
+**What `update` plants.** Owned and re-planted when unmodified: `tools/check-tenancy.mjs`,
+`tools/check-rls-manifest.mjs`, the new `tools/lib/public-read.mjs`,
+`tools/lib/stamp-inputs.mjs`, `tests/rls/cross-tenant-isolation.test.ts`,
+`tools/lib/planted-shas.json`, the docs, this runbook and the hooks under `.claude/hooks/`
+(their version stamps). Seeded, so `update` changes none of them: `tools/tenancy.json`,
+`tests/rls/db-context.ts` and `supabase/tests/rls_structure.test.sql`.
+
+### Declaring a public read
+
+Only once a person has decided that anyone on the internet may read every row of the table.
+
+1. Refresh the structural suite, so it knows the declaration:
+
+   ```
+   node <harness>/installer/cli.mjs update --refresh-seeded supabase/tests/rls_structure.test.sql
+   ```
+
+   An edited copy is parked. By hand instead: copy the template's `rls_public_read` block
+   (the temporary table, its INSERT and the `declared_public_read` view), raise the plan by
+   two, and copy the two `declared public read` assertions and the
+   `NOT IN (SELECT ... FROM declared_public_read)` exclusions. Without the block, `schema-rls`
+   reds a declared table with "it predates 2.0.13".
+2. Add the entry to `tools/tenancy.json`:
+
+   ```json
+   "publicReadTables": [
+     { "table": "prices", "reason": "Anyone, signed in or not, can read every price row: the published price list." }
+   ]
+   ```
+
+3. In a NEW migration, give the table its two read policies and anon's grant:
+
+   ```sql
+   CREATE POLICY prices_select_public_anon ON public.prices FOR SELECT TO anon USING (true);
+   CREATE POLICY prices_select_public_auth ON public.prices FOR SELECT TO authenticated USING (true);
+   GRANT SELECT ON TABLE public.prices TO anon;
+   ```
+
+   Keep the INSERT, UPDATE and DELETE policies TO `authenticated` with a reviewed predicate
+   form, and drop the org-scoped SELECT policy if one exists.
+4. Mark the table in both registries. In `tests/rls/db-context.ts`, add `read: 'public',`
+   immediately after the entry's `ownerColumn`. If the `IsolationTarget` interface has no `read`
+   field, add `read?: 'public'`. In `supabase/tests/rls_structure.test.sql`, add the name to the
+   `rls_public_read` array. Keep the table's `rls_targets` row.
+5. Run `node tools/check-tenancy.mjs`, `node tools/check-rls-manifest.mjs` and
+   `node tests/rls/run-rls.mjs`. A table whose read reaches only one role, a `true` in any
+   write policy, an anonymous write, or a mark without the entry is red.
+
 ## RECOVERY — when an `update` is interrupted or fails
 
 Every real `update` (0.9.0+) records the pre-update state of every path it

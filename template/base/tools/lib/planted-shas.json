@@ -345,6 +345,9 @@
     ],
     "tools/tenancy.json": [
       {
+        "sha256": "64c3ab7d15b51da64c18e1afc6887a70be26d50bf1a2836b809b1ab095018365"
+      },
+      {
         "sha256": "6fa84bfe3652741c4f990d452afb3d533cada41d50302fde8c8f75eb686caa96"
       },
       {

@@ -78,6 +78,19 @@
 // before its deadline is ever reached, and the deadline only fires for a transition
 // that stalled. docs/runbooks/tenancy-adoption.md is the procedure.
 //
+// THE ONE READ THAT IS NOT TENANT-SCOPED (2.0.13). A table whose rows anyone may read — a
+// published price list, a public catalogue — needs a SELECT policy no reviewed form can
+// express: `USING (true)` TO anon and authenticated. Admitting that as a predicateForm would
+// license `true` on every tenant table, so it is a per-table DECLARATION instead:
+// `publicReadTables` lists {table, reason}, and an entry lifts exactly that one policy shape
+// (PERMISSIVE FOR SELECT, USING the literal true, no WITH CHECK, TO anon and/or authenticated)
+// on exactly that table. Everything else about the table is judged as before — the writes stay
+// org-scoped under predicateForms TO authenticated, so an anonymous write, a FOR ALL policy or a
+// `true` in any write predicate is red there as anywhere. The entry reds when stale (no such
+// table, no tenant key, or the read missing for either role), and the seat table, the audit
+// trail and every non-public schema refuse it outright. tools/lib/public-read.mjs is the shape
+// both this gate and schema-rls read.
+//
 // THE RAMP GUARDS ADOPTION, NOT CORRECTNESS (the security-headers lesson, applied
 // before the bug this time): an upgrading pre-0.2.0 install with no tenant column
 // gets a NOTE, because hard-failing an install the spine has not reached yet is an
@@ -96,6 +109,15 @@ import {
   skipOrFail,
   stampGate,
 } from './lib/gate.mjs'
+import {
+  isDeclaredPublicRead,
+  literalTrue,
+  PUBLIC_READ_KEY,
+  PUBLIC_READ_MIN_REASON,
+  publicReadEntries,
+  publicReadTableName,
+  unservedPublicReadRoles,
+} from './lib/public-read.mjs'
 import { foldOnlyFindings, foldTouches, historyFor, withhold } from './lib/sql-fold-ramp.mjs'
 import {
   matchParen,
@@ -339,6 +361,12 @@ const uniqueEscapes = reviewedEntries('uniqueWithoutTenantColumn', ['table', 'in
 const untenantedTables = reviewedEntries('untenantedTables', ['table'])
 const dualScoped = reviewedEntries('dualScopedTables', ['table', 'ownerColumn', 'until'])
 const auditExemptTables = reviewedEntries('auditExemptTables', ['table'])
+// The declared public read (2.0.13). Absent is legal and means none: this contract is SEEDED,
+// so an install made before 2.0.13 carries no such key. Present and malformed fails closed.
+const publicRead = publicReadEntries(cfg)
+if (publicRead.problem !== null) fail(GATE, `${CONFIG}: ${publicRead.problem}`)
+const publicReadTables = publicRead.entries
+const declaredPublic = new Set(publicReadTables.map((e) => publicReadTableName(e.table)))
 
 // ---------------------------------------------------------------------------
 // The expiring escape. Everything else in this contract is a standing decision;
@@ -715,6 +743,16 @@ function checkTenantPredicate(table, polName, kind, body, opts = {}) {
   // permissive policy must EXIST (schema-rls requires one per operation) while
   // admitting no row.
   if (canon(body) === 'false' || canon(body) === '(false)') return
+  // The literal true admits every org's rows to whoever the policy names. The one place it is
+  // legal is the declared public read, which never reaches this function (checkTenantPolicies
+  // lifts it first), so here it is always red — and the message names the declaration, because
+  // a `true` on a SELECT policy is how a table everybody may read first arrives.
+  if (literalTrue(body)) {
+    errs.push(
+      `${table}: policy ${polName} ${kind} is the literal true — on a tenant table that is every org's rows to whoever the policy names. It is legal in exactly one shape: a PERMISSIVE FOR SELECT policy, USING (true) with no WITH CHECK, TO anon and/or authenticated, on a table declared in ${CONFIG} ${PUBLIC_READ_KEY} with a reason. A write predicate is never true; writes stay org-scoped under predicateForms`,
+    )
+    return
+  }
   const { formSet = forms, scopeColumn = tenantCol } = opts
   for (const fn of correlatedCalls(body, scopeColumn)) {
     errs.push(
@@ -766,6 +804,8 @@ function checkPolicyRoles(table, p) {
 function checkTenantPolicies(table, pols) {
   const formSet = formSetFor(table)
   for (const p of pols) {
+    // The declared public read, and nothing broader: checkPublicReads() judges the entry.
+    if (isDeclaredPublicRead(declaredPublic, table, p.op, p)) continue
     checkPolicyRoles(table, p)
     if (p.permissive === 'RESTRICTIVE') continue // ANDs onto the permissive set — can only narrow
     checkTenantPredicate(table, p.name, 'USING', p.using, { formSet })
@@ -1473,6 +1513,50 @@ function checkAuditTrail() {
   checkAuditCoverage()
 }
 
+/**
+ * The declarations themselves, closed both ways like every other entry in this contract. An
+ * entry licenses the READ of a tenant table whose writes stay org-scoped, so it reds when the
+ * table is gone, carries no tenant key (the org table included: its root rows are never
+ * public), is exempt from this gate (a declared read on a table nobody judges), or does not in
+ * fact serve the read to BOTH client roles — an entry naming a read the schema does not do is
+ * as stale as one naming a table that does not exist. The seat table, the audit trail and every
+ * nonPublicSchemas schema are refused outright: their reads ARE the boundary.
+ */
+function checkPublicReads() {
+  const nonPublic = new Set(cfg.nonPublicSchemas.map((s) => s.toLowerCase()))
+  for (const e of publicReadTables) {
+    const t = publicReadTableName(e.table)
+    if (t === membership || t === auditTable || nonPublic.has(qualify(t).schema)) {
+      errs.push(
+        `${CONFIG}: ${PUBLIC_READ_KEY} names '${e.table}', which can never be publicly readable — the seat table's self-only read is the recursion terminator and who-belongs-where is itself tenant data, and a non-public schema exists precisely so that no client reaches it. Remove the entry`,
+      )
+      continue
+    }
+    if (!columnFacts.has(t)) {
+      errs.push(
+        `${CONFIG}: ${PUBLIC_READ_KEY} names '${e.table}' but no migration creates it — stale escape entries hide future holes; remove it`,
+      )
+      continue
+    }
+    if (!columnFacts.get(t).has(tenantCol)) {
+      errs.push(
+        `${CONFIG}: ${PUBLIC_READ_KEY} names '${e.table}', which carries no ${tenantCol} column — the declaration lifts the READ of a tenant table whose writes stay org-scoped, and a table with no tenant key has no org-scoped writes to keep. Remove the entry`,
+      )
+      continue
+    }
+    if (exempt.has(t)) {
+      errs.push(
+        `${CONFIG}: '${e.table}' is in both ${PUBLIC_READ_KEY} and exemptTables — an exempt table's policies are judged by nothing here, so the declaration would bound no write. Remove one`,
+      )
+    }
+    for (const role of unservedPublicReadRoles(declaredPublic, t, live.get(t)?.values() ?? [])) {
+      errs.push(
+        `${CONFIG}: ${PUBLIC_READ_KEY} declares '${e.table}' publicly readable, but no PERMISSIVE FOR SELECT policy USING (true) with no WITH CHECK is TO ${role} — the entry declares a read the schema does not serve, which is stale. Add it (CREATE POLICY ${t}_select_public_${role === 'anon' ? 'anon' : 'auth'} ON public.${t} AS PERMISSIVE FOR SELECT TO ${role} USING (true);) or remove the entry`,
+      )
+    }
+  }
+}
+
 for (const table of judged) {
   const pols = [...(live.get(table)?.values() ?? [])]
   if (table === membership) checkMembershipTable(pols)
@@ -1485,6 +1569,7 @@ for (const table of judged) {
   )
 }
 checkOrgTable()
+checkPublicReads()
 checkHelperRolePairing()
 checkAuditTrail()
 
@@ -1604,7 +1689,7 @@ if (fold.foldOnly.length > 0) {
 failures(
   GATE,
   errs,
-  `The contract is ${CONFIG}: predicateForms is owned data (widening it is a CODEOWNERS-reviewed diff); exemptTables, untenantedTables, uniqueWithoutTenantColumn and dualScopedTables are the only per-table escapes, each requires a reason, and each reds when it goes stale — dualScopedTables also reds when it outlives its \`until\`.`,
+  `The contract is ${CONFIG}: predicateForms is owned data (widening it is a CODEOWNERS-reviewed diff); exemptTables, untenantedTables, uniqueWithoutTenantColumn and dualScopedTables are the only per-table escapes, each requires a reason, and each reds when it goes stale — dualScopedTables also reds when it outlives its \`until\`. ${PUBLIC_READ_KEY} declares the one read that is not tenant-scoped (a PERMISSIVE FOR SELECT USING (true) TO anon and authenticated, nothing else, reason of at least ${PUBLIC_READ_MIN_REASON} characters) and reds when stale.`,
 )
 recordGreen()
 ok(
@@ -1612,6 +1697,10 @@ ok(
   `${judged.length} tenant table(s) × ${forms.length} reviewed predicate form(s): scope-closed policies (every OR arm), NOT NULL FK tenant keys, tenant-complete uniques, freeze triggers, invoker-safe zero-arg helpers, membership self-only, append-only audit trail (4 immutability layers, split writer/reader, audited on every org-scoped table)${
     dualScoped.length > 0
       ? ` — ${dualScoped.length} table(s) MID-ADOPTION under a dual scope expiring at ${dualScoped.map((e) => `${e.table}@${e.until}`).join(', ')}`
+      : ''
+  }${
+    publicReadTables.length > 0
+      ? ` — ${publicReadTables.length} table(s) under a DECLARED PUBLIC READ, writes org-scoped: ${[...declaredPublic].sort().join(', ')}`
       : ''
   }`,
 )
