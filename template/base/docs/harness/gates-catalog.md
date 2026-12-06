@@ -2693,8 +2693,22 @@ fingerprint). Exact-ish matching, so a red is a genuine paste, not two functions
 that rhyme. Reviewed accepted clones live in `tools/duplication-allow.json`
 (write-guard-protected), keyed by fingerprint so an accepted clone stays accepted
 after it moves lines.
+
+**A whole window of data is not part of a clone (2.0.14).** A run of key/value rows
+tokenizes to `S : S ,` over and over, so a data table is not a clone (fewer than eight distinct
+code tokens). That rule judged a matched run as a whole. So two data tables with the same row
+count and the same short code tail matched as one run, and the tail's names made the rows a
+clone. The web and mobile message catalogs did this: both end
+`} as const satisfies Record<string, Message>` and `export type`. A run is now sized by its
+code core. The core is the run minus any edge margin that is pure literals (a string or number,
+`:`, `,`, a name before `:`) and at least 70 tokens long. That much is data by the rule above.
+A shorter margin stays in the clone, so code pasted behind a short table still reds. The core
+must clear the 70-token and 6-line floors itself. The fingerprint and the sites stay the whole
+run's, so allowlist entries keep matching.
+
 **Anti-vacuity:** paste a ≥70-token block across two files → FAIL naming both
-sites + fingerprint.
+sites + fingerprint. Paste it into both message catalogs → FAIL as well: the rows around it
+are trimmed from its size, not from its report.
 
 **The sweep and `--explain` (2.1.0, #186): read modes that decide no verdict.** The Stop run
 is the L0 scan above and nothing else, and it prints no advisory NOTE until the exact rule

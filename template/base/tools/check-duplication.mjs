@@ -189,6 +189,43 @@ function looksLikeData(tokens, start, len) {
   return distinct.size < CODE_TOKEN_MIN
 }
 
+// A WHOLE-WINDOW DATA MARGIN IS NOT PART OF A CLONE (2.0.14). looksLikeData judges a run
+// WHOLE, so a data table that runs straight into a short stretch of code passed as code. Take
+// the web and mobile message catalogs: two runs of `S : S ,` rows that both end
+// `} as const satisfies Record<string, Message>` and `export type`. When the two catalogs had
+// the same number of rows after the point where the scan aligned them, the matching run was
+// hundreds of data tokens plus that twelve-token tail. The tail's ten names cleared
+// CODE_TOKEN_MIN, so the run reported as a clone. Only the rows took it past MIN_TOKENS.
+//
+// So a run is sized by its CODE CORE: the run minus an edge margin that is itself a whole
+// window of data. A margin token is a literal (`S`, `N`), `:`, `,`, or a name directly before
+// a `:` inside the run (the `X` in `X:`). A margin counts only when it is at least MIN_TOKENS
+// long: seventy tokens of pure literals are data by this gate's own rule, while a shorter one
+// stays part of the clone. That keeps a short literal table in front of pasted code inside the
+// clone, where the copies' first difference may fall (a renamed first key). The core must then
+// clear MIN_TOKENS and MIN_LINES itself. Data inside a code clone always counts toward it. The
+// fingerprint and the reported sites are still the whole run's, so a clone that still reports
+// keeps the fingerprint an allowlist entry names. Nothing new can report: every trimmed token is
+// one looksLikeData never counts, and the core is never longer than the run.
+const DATA_EDGE = new Set(['S', 'N', ':', ','])
+const NAME = /^[A-Za-z_$][\w$]*$/
+
+/** The [from, to) code core of the run tokens[start, start + len). */
+function codeCore(tokens, start, len) {
+  const end = start + len
+  const isEdge = (k) =>
+    DATA_EDGE.has(tokens[k].value) ||
+    (k + 1 < end && tokens[k + 1].value === ':' && NAME.test(tokens[k].value))
+  let from = start
+  let to = end
+  while (from < to && isEdge(from)) from += 1
+  while (to > from && isEdge(to - 1)) to -= 1
+  // A margin shorter than one window is not data by the gate's rule: it stays in the clone.
+  if (from < to && from - start < MIN_TOKENS) from = start
+  if (from < to && end - to < MIN_TOKENS) to = end
+  return { from, to }
+}
+
 // windowHash -> first place it was seen. A later window matching it is a clone tail; we
 // extend token-by-token to the maximal matching run and record the region once.
 const firstSeen = new Map()
@@ -229,7 +266,17 @@ for (const file of files) {
         )
         .digest('hex')
         .slice(0, 12)
-      const bigEnough = Math.max(aEnd - aStart, bEnd - bStart) + 1 >= MIN_LINES
+      // Sized by the code core (codeCore above); the two sites hold the same values, so one
+      // pair of offsets trims both.
+      const core = codeCore(tokens, i, len)
+      const coreLen = core.to - core.from
+      const lines = (t, from, to) => (to > from ? t[to - 1].line - t[from].line + 1 : 0)
+      const at = prev.index - i
+      const coreLines = Math.max(
+        lines(prev.file.tokens, core.from + at, core.to + at),
+        lines(tokens, core.from, core.to),
+      )
+      const bigEnough = coreLen >= MIN_TOKENS && coreLines >= MIN_LINES
       if (bigEnough && !looksLikeData(tokens, i, len) && !allow.has(fp)) {
         clones.push({
           fp,

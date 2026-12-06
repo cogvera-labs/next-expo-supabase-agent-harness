@@ -4,12 +4,12 @@
 // and a baseVersion predating the check downgrades a clone to a ramp NOTE (in this
 // lineage the check ships in 0.1.0, so every real install is live).
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import process from 'node:process'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { tempDir } from '../helpers/temp-dir.mjs'
 
 // The gate imports its `./lib/*` relative to its own file, so spawning it with cwd = a
@@ -45,7 +45,7 @@ function runReal(treeFiles, extra = {}) {
   }
   const env = { ...process.env, ...extra.env }
   if (extra.env?.HARNESS_ADVISORY_REPORT_DIR === undefined) delete env.HARNESS_ADVISORY_REPORT_DIR
-  const res = spawnSync('node', [GATE], { cwd: dir, encoding: 'utf8', env })
+  const res = spawnSync('node', [extra.gate ?? GATE], { cwd: dir, encoding: 'utf8', env })
   rmSync(dir, { recursive: true, force: true })
   return { code: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}` }
 }
@@ -213,6 +213,172 @@ test('duplication: real pasted CODE still reds — the data filter did not blunt
   assert.equal(r.code, 1, r.out)
   assert.ok(r.out.includes('clone'), r.out)
 })
+
+// ---- a whole-window data margin is not part of a clone (2.0.14) ----
+// looksLikeData judged a run whole. So two data tables with the same number of rows and the same
+// short code tail (`} as const satisfies Record<string, Message>`, then `export type`) matched as
+// one run: hundreds of data tokens plus a twelve-token tail whose ten names cleared the
+// code-token floor. Product-1's generated apps hit it in about 6 of 100 app trees, between the
+// web and mobile message catalogs. A run is now sized by its code core: the run minus an edge
+// margin of literals that is a whole window (70 tokens) or longer. A shorter literal margin stays
+// in the clone, so pasted code behind a short table still reds.
+const TAIL = '} as const satisfies Record<string, Message>\n\nexport type MessageKey = keyof typeof en\n'
+const ROWS = (n) => Array.from({ length: n }, (_, i) => `  'k.${String(i)}': 'Copy ${String(i)}',`).join('\n')
+const TABLE = (n, tail) => `export const en = {\n${ROWS(n)}\n${tail}`
+// The catalogs' own shape: the mobile table opens with a plural row, so the scan aligns the web
+// rows with the rows AFTER it, and with equal counts both runs reach the tail together.
+const PLURAL_FIRST = (n, tail) => `export const en = {\n  'k.plural': { one: 'One', other: 'Many' },\n${ROWS(n)}\n${tail}`
+const SHIPPED_ALLOW = readFileSync(fileURLToPath(new URL('../../template/base/tools/duplication-allow.json', import.meta.url)), 'utf8')
+
+// THE 2.0.13 RULE, kept as the control: this gate with the code core switched off (each run
+// sized whole), beside a copy of its own lib. A case that passes under the fix and does not red
+// under this proves nothing about the margin.
+const OLD_RULE_ROOT = tempDir('epah-dup-2013-')
+const OLD_RULE = join(OLD_RULE_ROOT, 'tools', 'check-duplication.mjs')
+{
+  const source = readFileSync(GATE, 'utf8')
+  const sized = 'const core = codeCore(tokens, i, len)'
+  assert.ok(source.includes(sized), 'the gate no longer sizes a run through codeCore')
+  mkdirSync(join(OLD_RULE_ROOT, 'tools'), { recursive: true })
+  cpSync(join(GATE, '..', 'lib'), join(OLD_RULE_ROOT, 'tools', 'lib'), { recursive: true })
+  writeFileSync(OLD_RULE, source.replace(sized, 'const core = { from: i, to: i + len }'))
+}
+after(() => rmSync(OLD_RULE_ROOT, { recursive: true, force: true }))
+
+/** The reported clones, largest first. @param {string} out */
+const clonesIn = (out) =>
+  [...out.matchAll(/clone \((\d+) tokens, fingerprint ([0-9a-f]{12})\)/g)]
+    .map((m) => ({ tokens: Number(m[1]), fp: m[2] }))
+    .sort((a, b) => b.tokens - a.tokens)
+
+test('duplication: two data tables ending in the same short code tail are not a clone', () => {
+  const tree = { 'apps/mobile/src/a.ts': PLURAL_FIRST(60, TAIL), 'apps/web/lib/b.ts': TABLE(60, TAIL) }
+  const r = runReal(tree)
+  assert.equal(r.code, 0, r.out)
+  // The 2.0.13 rule reds the same tree, over a run that spans the 60 rows (4 tokens each).
+  const old = runReal(tree, { gate: OLD_RULE })
+  assert.equal(old.code, 1, old.out)
+  assert.ok(clonesIn(old.out)[0]?.tokens > 4 * 60, old.out)
+})
+
+test('duplication: a short literal table in front of pasted code stays in the clone', () => {
+  // The copies differ only in the table's first key, so the match starts inside the table: a
+  // margin of fewer than 70 literal tokens, then a function too short to clear the floor alone.
+  // The margin is not a whole window, so it is not data, and the run reds as 2.0.13 reported it.
+  const limits = (first) => `const LIMITS = {
+  ${first}: 10,
+  download: 20,
+  share: 5,
+  invite: 3,
+  archive: 2,
+  restore: 1,
+} as const
+
+export function allowed(kind: keyof typeof LIMITS, used: number, burst: number): boolean {
+  const limit = LIMITS[kind]
+  if (used < 0 || burst < 0) return false
+  return used + burst <= limit
+}
+`
+  const tree = { 'apps/mobile/src/a.ts': limits('upload'), 'apps/mobile/src/b.ts': limits('uploads') }
+  const r = runReal(tree)
+  assert.equal(r.code, 1, r.out)
+  // 75 tokens, fingerprint 211b89d18fb2 on 2.0.13. Trimming the 23-token margin would leave a
+  // 52-token core and hide it.
+  assert.deepEqual(clonesIn(r.out), [{ tokens: 75, fp: '211b89d18fb2' }], r.out)
+  assert.deepEqual(clonesIn(runReal(tree, { gate: OLD_RULE }).out), clonesIn(r.out))
+})
+
+test('duplication: pasted CODE behind a whole-window data margin still reds, under the whole-run fingerprint', () => {
+  // The same function in both files, each behind a 30-row table (the mobile one opening with a
+  // plural row, as the catalogs do), so the reported run spans the rows AND the function. The
+  // 120-token row margin is trimmed from the clone's size, never from its report.
+  const tree = {
+    'apps/mobile/src/a.ts': PLURAL_FIRST(30, `} as const\n\n${BLOCK('summarise')}`),
+    'apps/web/lib/b.ts': TABLE(30, `} as const\n\n${BLOCK('summarise')}`),
+  }
+  const r = runReal(tree)
+  assert.equal(r.code, 1, r.out)
+  const [clone] = clonesIn(r.out)
+  assert.ok(clone.tokens > 4 * 30, r.out)
+  // The fingerprint 2.0.13 printed for this tree, so an allowlist entry written then still mutes it.
+  assert.equal(clone.fp, 'bf9a8adecc33')
+  assert.deepEqual(clonesIn(runReal(tree, { gate: OLD_RULE }).out), clonesIn(r.out))
+  const muted = runReal(tree, { allow: JSON.stringify({ allow: [{ fingerprint: clone.fp, reason: 'reviewed' }] }) })
+  assert.equal(muted.code, 0, muted.out)
+})
+
+// The shipped catalogs, at the alignment the generated apps hit, under the shipped allowlist. The
+// scan reaches apps/mobile/src before apps/web/lib. The two catalogs' shared preamble span ends
+// where the mobile catalog's first plural row (`{ one, other }`) breaks the match; it reports, and
+// the seeded allowlist entry for it (4f2c41321264) mutes it. The scan then aligns the web rows that
+// follow with the mobile rows after the plural. Pad the web catalog until those two counts are
+// equal, and the 2.0.13 rule reported one more clone: the rows plus the tail (ae7609b5042e, the
+// fingerprint the generated apps showed). The control pastes real code into both catalogs.
+const TEMPLATE_CATALOGS = {
+  web: fileURLToPath(new URL('../../template/stack/apps/web/lib/i18n/catalog.ts', import.meta.url)),
+  mobile: fileURLToPath(new URL('../../template/stack/apps/mobile/src/i18n/catalog.ts', import.meta.url)),
+}
+const CATALOG_TAIL = '} as const satisfies Record<string, Message>'
+
+/** A shipped file as LF text, whatever line endings the checkout gave it. @param {string} file */
+const readShipped = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+
+/**
+ * The shipped catalogs, with `webRows` extra web rows, `code` in place of each closing tail, and
+ * every line ended by `eol`.
+ */
+function shippedCatalogs({ webRows, code = '', eol = '\n' }) {
+  const web = readShipped(TEMPLATE_CATALOGS.web)
+  const mobile = readShipped(TEMPLATE_CATALOGS.mobile)
+  const pad = Array.from({ length: webRows }, (_, i) => `  'extra.k${String(i)}': 'Extra copy ${String(i)}',\n`).join('')
+  const before = (text, extra) => {
+    const at = text.lastIndexOf(CATALOG_TAIL)
+    assert.ok(at > 0, 'the shipped catalog no longer ends in the satisfies tail this case reproduces')
+    const out = code === '' ? text.slice(0, at) + extra + text.slice(at) : `${text.slice(0, at)}${extra}} as const\n\n${code}`
+    return out.replace(/\n/g, eol)
+  }
+  return { 'apps/mobile/src/i18n/catalog.ts': before(mobile, ''), 'apps/web/lib/i18n/catalog.ts': before(web, pad) }
+}
+
+// The gate prints each site as `<scan root>/<file>`, and on Windows the root is joined with `\`
+// (`apps\mobile\src/i18n/catalog.ts`). The fingerprint is tokens only, so it does not depend on it.
+const CATALOG_PAIR = /apps[\\/]mobile[\\/]src[\\/]i18n[\\/]catalog\.ts:\d+-\d+ duplicates apps[\\/]web[\\/]lib[\\/]i18n[\\/]catalog\.ts/
+
+// LF as shipped, and CRLF as a checkout without this repository's `eol=lf` would give a
+// consumer: the tokenizer reads `\r` as whitespace, so the verdicts must not move.
+for (const [label, eol] of [
+  ['', '\n'],
+  [' (CRLF copy)', '\r\n'],
+]) {
+  test(`TEMPLATE — the shipped web and mobile catalogs, padded to the alignment the generated apps hit, are not a clone${label}`, () => {
+    const rowsOf = (file) => readShipped(file).split('\n').filter((l) => /^ {2}'[^']+':/.test(l))
+    const web = rowsOf(TEMPLATE_CATALOGS.web)
+    const mobile = rowsOf(TEMPLATE_CATALOGS.mobile)
+    const plural = mobile.findIndex((l) => /:\s*\{\s*$/.test(l))
+    assert.ok(plural > 0, 'the mobile catalog has no plural row, so the shared span this case aligns past is gone')
+    // Web rows after the shared span equal mobile rows after the plural.
+    const after = mobile.length - plural - 1
+    const webRows = after - (web.length - plural)
+    assert.ok(webRows > 0, `the web catalog already has more rows past the shared span (${String(webRows)})`)
+    const tree = shippedCatalogs({ webRows, eol })
+    if (eol !== '\n') assert.ok(tree['apps/web/lib/i18n/catalog.ts'].includes('\r\n'), 'the CRLF copy is not CRLF')
+    const allow = SHIPPED_ALLOW
+    const r = runReal(tree, { allow })
+    assert.equal(r.code, 0, r.out)
+    // The padding reaches the alignment: the 2.0.13 rule reds this tree, over a run that spans every
+    // aligned row (4 tokens each), under the same allowlist.
+    const old = runReal(tree, { allow, gate: OLD_RULE })
+    assert.equal(old.code, 1, old.out)
+    assert.ok(clonesIn(old.out)[0]?.tokens > 4 * after, old.out)
+    // CONTROL: real code pasted into both catalogs (not data) is still a clone, and its run spans
+    // the aligned rows too.
+    const red = runReal(shippedCatalogs({ webRows, code: BLOCK('summarise'), eol }), { allow })
+    assert.equal(red.code, 1, red.out)
+    assert.match(red.out, CATALOG_PAIR)
+    assert.ok(clonesIn(red.out)[0]?.tokens > 4 * after, red.out)
+  })
+}
 
 // The shipped scaffolds themselves. `duplication` is a Stop step, not a chain gate, so the
 // zero-edit `validate` the Local development list runs never executes it: a template change

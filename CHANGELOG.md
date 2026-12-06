@@ -47,6 +47,87 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.0.14] — 2026-12-06
+
+**A patch: two false reds.** The owner approved it on 2026-12-06. The `duplication` gate
+reported the web and mobile message catalogs as a clone when their rows happened to line up.
+`adr-guard` told a pull request with an ADR and a long changed list that it had none. Both
+fixes are in owned files, so `update` re-plants each one when it is unmodified.
+
+**Upgrade reds**: none added. Each fix only stops reporting a failure that was not there.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record restates 2.0.0's `rampExpiry` population.
+`scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.13`.
+
+### Fixed
+
+- **`duplication` no longer counts a whole window of data rows toward a clone.** The rule
+  that a repeating data literal is not a clone judged a matched run as a whole. A message
+  catalog is a run of `'key': 'value',` rows, and the tokenizer reads every row the same. Both
+  catalogs end in the same twelve tokens: `} as const satisfies Record<string, Message>` and
+  `export type`. When the scan aligned the web rows with the mobile rows after the mobile
+  plural, and the two counts were equal, the match ran through every row and into that tail.
+  The tail's ten names cleared the code-token floor, so hundreds of data tokens reported as
+  one clone. Product-1's generated apps hit it in about 6 of 100 app trees, with fingerprints
+  such as `ae7609b5042e`. Clearing it needed either an allowlist entry per app or catalogs
+  made to differ for the tokenizer's sake.
+
+  A matched run is now sized by its code core. The core is the run minus any edge margin
+  that is pure literals and at least one whole window long (70 tokens). A margin token is a
+  string or number, `:`, `,`, or a name directly before a `:` (`X` in `X:`). Seventy tokens
+  of pure literals are data by the gate's own rule. A shorter literal margin stays part of
+  the clone, so pasted code behind a short table, where the copies' first difference falls
+  inside the table, still reds as 2.0.13 reported it. The core must clear the 70-token and
+  6-line floors itself, and data inside a code clone still counts toward it.
+
+  Exactly one kind of finding stops reporting: a run with a literal edge margin of a whole
+  window or more, if its code core is under the floors. Nothing new can report, because a
+  trimmed token is one the data rule never counts. The fingerprint and the reported sites
+  are still the whole run's, so an allowlist entry for a clone that still reports keeps
+  working.
+
+  The seeded allowlist's three catalog entries:
+  - `4f2c41321264` (the preamble span on a default init) still reports and is still muted by
+    its entry: its row margin is 42 tokens.
+  - `f6a177d37c0d` (the same span with the example) no longer reports: its row margin is a
+    whole window.
+  - `e83e21400fb2` matched nothing on 2.0.13 either.
+
+  The catalogs keep `satisfies Record<string, Message>`, and the `i18n` gate reads them as
+  before.
+- **`adr-guard` sees the ADR in a long changed list.** The step tested
+  `echo "$changed" | grep -q '^docs/adr/'` under the workflow's `bash -eo pipefail`. `grep -q`
+  exits at its first match. When more of the list than a pipe holds was still unwritten,
+  `echo` died of SIGPIPE (exit 141), `pipefail` made the `if` false, and the step said the
+  pull request had no `docs/adr/` change. Past about 64 KiB of list after the match this is
+  certain; below that it is a race. The test now reads the list from a here-string
+  (`grep -q '^docs/adr/' <<<"$changed"`). No other shipped workflow or CI script pipes into a
+  reader that can exit early. A selftest runs the step as GitHub does over a 12,000-path list
+  and reds the 2.0.13 line. Another holds every shipped workflow and script to the rule:
+  `grep -q`, `-l` and `-m`, `head`, `sed … q`, `awk … exit` and a bare `read`. Found by
+  Product-1's E31 CI-equivalent runs: about 4,800 changed paths, `PIPESTATUS` of `141 0`, and
+  a standalone reproduction that reds at 3,000 paths. The factory's own two instances are
+  fixed the same way: `scripts/ci/upgrade-lane.sh` `has_ramp_note` and the `web-e2e` witness
+  check in `selftest.yml` now pipe into a `grep` that reads to the end.
+
+**Files**: `tools/check-duplication.mjs`, `.github/workflows/adr-guard.yml`,
+`docs/harness/gates-catalog.md`, `docs/runbooks/harness-upgrade.md` and the nine
+`.claude/hooks/*.mjs` version stamps are owned. `update` re-plants each one when it is
+unmodified. An install that edited `check-duplication.mjs` or `adr-guard.yml` gets the incoming
+copy parked under `.harness/pending/`, and `update` exits 2. The runbook's 2.0.14 section has the
+hand edits for both. `tools/duplication-allow.json` is seeded, and this release does not change
+it. Factory only, never shipped: `scripts/ci/upgrade-lane.sh`, `.github/workflows/selftest.yml`
+and the selftests.
+
+### What stays open
+
+- **`adr-guard` misses two shapes of change to a guarded path.** `git diff --name-only` lists a
+  rename only by its new path, so a file moved out of `supabase/migrations/` is not seen as
+  touching it. Git quotes a path with unusual characters (`core.quotePath`), so a quoted
+  guarded path does not match the `^` anchors. Closing either would add reds for consumers,
+  so it is not in this patch.
+
 ## [2.0.13] — 2026-12-05
 
 **A patch: a declared public read.** The owner approved this change on 2026-12-05, in this

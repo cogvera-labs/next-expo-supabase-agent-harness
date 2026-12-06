@@ -214,6 +214,118 @@ test('CANARY: the targetSdk floor step still SAYS why it failed when no targetSd
   assert.match(res.out, /::error::generated android project targets SDK 'none'/, res.out)
 })
 
+// ── an early-exit reader under pipefail (2.0.14) ────────────────────────────────────────
+// adr-guard tested `echo "$changed" | grep -q '^docs/adr/'` under `-eo pipefail`. grep -q
+// exits at the first match. Once more of the list than a pipe holds is still unwritten, echo
+// dies of SIGPIPE (141), pipefail turns the `if` false, and a PR that carries an ADR is told
+// it lacks one. Product-1's E31 runs met it on a PR of about 4,800 changed paths
+// (PIPESTATUS `141 0`). The step now reads the list from a here-string.
+
+const adrGuard = () => shippedWorkflows().find((w) => w.file.endsWith('adr-guard.yml'))?.text ?? ''
+const SHIPPED_213_LINE = `if echo "$changed" | grep -q '^docs/adr/'; then`
+const HERE_STRING_LINE = `if grep -q '^docs/adr/' <<<"$changed"; then`
+
+/**
+ * A scratch checkout whose `git` prints `paths` as the PR's changed list (the step's only git
+ * call is `git diff --name-only …`).
+ * @param {string[]} paths
+ */
+function prWithChangedPaths(paths) {
+  const cwd = tempDir('nsah-adrguard-')
+  const bin = join(cwd, '.bin')
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(cwd, 'changed.txt'), `${paths.join('\n')}\n`)
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\ncat "${join(cwd, 'changed.txt')}"\n`, { mode: 0o755 })
+  return { cwd, env: { PATH: `${bin}:${process.env.PATH ?? ''}`, GITHUB_BASE_REF: 'main', PR_LABELS: '' } }
+}
+
+// git diff --name-only sorts its paths, so docs/adr/ comes first and the whole list follows it.
+const LARGE_PR = [
+  'docs/adr/20261214-generated-screens.md',
+  ...Array.from({ length: 12_000 }, (_, i) => `packages/screen-logic/src/screens/generated-screen-${String(i)}.ts`),
+  'supabase/migrations/20261214000000_generated.sql',
+]
+
+test('CANARY: adr-guard sees the ADR in a PR of 12,000 changed paths under -eo pipefail', (t) => {
+  if (!HAS_BASH) return t.skip(SKIP)
+  const { script, argv } = stepOf(adrGuard(), 'Check guarded surfaces')
+  assert.ok(script.includes(HERE_STRING_LINE), 'the step no longer tests the list with a here-string')
+  assert.deepEqual(argv, ['--noprofile', '--norc', '-eo', 'pipefail'])
+  const pr = prWithChangedPaths(LARGE_PR)
+  const noAdr = prWithChangedPaths(LARGE_PR.slice(1))
+  try {
+    const res = runAsGitHub(script, argv, pr)
+    assert.equal(res.code, 0, res.out)
+    assert.match(res.out, /ADR change present in this PR — OK/)
+    // The same PR without its ADR still reds: the here-string did not open the guard.
+    const bare = runAsGitHub(script, argv, noAdr)
+    assert.equal(bare.code, 1, bare.out)
+    assert.match(bare.out, /::error::this PR touches an ADR-guarded surface/)
+    // THE DEFECT, kept as the control: the 2.0.13 line in the same step reds the PR that has
+    // an ADR. If this ever passes, the canary above proves nothing about the pipe.
+    const shipped = runAsGitHub(script.replace(HERE_STRING_LINE, SHIPPED_213_LINE), argv, pr)
+    assert.equal(shipped.code, 1, `the 2.0.13 form must red the large PR:\n${shipped.out}`)
+    assert.match(shipped.out, /without a docs\/adr\/ change/)
+  } finally {
+    for (const { cwd } of [pr, noAdr]) rmSync(cwd, { recursive: true, force: true })
+  }
+})
+
+// No shipped run step or CI script pipes into a reader that can exit before its writer is
+// done: `grep -q`, `grep -l`, `grep -m N`, `head`, a `sed` with a `q` command, an `awk` that
+// calls `exit`, or a bare `read`. The writer then dies of SIGPIPE and pipefail reports the
+// pipeline as failed. Read a file or a here-string instead, or a reader that reads to the end.
+const EARLY_EXIT_READER = new RegExp(
+  [
+    String.raw`\|\s*grep\b[^|\n]*\s-[a-zA-Z]*[qlm]`,
+    String.raw`\|\s*grep\b[^|\n]*\s--(?:quiet|silent|max-count|files-with-matches)\b`,
+    String.raw`\|\s*head\b`,
+    String.raw`\|\s*sed\b[^|\n]*[\s';{/\d]q(?=[\s;}']|$)`,
+    String.raw`\|\s*awk\b[^|\n]*\bexit\b`,
+    String.raw`\|\s*read\b`,
+  ].join('|'),
+)
+
+test('no shipped workflow or CI script pipes into an early-exit reader', () => {
+  const scripts = walkTemplate('base')
+    .concat(readdirSync(join(REPO, 'template', 'modules')).flatMap((m) => walkTemplate(`modules/${m}`)))
+    .filter((e) => /\.sh$/.test(e.installPath))
+    .map((e) => ({ file: e.installPath, text: String(renderEntry(e, { DEFAULT_BRANCH: 'main' })) }))
+  assert.ok(scripts.length >= 3, `expected the CI shell scripts, got ${String(scripts.length)}`)
+  const found = [...shippedWorkflows(), ...scripts].flatMap(({ file, text }) =>
+    text
+      .split('\n')
+      .map((line, i) => ({ line, n: i + 1 }))
+      .filter(({ line }) => !/^\s*#/.test(line) && EARLY_EXIT_READER.test(line))
+      .map(({ line, n }) => `${file}:${String(n)}: ${line.trim()}`),
+  )
+  assert.deepEqual(found, [])
+  // The rule reads the 2.0.13 line, and leaves the readers that read to the end alone.
+  for (const early of [
+    SHIPPED_213_LINE,
+    'git log | grep -m 1 fix',
+    'cat big | head -n 1',
+    "cat big | sed -n '1{p;q}'",
+    'cat big | sed 1q',
+    "cat big | awk '/x/ { print; exit }'",
+    'cat big | read first',
+  ]) {
+    assert.match(early, EARLY_EXIT_READER, early)
+  }
+  for (const fine of [
+    HERE_STRING_LINE,
+    `x=$(echo "$a" | grep -E '^b' || true)`,
+    'cmd | tee out.log',
+    'ls | sort -n | tail -1',
+    "cat big | grep -i 'ramp' >/dev/null",
+    "cat x | sed 's/q/x/'",
+    "cat x | awk '{ print $1 }'",
+    'cat x | while read -r line; do echo "$line"; done',
+  ]) {
+    assert.doesNotMatch(fine, EARLY_EXIT_READER, fine)
+  }
+})
+
 // ── the counting loop, as the control for the position rule (1.1.0, #73) ────────────────
 // actions-lint.yml's `harden-runner-coverage` job keeps its id, name and loop: changing its
 // verdict in place would move an existing verdict with no ramp, and its bash cannot carry

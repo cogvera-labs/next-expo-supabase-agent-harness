@@ -828,7 +828,9 @@ BASE_FINAL="$(node -p "require('$SCAFFOLD/.harness/manifest.json').baseVersion")
 # a `NOTE —` that mentions a ramp. Two greps rather than one pattern, because the two halves
 # are anchored to different things and an ERE trying to span them across arbitrary prose is
 # the kind of clever regex that silently stops matching when a message is reworded.
-has_ramp_note() { grep -E 'NOTE[[:space:]]*—' "$WORK/validate.log" | grep -qi 'ramp'; }
+# The second grep reads to the end (`>/dev/null`, never `-q`): under pipefail a `grep -q` that
+# exits at its first match can kill the first grep with SIGPIPE and turn a found NOTE false (2.0.14).
+has_ramp_note() { grep -E 'NOTE[[:space:]]*—' "$WORK/validate.log" | grep -i 'ramp' >/dev/null; }
 
 if [ "$GRAD_CODE" -eq 0 ]; then
   # It opened the door. It may only do that on a green chain with nothing withheld, and the
