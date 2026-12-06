@@ -22,7 +22,7 @@
 // loudly by name, and under HARNESS_TEST_REQUIRE_TYPESCRIPT=1 (lint.yml's machinery-lint, which
 // installs the root) a compiler that cannot load FAILS. The #76 convention (i18n-tree.test.mjs).
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -101,6 +101,70 @@ test('deno.json pins supabase-js to one release, and the lock beside it records 
   assert.match(target, /^jsr:@supabase\/supabase-js@\d+\.\d+\.\d+$/)
   const lock = JSON.parse(read(FN, 'deno.lock'))
   assert.ok(Object.hasOwn(lock.specifiers, target), `deno.lock does not resolve ${target}`)
+})
+
+// KNIP LEAVES THE SHELLS' RESOLUTION TO DENO (2.0.13). knip 6.52.0 (2026-12-05) added a
+// Supabase plugin: a workspace whose package.json lists `supabase` or `@supabase/supabase-js`
+// (the root lists both) gets every supabase/functions/<fn>/index.ts as a PRODUCTION entry, and
+// the plugin never reads the deno.json beside it. The shell's bare '@supabase/supabase-js' is an
+// alias that deno.json maps to jsr:, so `knip --strict` reported an unlisted Node dependency and
+// every fresh scaffold's dead-code step went red. No lane pins knip, so this reads the fix rather
+// than waiting for whichever knip a lane resolves.
+// SOURCE: knip 6.52.0 dist/plugins/supabase/index.js, dist/ConfigurationChief.js
+// getIgnoreIssues (the root workspace's own ignoreIssues is never applied); knip 6.25.0
+// dist/schema/configuration.js (a workspace's keys are strict, so an unknown plugin key rejects
+// the whole config)
+const KNIP_WORKSPACE_FIELDS = new Set([
+  'entry',
+  'project',
+  'paths',
+  'ignore',
+  'ignoreFiles',
+  'ignoreBinaries',
+  'ignoreDependencies',
+  'ignoreMembers',
+  'ignoreUnresolved',
+  'ignoreExportsUsedInFile',
+  'ignoreIssues',
+  'includeEntryExports',
+])
+
+test("TEMPLATE — knip.json lifts only knip's resolution verdicts from the Deno tree, in a form every knip on the ^6.25.0 floor reads", () => {
+  const knip = JSON.parse(read(REPO, 'template', 'base', 'knip.json'))
+  // Exactly the two verdicts that depend on resolving a specifier, over the Deno tree, and at the
+  // TOP level: knip applies every workspace's ignoreIssues except the root workspace's own.
+  assert.deepEqual(knip.ignoreIssues, { 'supabase/functions/**': ['unlisted', 'unresolved'] })
+  for (const [name, ws] of Object.entries(knip.workspaces)) {
+    assert.equal(ws.ignoreIssues, undefined, `${name}: a workspace ignoreIssues (the root's is never applied)`)
+    // Not the other two ways to silence it: `ignore` drops every verdict on the tree, and
+    // ignoreDependencies would claim the jsr: alias is a Node dependency, root-wide.
+    for (const glob of [ws.ignore ?? []].flat()) {
+      assert.ok(!glob.startsWith('supabase/'), `${name}: ignore ${glob} silences every knip verdict there`)
+    }
+  }
+  assert.ok(
+    !(knip.workspaces['.'].ignoreDependencies ?? []).includes('@supabase/supabase-js'),
+    'the root must not list the Deno alias as an ignored Node dependency',
+  )
+  // The reason still holds on the shipped tree: each shell the plugin enters (its pattern is
+  // supabase/functions/[a-zA-Z]*/index.ts) imports the alias, and its deno.json maps the alias
+  // to jsr:, which no Node resolver reads.
+  const fns = join(REPO, 'template', 'stack', 'supabase', 'functions')
+  const shells = readdirSync(fns, { withFileTypes: true }).filter((d) => d.isDirectory() && /^[a-zA-Z]/.test(d.name))
+  assert.ok(shells.length > 0, 'the template ships no Edge Function, so nothing here is read')
+  for (const d of shells) {
+    assert.match(read(fns, d.name, 'index.ts'), /from '@supabase\/supabase-js'/, d.name)
+    assert.match(JSON.parse(read(fns, d.name, 'deno.json')).imports['@supabase/supabase-js'], /^jsr:/, d.name)
+  }
+  // Portable: no plugin key anywhere. A knip before 6.52.0 does not know `supabase`, and an
+  // unknown key in a workspace rejects the whole config, so `"supabase": false` would turn every
+  // install still locked to an older knip red at dead-code once `update` re-plants this owned file.
+  assert.deepEqual(Object.keys(knip).sort(), ['$schema', 'ignoreIssues', 'workspaces'])
+  for (const [name, ws] of Object.entries(knip.workspaces)) {
+    for (const key of Object.keys(ws)) {
+      assert.ok(KNIP_WORKSPACE_FIELDS.has(key), `${name}: "${key}" is not a knip workspace field every ^6.25.0 knip reads`)
+    }
+  }
 })
 
 // ── vitest.config.ts, executed ──────────────────────────────────────────────────────────

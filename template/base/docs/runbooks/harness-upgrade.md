@@ -5209,9 +5209,24 @@ used to land on a table called `only`; it now lands on its table, so a `DROP NOT
 tenant key there reds `tenancy`. Restore the key in a NEW migration with `ALTER TABLE … ALTER
 COLUMN <tenant column> SET NOT NULL`. An install that writes neither spelling sees no red.
 
+**knip 6.52.0 and the Edge Functions.** knip 6.52.0 (2026-12-05) makes each
+`supabase/functions/<fn>/index.ts` a production entry and does not read the function's
+`deno.json`. So once your lockfile resolves it, `dead-code` reds on the shell's
+`@supabase/supabase-js` import, which `deno.json` maps to `jsr:`. `update` re-plants an unmodified
+`knip.json` with the fix. If yours is modified, the incoming copy is parked under
+`.harness/pending/` and `update` exits 2. Add the top-level entry by hand:
+
+```json
+"ignoreIssues": { "supabase/functions/**": ["unlisted", "unresolved"] }
+```
+
+It must sit at the top level: knip never applies an `ignoreIssues` under the root workspace
+(`"."`). Do not use `"supabase": false` instead unless your lockfile resolves knip 6.52.0 or
+later: an older knip rejects a plugin key it does not know, and `dead-code` fails on the config.
+
 **What `update` plants.** Owned and re-planted when unmodified: `tools/check-tenancy.mjs`,
 `tools/check-rls-manifest.mjs`, the new `tools/lib/public-read.mjs`,
-`tools/lib/stamp-inputs.mjs`, `tools/lib/sql-parse.mjs`,
+`tools/lib/stamp-inputs.mjs`, `tools/lib/sql-parse.mjs`, `knip.json`,
 `tests/rls/cross-tenant-isolation.test.ts`, `tools/lib/planted-shas.json`, the docs, this
 runbook and the hooks under `.claude/hooks/` (their version stamps). Seeded, so `update`
 changes none of them: `tools/tenancy.json`, `tests/rls/db-context.ts` and

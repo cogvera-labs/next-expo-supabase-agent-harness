@@ -731,14 +731,14 @@
     ],
     "docs/harness/gates-catalog.md": [
       {
-        "sha256": "8a9b4544b93a70bcc9fe5303de045773555a284983201627a2ecad28dce325f4",
+        "sha256": "e116b2cd3c118a9a69e0cedae106955ff6382b4fee7adf9209cb994f44492b6b",
         "sites": [
           [
             29320,
             "SECURITY_OWNERS"
           ],
           [
-            163039,
+            164468,
             "SECURITY_TXT_EXPIRES"
           ]
         ]
@@ -926,7 +926,7 @@
     ],
     "docs/runbooks/harness-upgrade.md": [
       {
-        "sha256": "dc97a1e90795484f7f3ad889331e39755a2e406574c2d36da3a1c2fa5f112cfe",
+        "sha256": "f24e3ca7d798c12a389934f534ef2a9dab66a34e2cd7b015d63ccd96aa43e05e",
         "sites": [
           [
             14122,
@@ -1021,7 +1021,7 @@
     ],
     "knip.json": [
       {
-        "sha256": "6e16efb4a0a6d02a5773f57f8e6be68b39e5fe2487e9f07a3a525c3a02af3f12"
+        "sha256": "dbff7465377471305a057e1800492d81cc9080e600a2bc93f15c8e6e5e331789"
       }
     ],
     "lefthook.yml": [

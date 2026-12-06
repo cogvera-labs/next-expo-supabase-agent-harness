@@ -55,7 +55,9 @@ have a SELECT policy `USING (true)` TO `anon` and `authenticated`, each entry wi
 Writes to that table stay org-scoped and isolation-tested. `schema-rls` accepts the declared
 read instead of calling it vacuous, and `tenancy` accepts it instead of matching it against
 the predicate forms. It is not an exemption: the table keeps every other check, and a
-`tools/rls-exempt.json` entry for it is red.
+`tools/rls-exempt.json` entry for it is red. It also makes `dead-code` pass again on an install
+that resolves knip 6.52.0, which went red on every fresh scaffold the day it was published (see
+Fixed).
 
 **Upgrade reds**: two kinds, and each is a real hole (see Fixed). A `DISABLE ROW LEVEL
 SECURITY`, `NO FORCE ROW LEVEL SECURITY` or `DISABLE TRIGGER` written as `ALTER TABLE IF EXISTS
@@ -100,13 +102,14 @@ No gate is added, the chain length does not change, and no ramp opens or moves. 
   sub-select (a literal `true` resolves no identity). Nothing else is excluded.
 
 **Files**: `tools/check-tenancy.mjs`, `tools/check-rls-manifest.mjs`, the new
-`tools/lib/public-read.mjs`, `tools/lib/stamp-inputs.mjs`, `tools/lib/sql-parse.mjs` and
-`tests/rls/cross-tenant-isolation.test.ts` are owned. `update` re-plants each one when it is
-unmodified. The isolation suite reads the mark through `in`, so it still type-checks against a
-`db-context.ts` that predates the field. `tools/tenancy.json`, `tests/rls/db-context.ts` and
-`supabase/tests/rls_structure.test.sql` (stack and demo) are seeded, so `update` changes none
-of them. Keeping the old copies breaks nothing until a table is declared. Before that, refresh
-the structure suite. The runbook's 2.0.13 section has the steps.
+`tools/lib/public-read.mjs`, `tools/lib/stamp-inputs.mjs`, `tools/lib/sql-parse.mjs`,
+`knip.json` and `tests/rls/cross-tenant-isolation.test.ts` are owned. `update` re-plants each
+one when it is unmodified. The isolation suite reads the mark through `in`, so it still
+type-checks against a `db-context.ts` that predates the field. `tools/tenancy.json`,
+`tests/rls/db-context.ts` and `supabase/tests/rls_structure.test.sql` (stack and demo) are
+seeded, so `update` changes none of them. Keeping the old copies breaks nothing until a table
+is declared. Before that, refresh the structure suite. The runbook's 2.0.13 section has the
+steps.
 
 ### Fixed
 
@@ -126,6 +129,22 @@ the structure suite. The runbook's 2.0.13 section has the steps.
   two words the wrong way round and took `ONLY` for the table in `ALTER TABLE IF EXISTS ONLY
   …`, so a `DROP NOT NULL` on the tenant key landed on a table called `only`. Both now read
   `ALTER TABLE [IF EXISTS] [ONLY] name [*]` from one shared prefix.
+- **`dead-code` passes again under knip 6.52.0.** knip 6.52.0 was published on 2026-12-05 at
+  12:55 UTC. It adds a Supabase plugin: in a workspace whose `package.json` lists `supabase` or
+  `@supabase/supabase-js` (the root lists both), each `supabase/functions/<fn>/index.ts` becomes
+  a production entry, and the plugin does not read the `deno.json` beside it. The
+  `delete-account` shell imports `@supabase/supabase-js`, which its `deno.json` maps to a
+  `jsr:` specifier, so `knip --strict` reported an unlisted dependency. The scaffold ships no
+  lockfile and the catalog allows `^6.25.0`, so every fresh install resolved 6.52.0 and failed
+  `validate` at `dead-code`. An existing install meets the same red when its lockfile moves to
+  6.52.0. `knip.json` now has a top-level `ignoreIssues` entry. It lifts only knip's two
+  resolution verdicts, `unlisted` and `unresolved`, from `supabase/functions/**`, where `deno
+  check` resolves the imports and the `edge-functions` lane judges them. knip still reports
+  every other kind of issue there. It is not `ignoreDependencies`, which would claim the alias
+  is a Node dependency anywhere in the root. It is not `"supabase": false` either: knip before
+  6.52.0 rejects a plugin key it does not know, and `update` would plant that key into installs
+  whose lockfile still holds an older knip. `knip.json` is owned, so `update` re-plants it when
+  unmodified. A selftest reds if the entry is reverted, whichever knip a lane resolves.
 
 ### What stays open
 

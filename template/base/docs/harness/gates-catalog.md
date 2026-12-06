@@ -1927,6 +1927,26 @@ deleting the unused half of a seam, deletes the API the other gate exists to fun
 into. An `ignore` entry would silence the file entirely; an entry keeps the rest of the
 closure live over it.
 
+**The Edge Functions' imports are Deno's to resolve (2.0.13).** knip 6.52.0 (2026-12-05) added
+a Supabase plugin. In a workspace whose `package.json` lists `supabase` or
+`@supabase/supabase-js` (the root lists both), it makes each `supabase/functions/<fn>/index.ts`
+a production entry, and it does not read the `deno.json` beside it. The shell's
+`@supabase/supabase-js` is an import-map alias that `deno.json` maps to a `jsr:` specifier, so
+knip resolved a Deno import the Node way and reported it as an unlisted dependency. The
+top-level `ignoreIssues` in `knip.json` lifts exactly knip's two resolution verdicts,
+`unlisted` and `unresolved`, from `supabase/functions/**`. `deno check --frozen` in the
+`edge-functions` lane is what resolves those imports, and every other knip verdict still runs
+there. The entry is top-level because knip never applies the root workspace's own
+`ignoreIssues`. Two other fixes were rejected:
+- `ignoreDependencies` would claim the alias is a Node dependency, root-wide.
+- `"supabase": false` fails on older knip. A knip before 6.52.0 rejects a plugin key it does
+  not know, the catalog floor is `^6.25.0`, and `update` re-plants this owned file into installs
+  whose lockfile still holds such a knip.
+
+The sources are knip 6.52.0's `dist/plugins/supabase/index.js` and
+`dist/ConfigurationChief.js` (`getIgnoreIssues`), and knip 6.25.0's
+`dist/schema/configuration.js` (strict workspace keys).
+
 **Anti-vacuity:** add an exported-but-unimported function → FAIL.
 
 ### 29. architecture — `pnpm exec depcruise apps packages --config .dependency-cruiser.cjs`
