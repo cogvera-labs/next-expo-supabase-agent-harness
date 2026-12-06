@@ -731,7 +731,7 @@
     ],
     "docs/harness/gates-catalog.md": [
       {
-        "sha256": "14e6e1cb1b9e211823debab2defca744028fbae2aabd20ed1cf449ba62989121",
+        "sha256": "f6796fa7131de0ca81e7664d0eaf3be27fb4fde9fcfbe59da606c82b11499091",
         "sites": [
           [
             29320,
@@ -926,7 +926,7 @@
     ],
     "docs/runbooks/harness-upgrade.md": [
       {
-        "sha256": "37cfa430f058d272ddd480b2eb1dc1a73d199951089c7f070e0d223c49eaeeaf",
+        "sha256": "090d9b9128ee9601311cd4ac6c2c1c0a4bc0099447c1e0b8cd709fbd32c14e75",
         "sites": [
           [
             14122,
@@ -1249,7 +1249,7 @@
     ],
     "tools/check-duplication.mjs": [
       {
-        "sha256": "73506f98e9ba5651c5607860bb49cfca56dc890d6dd638507b6e71b02c6e6c62"
+        "sha256": "69c855e65416368f590dcc96f72bf98dd12cd8907e4226e980311d0c566035bb"
       }
     ],
     "tools/check-e2e-device.mjs": [

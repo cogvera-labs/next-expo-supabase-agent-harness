@@ -5282,29 +5282,41 @@ above are still the sweep for an install below 1.1.0.
 
 **What changed.** Nothing here adds a red; each fix only stops reporting a failure that was not
 there.
-- `duplication` sizes a matched run by its code core, the run minus the data rows at its
-  edges. Two data tables that end in the same short tail are no longer a clone. That is the
-  web and mobile message catalogs, when their rows happened to line up.
-- `adr-guard` reads the changed list from a here-string. Under `-eo pipefail`, `echo | grep
-  -q` failed on a long list, and a pull request with an ADR was told it had none.
+- `duplication` sizes a matched run by its code core: the run minus any edge margin that is
+  pure literals and at least 70 tokens long. Exactly one kind of finding stops reporting: a run
+  whose literal margin is a whole window or more and whose code core is under the floors. That
+  is the web and mobile message catalogs when their rows happened to line up. A shorter margin
+  stays in the clone, so code pasted behind a short table still reds.
+- `adr-guard` reads the changed list from a here-string. Under `-eo pipefail`, `echo | grep -q`
+  failed on a long list, and a pull request with an ADR was told it had none.
 
 **What `update` plants.** Owned and re-planted when unmodified: `tools/check-duplication.mjs`,
 `.github/workflows/adr-guard.yml`, the docs, this runbook and the hooks under `.claude/hooks/`
-(their version stamps). An install that edited either of the first two gets the incoming copy
-parked under `.harness/pending/`, and `update` exits 2. Then make the same edits by hand:
-- In `tools/check-duplication.mjs`, size each matched run by its code core before the
-  `bigEnough` test. Trim edge tokens that are `S`, `N`, `:`, `,`, or a name followed by `:`
-  inside the run. Then require the core to be at least 70 tokens and 6 lines. Keep the
-  fingerprint and the reported sites on the whole run.
+(their version stamps). If you edited either of the first two, the incoming copy is parked
+under `.harness/pending/` and `update` exits 2. Diff your copy against the parked one, then make
+the same edits by hand:
+- In `tools/check-duplication.mjs`, add `codeCore` beside `looksLikeData` and size each matched
+  run by it before the `bigEnough` test.
+  - Walk in from each edge over tokens that are `S`, `N`, `:`, `,`, or a name followed by `:`
+    inside the run.
+  - Keep a margin only when it is at least `MIN_TOKENS` long; otherwise reset that edge.
+  - Require the core to clear `MIN_TOKENS` and `MIN_LINES`.
+  - Keep the fingerprint and the reported sites on the whole run.
+
+  The parked file is the reference.
 - In `.github/workflows/adr-guard.yml`, replace `if echo "$changed" | grep -q '^docs/adr/'; then`
-  with `if grep -q '^docs/adr/' <<<"$changed"; then`. Do the same anywhere your own workflows
-  pipe into `grep -q`, `grep -l`, `grep -m`, `head` or `sed Nq` under `shell: bash`.
+  with `if grep -q '^docs/adr/' <<<"$changed"; then`. Do the same in your own workflows anywhere
+  a `shell: bash` step pipes into `grep -q`, `grep -l`, `grep -m`, `head`, a `sed` that quits, an
+  `awk` that exits, or a bare `read`.
 
 **The seeded allowlist.** `tools/duplication-allow.json` is yours, and this release does not
-change it. Its three catalog entries (`e83e21400fb2`, `f6a177d37c0d` and `4f2c41321264`) now
-match nothing on a shipped scaffold. Keep them or remove them; neither turns anything red. An
-entry you added for a catalog-tail clone can go the same way, once
-`node tools/check-duplication.mjs` is green without it.
+change it. Of its three catalog entries:
+- `4f2c41321264` (the catalogs' preamble span on a default install) still reports, so keep it.
+- `f6a177d37c0d` (the same span on an install with the example) no longer reports.
+- `e83e21400fb2` matched nothing before this release either.
+
+The last two can stay or go; neither turns anything red. An entry you added for a catalog-tail
+clone can go too, once `node tools/check-duplication.mjs` is green without it.
 
 ## RECOVERY — when an `update` is interrupted or fails
 

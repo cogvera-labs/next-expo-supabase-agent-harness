@@ -272,9 +272,19 @@ test('CANARY: adr-guard sees the ADR in a PR of 12,000 changed paths under -eo p
 })
 
 // No shipped run step or CI script pipes into a reader that can exit before its writer is
-// done (`grep -q`, `grep -l`, `grep -m N`, `head`, `sed Nq`). The writer then dies of SIGPIPE
-// and pipefail reports the pipeline as failed. Read a file or a here-string instead.
-const EARLY_EXIT_READER = /\|\s*(?:grep\b[^|\n]*\s-[a-zA-Z]*[qlm]|grep\b[^|\n]*\s--(?:quiet|silent|max-count|files-with-matches)\b|head\b|sed\s+(?:-n\s+)?'?\d*q\b)/
+// done: `grep -q`, `grep -l`, `grep -m N`, `head`, a `sed` with a `q` command, an `awk` that
+// calls `exit`, or a bare `read`. The writer then dies of SIGPIPE and pipefail reports the
+// pipeline as failed. Read a file or a here-string instead, or a reader that reads to the end.
+const EARLY_EXIT_READER = new RegExp(
+  [
+    String.raw`\|\s*grep\b[^|\n]*\s-[a-zA-Z]*[qlm]`,
+    String.raw`\|\s*grep\b[^|\n]*\s--(?:quiet|silent|max-count|files-with-matches)\b`,
+    String.raw`\|\s*head\b`,
+    String.raw`\|\s*sed\b[^|\n]*[\s';{/\d]q(?=[\s;}']|$)`,
+    String.raw`\|\s*awk\b[^|\n]*\bexit\b`,
+    String.raw`\|\s*read\b`,
+  ].join('|'),
+)
 
 test('no shipped workflow or CI script pipes into an early-exit reader', () => {
   const scripts = walkTemplate('base')
@@ -291,8 +301,27 @@ test('no shipped workflow or CI script pipes into an early-exit reader', () => {
   )
   assert.deepEqual(found, [])
   // The rule reads the 2.0.13 line, and leaves the readers that read to the end alone.
-  assert.match(SHIPPED_213_LINE, EARLY_EXIT_READER)
-  for (const fine of [HERE_STRING_LINE, `x=$(echo "$a" | grep -E '^b' || true)`, 'cmd | tee out.log', 'ls | sort -n | tail -1']) {
+  for (const early of [
+    SHIPPED_213_LINE,
+    'git log | grep -m 1 fix',
+    'cat big | head -n 1',
+    "cat big | sed -n '1{p;q}'",
+    'cat big | sed 1q',
+    "cat big | awk '/x/ { print; exit }'",
+    'cat big | read first',
+  ]) {
+    assert.match(early, EARLY_EXIT_READER, early)
+  }
+  for (const fine of [
+    HERE_STRING_LINE,
+    `x=$(echo "$a" | grep -E '^b' || true)`,
+    'cmd | tee out.log',
+    'ls | sort -n | tail -1',
+    "cat big | grep -i 'ramp' >/dev/null",
+    "cat x | sed 's/q/x/'",
+    "cat x | awk '{ print $1 }'",
+    'cat x | while read -r line; do echo "$line"; done',
+  ]) {
     assert.doesNotMatch(fine, EARLY_EXIT_READER, fine)
   }
 })

@@ -1593,7 +1593,7 @@ jobs:
           pnpm exec tsc -b apps/web
           node tools/check-web-e2e.mjs 2>&1 | tee web-e2e.log
           for witness in 'the CSP does not block the page it protects' 'has no critical or serious accessibility violations'; do
-            grep -F '✓' web-e2e.log | grep -qF "$witness" \
+            grep -F '✓' web-e2e.log | grep -F "$witness" >/dev/null \
               || { echo "::error::web-e2e: no passing spec is named \"$witness\" — the lane never proved what it runs for"; exit 1; }
           done
           if grep -Eq '^ +[0-9]+ (skipped|did not run)' web-e2e.log; then

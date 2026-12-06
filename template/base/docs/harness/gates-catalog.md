@@ -2694,14 +2694,16 @@ that rhyme. Reviewed accepted clones live in `tools/duplication-allow.json`
 (write-guard-protected), keyed by fingerprint so an accepted clone stays accepted
 after it moves lines.
 
-**A data margin is not part of a clone (2.0.14).** A run of key/value rows tokenizes to
-`S : S ,` over and over, so a data table is not a clone (fewer than eight distinct code
-tokens). That rule judged a matched run as a whole. So two data tables with the same row
+**A whole window of data is not part of a clone (2.0.14).** A run of key/value rows
+tokenizes to `S : S ,` over and over, so a data table is not a clone (fewer than eight distinct
+code tokens). That rule judged a matched run as a whole. So two data tables with the same row
 count and the same short code tail matched as one run, and the tail's names made the rows a
 clone. The web and mobile message catalogs did this: both end
 `} as const satisfies Record<string, Message>` and `export type`. A run is now sized by its
-code core: the run minus the literals, `:`, `,` and slot names at its edges. The core must
-clear the 70-token and 6-line floors itself. The fingerprint and the sites stay the whole
+code core. The core is the run minus any edge margin that is pure literals (a string or number,
+`:`, `,`, a name before `:`) and at least 70 tokens long. That much is data by the rule above.
+A shorter margin stays in the clone, so code pasted behind a short table still reds. The core
+must clear the 70-token and 6-line floors itself. The fingerprint and the sites stay the whole
 run's, so allowlist entries keep matching.
 
 **Anti-vacuity:** paste a ≥70-token block across two files → FAIL naming both
