@@ -321,45 +321,64 @@ const TEMPLATE_CATALOGS = {
 }
 const CATALOG_TAIL = '} as const satisfies Record<string, Message>'
 
-/** The shipped catalogs, with `webRows` extra web rows and `code` in place of each closing tail. */
-function shippedCatalogs({ webRows, code = '' }) {
-  const web = readFileSync(TEMPLATE_CATALOGS.web, 'utf8')
-  const mobile = readFileSync(TEMPLATE_CATALOGS.mobile, 'utf8')
+/** A shipped file as LF text, whatever line endings the checkout gave it. @param {string} file */
+const readShipped = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+
+/**
+ * The shipped catalogs, with `webRows` extra web rows, `code` in place of each closing tail, and
+ * every line ended by `eol`.
+ */
+function shippedCatalogs({ webRows, code = '', eol = '\n' }) {
+  const web = readShipped(TEMPLATE_CATALOGS.web)
+  const mobile = readShipped(TEMPLATE_CATALOGS.mobile)
   const pad = Array.from({ length: webRows }, (_, i) => `  'extra.k${String(i)}': 'Extra copy ${String(i)}',\n`).join('')
   const before = (text, extra) => {
     const at = text.lastIndexOf(CATALOG_TAIL)
     assert.ok(at > 0, 'the shipped catalog no longer ends in the satisfies tail this case reproduces')
-    return code === '' ? text.slice(0, at) + extra + text.slice(at) : `${text.slice(0, at)}${extra}} as const\n\n${code}`
+    const out = code === '' ? text.slice(0, at) + extra + text.slice(at) : `${text.slice(0, at)}${extra}} as const\n\n${code}`
+    return out.replace(/\n/g, eol)
   }
   return { 'apps/mobile/src/i18n/catalog.ts': before(mobile, ''), 'apps/web/lib/i18n/catalog.ts': before(web, pad) }
 }
 
-test('TEMPLATE — the shipped web and mobile catalogs, padded to the alignment the generated apps hit, are not a clone', () => {
-  const rowsOf = (file) => readFileSync(file, 'utf8').split('\n').filter((l) => /^ {2}'[^']+':/.test(l))
-  const web = rowsOf(TEMPLATE_CATALOGS.web)
-  const mobile = rowsOf(TEMPLATE_CATALOGS.mobile)
-  const plural = mobile.findIndex((l) => /:\s*\{\s*$/.test(l))
-  assert.ok(plural > 0, 'the mobile catalog has no plural row, so the shared span this case aligns past is gone')
-  // Web rows after the shared span equal mobile rows after the plural.
-  const after = mobile.length - plural - 1
-  const webRows = after - (web.length - plural)
-  assert.ok(webRows > 0, `the web catalog already has more rows past the shared span (${String(webRows)})`)
-  const tree = shippedCatalogs({ webRows })
-  const allow = SHIPPED_ALLOW
-  const r = runReal(tree, { allow })
-  assert.equal(r.code, 0, r.out)
-  // The padding reaches the alignment: the 2.0.13 rule reds this tree, over a run that spans every
-  // aligned row (4 tokens each), under the same allowlist.
-  const old = runReal(tree, { allow, gate: OLD_RULE })
-  assert.equal(old.code, 1, old.out)
-  assert.ok(clonesIn(old.out)[0]?.tokens > 4 * after, old.out)
-  // CONTROL: real code pasted into both catalogs (not data) is still a clone, and its run spans the
-  // aligned rows too.
-  const red = runReal(shippedCatalogs({ webRows, code: BLOCK('summarise') }), { allow })
-  assert.equal(red.code, 1, red.out)
-  assert.match(red.out, /apps\/mobile\/src\/i18n\/catalog\.ts:\d+-\d+ duplicates apps\/web\/lib\/i18n\/catalog\.ts/)
-  assert.ok(clonesIn(red.out)[0]?.tokens > 4 * after, red.out)
-})
+// The gate prints each site as `<scan root>/<file>`, and on Windows the root is joined with `\`
+// (`apps\mobile\src/i18n/catalog.ts`). The fingerprint is tokens only, so it does not depend on it.
+const CATALOG_PAIR = /apps[\\/]mobile[\\/]src[\\/]i18n[\\/]catalog\.ts:\d+-\d+ duplicates apps[\\/]web[\\/]lib[\\/]i18n[\\/]catalog\.ts/
+
+// LF as shipped, and CRLF as a checkout without this repository's `eol=lf` would give a
+// consumer: the tokenizer reads `\r` as whitespace, so the verdicts must not move.
+for (const [label, eol] of [
+  ['', '\n'],
+  [' (CRLF copy)', '\r\n'],
+]) {
+  test(`TEMPLATE — the shipped web and mobile catalogs, padded to the alignment the generated apps hit, are not a clone${label}`, () => {
+    const rowsOf = (file) => readShipped(file).split('\n').filter((l) => /^ {2}'[^']+':/.test(l))
+    const web = rowsOf(TEMPLATE_CATALOGS.web)
+    const mobile = rowsOf(TEMPLATE_CATALOGS.mobile)
+    const plural = mobile.findIndex((l) => /:\s*\{\s*$/.test(l))
+    assert.ok(plural > 0, 'the mobile catalog has no plural row, so the shared span this case aligns past is gone')
+    // Web rows after the shared span equal mobile rows after the plural.
+    const after = mobile.length - plural - 1
+    const webRows = after - (web.length - plural)
+    assert.ok(webRows > 0, `the web catalog already has more rows past the shared span (${String(webRows)})`)
+    const tree = shippedCatalogs({ webRows, eol })
+    if (eol !== '\n') assert.ok(tree['apps/web/lib/i18n/catalog.ts'].includes('\r\n'), 'the CRLF copy is not CRLF')
+    const allow = SHIPPED_ALLOW
+    const r = runReal(tree, { allow })
+    assert.equal(r.code, 0, r.out)
+    // The padding reaches the alignment: the 2.0.13 rule reds this tree, over a run that spans every
+    // aligned row (4 tokens each), under the same allowlist.
+    const old = runReal(tree, { allow, gate: OLD_RULE })
+    assert.equal(old.code, 1, old.out)
+    assert.ok(clonesIn(old.out)[0]?.tokens > 4 * after, old.out)
+    // CONTROL: real code pasted into both catalogs (not data) is still a clone, and its run spans
+    // the aligned rows too.
+    const red = runReal(shippedCatalogs({ webRows, code: BLOCK('summarise'), eol }), { allow })
+    assert.equal(red.code, 1, red.out)
+    assert.match(red.out, CATALOG_PAIR)
+    assert.ok(clonesIn(red.out)[0]?.tokens > 4 * after, red.out)
+  })
+}
 
 // The shipped scaffolds themselves. `duplication` is a Stop step, not a chain gate, so the
 // zero-edit `validate` the Local development list runs never executes it: a template change
