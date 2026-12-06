@@ -56,7 +56,12 @@ jobs:
           fi
           echo 'guarded surfaces touched:'
           echo "$guarded"
-          if echo "$changed" | grep -q '^docs/adr/'; then
+          # A here-string, never `echo "$changed" | grep -q` (2.0.14). Under -eo pipefail,
+          # grep -q exits at the first match. If echo still has list to write, it dies of
+          # SIGPIPE (141). pipefail then makes the test false, and a PR that does carry an
+          # ADR is told it lacks one. Past about 64 KiB of list after the match this is
+          # certain; below that it is a race.
+          if grep -q '^docs/adr/' <<<"$changed"; then
             echo 'ADR change present in this PR — OK'
             exit 0
           fi

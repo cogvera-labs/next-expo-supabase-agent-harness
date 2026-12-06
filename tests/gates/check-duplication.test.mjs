@@ -214,6 +214,90 @@ test('duplication: real pasted CODE still reds — the data filter did not blunt
   assert.ok(r.out.includes('clone'), r.out)
 })
 
+// ---- a data margin is not part of a clone (2.0.14) ----
+// looksLikeData judged a run whole. So two data tables with the same number of rows and the same
+// short code tail (`} as const satisfies Record<string, Message>`, then `export type`) matched as
+// one run: hundreds of data tokens plus a twelve-token tail whose ten names cleared the
+// code-token floor. Product-1's generated apps hit it in about 6 of 100 app trees, between the
+// web and mobile message catalogs. A run is now sized by its code core, the run minus its data
+// margins, so the tail alone (twelve tokens) is no clone. Pasted code is.
+const TAIL = '} as const satisfies Record<string, Message>\n\nexport type MessageKey = keyof typeof en\n'
+const ROWS = (n) => Array.from({ length: n }, (_, i) => `  'k.${String(i)}': 'Copy ${String(i)}',`).join('\n')
+const TABLE = (n, tail) => `export const en = {\n${ROWS(n)}\n${tail}`
+// The catalogs' own shape: the mobile table opens with a plural row, so the scan aligns the web
+// rows with the rows AFTER it, and with equal counts both runs reach the tail together.
+const PLURAL_FIRST = (n) => `export const en = {\n  'k.plural': { one: 'One', other: 'Many' },\n${ROWS(n)}\n${TAIL}`
+
+test('duplication: two data tables ending in the same short code tail are not a clone', () => {
+  const r = runReal({ 'apps/mobile/src/a.ts': PLURAL_FIRST(60), 'apps/web/lib/b.ts': TABLE(60, TAIL) })
+  assert.equal(r.code, 0, r.out)
+})
+
+test('duplication: pasted CODE after a data table still reds, and keeps its whole-run fingerprint', () => {
+  // The code core alone clears both floors; the rows in front of it are trimmed from the size,
+  // not from the report.
+  const tree = (name) => TABLE(30, `} as const\n\n${BLOCK(name)}`)
+  const r = runReal({ 'apps/mobile/src/a.ts': tree('summariseAlpha'), 'apps/web/lib/b.ts': tree('summariseBeta') })
+  assert.equal(r.code, 1, r.out)
+  const fp = r.out.match(/fingerprint ([0-9a-f]{12})/)?.[1]
+  assert.ok(fp, r.out)
+  // The fingerprint covers the whole matched run, rows included, so an allowlist entry written
+  // before 2.0.14 still mutes the same clone.
+  const muted = runReal(
+    { 'apps/mobile/src/a.ts': tree('summariseAlpha'), 'apps/web/lib/b.ts': tree('summariseBeta') },
+    { allow: JSON.stringify({ allow: [{ fingerprint: fp, reason: 'reviewed' }] }) },
+  )
+  assert.equal(muted.code, 0, muted.out)
+})
+
+// The shipped catalogs, at the alignment the generated apps hit. The scan reaches
+// apps/mobile/src before apps/web/lib. The two catalogs' shared preamble span ends where the
+// mobile catalog's first plural row (`{ one, other }`) breaks the match. The scan then aligns the
+// web rows that follow with the mobile rows after the plural. Pad the web catalog until those two
+// counts are equal, and the old rule reported one clone: the rows plus the tail
+// (fingerprint ae7609b5042e on 2.0.13, the one the generated apps showed). The control pastes
+// real code into both catalogs, and it still reds.
+const TEMPLATE_CATALOGS = {
+  web: fileURLToPath(new URL('../../template/stack/apps/web/lib/i18n/catalog.ts', import.meta.url)),
+  mobile: fileURLToPath(new URL('../../template/stack/apps/mobile/src/i18n/catalog.ts', import.meta.url)),
+}
+const CATALOG_TAIL = '} as const satisfies Record<string, Message>'
+
+/** The shipped catalogs, with `rows` extra rows and `code` inserted before each closing tail. */
+function shippedCatalogs({ webRows, code = '' }) {
+  const rowsOf = (text) => text.split('\n').filter((l) => /^ {2}'[^']+':/.test(l))
+  const web = readFileSync(TEMPLATE_CATALOGS.web, 'utf8')
+  const mobile = readFileSync(TEMPLATE_CATALOGS.mobile, 'utf8')
+  const pad = Array.from({ length: webRows }, (_, i) => `  'extra.k${String(i)}': 'Extra copy ${String(i)}',\n`).join('')
+  const before = (text, extra) => {
+    const at = text.lastIndexOf(CATALOG_TAIL)
+    assert.ok(at > 0, 'the shipped catalog no longer ends in the satisfies tail this case reproduces')
+    return code === '' ? text.slice(0, at) + extra + text.slice(at) : `${text.slice(0, at)}${extra}} as const\n\n${code}`
+  }
+  return {
+    'apps/mobile/src/i18n/catalog.ts': before(mobile, ''),
+    'apps/web/lib/i18n/catalog.ts': before(web, pad),
+    rows: { web: rowsOf(web), mobile: rowsOf(mobile) },
+  }
+}
+
+test('TEMPLATE — the shipped web and mobile catalogs, padded to the alignment the generated apps hit, are not a clone', () => {
+  const { rows } = shippedCatalogs({ webRows: 0 })
+  const plural = rows.mobile.findIndex((l) => /:\s*\{\s*$/.test(l))
+  assert.ok(plural > 0, 'the mobile catalog has no plural row, so the shared span this case aligns past is gone')
+  // Web rows after the shared span equal mobile rows after the plural.
+  const webRows = rows.mobile.length - plural - 1 - (rows.web.length - plural)
+  assert.ok(webRows > 0, `the web catalog already has more rows past the shared span (${String(webRows)})`)
+  const { rows: _r, ...tree } = shippedCatalogs({ webRows })
+  const r = runReal(tree)
+  assert.equal(r.code, 0, r.out)
+  // CONTROL: real code pasted into both catalogs (not data) is still a clone.
+  const { rows: _c, ...pasted } = shippedCatalogs({ webRows, code: BLOCK('summarise') })
+  const red = runReal(pasted)
+  assert.equal(red.code, 1, red.out)
+  assert.match(red.out, /apps\/mobile\/src\/i18n\/catalog\.ts:\d+-\d+ duplicates apps\/web\/lib\/i18n\/catalog\.ts/)
+})
+
 // The shipped scaffolds themselves. `duplication` is a Stop step, not a chain gate, so the
 // zero-edit `validate` the Local development list runs never executes it: a template change
 // that shifts a clone's extent (and so its fingerprint) reaches CI's Stop-chain lane before

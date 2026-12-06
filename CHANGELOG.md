@@ -47,6 +47,59 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.0.14] — 2026-12-06
+
+**A patch: two false reds.** The owner approved it on 2026-12-06. The `duplication` gate
+reported the web and mobile message catalogs as a clone when their rows happened to line up.
+`adr-guard` told a pull request with an ADR and a long changed list that it had none. Both
+fixes are in owned files, so `update` re-plants each one when it is unmodified.
+
+**Upgrade reds**: none added. Each fix only stops reporting a failure that was not there.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record restates 2.0.0's `rampExpiry` population.
+`scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.13`.
+
+### Fixed
+
+- **`duplication` sizes a clone by its code, not by the data rows around it.** The rule that a
+  repeating data literal is not a clone judged a matched run as a whole. Two catalogs are
+  runs of `'key': 'value',` rows, and the tokenizer reads every row the same. Both catalogs
+  end in the same twelve tokens: `} as const satisfies Record<string, Message>` and
+  `export type`. When the scan aligned the web rows with the mobile rows after the mobile
+  plural, and the two counts were equal, the match ran through every row and into that tail.
+  The tail's ten names cleared the code-token floor, so hundreds of data tokens reported as
+  one clone. Product-1's generated apps hit it in about 6 of 100 app trees, with fingerprints
+  such as `ae7609b5042e`. Clearing it needed either an allowlist entry per app or catalogs
+  made to differ for the tokenizer's sake. A matched run is now sized by its code core: the
+  run minus its data margins, where a margin token is a literal, `:`, `,`, or a slot name
+  (`X` in `X:`) at either edge. The core must clear the 70-token and 6-line floors itself.
+  Data inside a code clone still counts toward it. The fingerprint and the reported sites are
+  still the whole run's, so an allowlist entry for a clone that still reports keeps working.
+  Nothing new can report: a trimmed token is one the data rule never counts, and the core is
+  never longer than the run. On the shipped scaffolds the only finding that goes is the
+  catalogs' own preamble span (`4f2c41321264` on a default init, `f6a177d37c0d` with the
+  example). The seeded allowlist keeps those entries, and they now match nothing there. The
+  catalogs keep `satisfies Record<string, Message>`, and the `i18n` gate reads them as
+  before.
+- **`adr-guard` sees the ADR in a long changed list.** The step tested
+  `echo "$changed" | grep -q '^docs/adr/'` under the workflow's `bash -eo pipefail`. `grep -q`
+  exits at its first match. When more of the list than a pipe holds was still unwritten,
+  `echo` died of SIGPIPE (exit 141), `pipefail` made the `if` false, and the step said the
+  pull request had no `docs/adr/` change. Past about 64 KiB of list after the match this is
+  certain; below that it is a race. The test now reads the list from a here-string
+  (`grep -q '^docs/adr/' <<<"$changed"`). No other shipped workflow or CI script pipes into
+  a reader that exits early. A selftest runs the step as GitHub does over a 12,000-path list,
+  and reds the 2.0.13 line; another holds every shipped workflow and script to that rule.
+  Found by Product-1's E31 CI-equivalent runs: about 4,800 changed paths, `PIPESTATUS` of
+  `141 0`, and a standalone reproduction that reds at 3,000 paths.
+
+**Files**: `tools/check-duplication.mjs` and `.github/workflows/adr-guard.yml` are owned, and
+`update` re-plants each one when it is unmodified. An install that edited either one gets the
+incoming copy parked under `.harness/pending/`, and `update` exits 2. The runbook's 2.0.14
+section has the hand edits. `tools/duplication-allow.json` is seeded, and this release does not
+change it.
+
 ## [2.0.13] — 2026-12-05
 
 **A patch: a declared public read.** The owner approved this change on 2026-12-05, in this
