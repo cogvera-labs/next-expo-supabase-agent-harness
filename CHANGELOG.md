@@ -47,6 +47,117 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.0.13] — 2026-12-05
+
+**A patch: a declared public read.** The owner approved this change on 2026-12-05, in this
+form: `tools/tenancy.json` gains a declared list, `publicReadTables`, and a table on it may
+have a SELECT policy `USING (true)` TO `anon` and `authenticated`, each entry with a reason.
+Writes to that table stay org-scoped and isolation-tested. `schema-rls` accepts the declared
+read instead of calling it vacuous, and `tenancy` accepts it instead of matching it against
+the predicate forms. It is not an exemption: the table keeps every other check, and a
+`tools/rls-exempt.json` entry for it is red. It also makes `dead-code` pass again on an install
+that resolves knip 6.52.0, which went red on every fresh scaffold the day it was published (see
+Fixed).
+
+**Upgrade reds**: two kinds, and each is a real hole (see Fixed). A `DISABLE ROW LEVEL
+SECURITY`, `NO FORCE ROW LEVEL SECURITY` or `DISABLE TRIGGER` written as `ALTER TABLE IF EXISTS
+…`, or after a trailing `name *`, read as no statement at all and now reds as the negation it
+is. A column change written as `ALTER TABLE IF EXISTS ONLY …` landed on a table called `only`;
+it now lands on its table, so a `DROP NOT NULL` on the tenant key there reds `tenancy`. Nothing
+else is added. The list is empty by default, and an install whose seeded
+`tools/tenancy.json` has no `publicReadTables` key declares nothing. A `USING (true)` on a
+tenant table was red before this release and is red after it, with a message that names the
+declaration.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record restates 2.0.0's `rampExpiry` population.
+`scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.12`.
+
+### Added
+
+- **`publicReadTables` in `tools/tenancy.json`.** Each entry is `{"table", "reason"}`, with an
+  optional `"//"` note and no other key. The reason must be at least 40 characters and say
+  what anyone can read. An entry allows exactly one policy shape on that table: PERMISSIVE,
+  FOR SELECT, `USING` the literal `true`, no `WITH CHECK`, TO `anon` and/or `authenticated`.
+  The read must reach both roles. Both gates read the list through one new module,
+  `tools/lib/public-read.mjs`, so they cannot read it differently.
+- **What stays red on a declared table.** A `true` in any INSERT, UPDATE, DELETE or FOR ALL
+  policy. Any other policy TO `anon` or with no TO clause. A RESTRICTIVE or `service_role`
+  read. A write policy that matches no reviewed predicate form. The table still needs its NOT
+  NULL tenant key, its freeze trigger, ENABLE and FORCE, and composite uniques.
+- **What reds an entry.** A missing or short reason, an unknown key, or a duplicate. A table
+  that no migration creates, or that has no tenant column. The membership table, the audit
+  table, or a non-public schema. A table also in `exemptTables` or in `tools/rls-exempt.json`.
+  A read that is not served to both `anon` and `authenticated` (stale).
+- **Both runtime suites still test the table.** A declared table stays in `ISOLATION_TARGETS`
+  and in `rls_targets`, and is marked in each. In `tests/rls/db-context.ts`, `read: 'public'`
+  goes immediately after `ownerColumn`. In `supabase/tests/rls_structure.test.sql` the table is
+  listed in a new `rls_public_read` array. `schema-rls` holds both marks equal to the
+  declaration, both ways, and reds a `read: 'public'` mark it cannot attribute. With the mark,
+  the client suite asserts that another tenant and an anonymous client can read the row. It also
+  asserts that a cross-tenant INSERT, UPDATE or DELETE, and any anonymous write, is refused or
+  matches nothing, and that the row is still there afterwards. The structural suite asserts that the
+  allowed policy and both SELECT grants exist. It lifts that one policy from exactly three
+  assertions: no literal `true`, no policy TO `anon` or `public`, and identity through a scalar
+  sub-select (a literal `true` resolves no identity). Nothing else is excluded.
+
+**Files**: `tools/check-tenancy.mjs`, `tools/check-rls-manifest.mjs`, the new
+`tools/lib/public-read.mjs`, `tools/lib/stamp-inputs.mjs`, `tools/lib/sql-parse.mjs`,
+`knip.json` and `tests/rls/cross-tenant-isolation.test.ts` are owned. `update` re-plants each
+one when it is unmodified. The isolation suite reads the mark through `in`, so it still
+type-checks against a `db-context.ts` that predates the field. `tools/tenancy.json`,
+`tests/rls/db-context.ts` and `supabase/tests/rls_structure.test.sql` (stack and demo) are
+seeded, so `update` changes none of them. Keeping the old copies breaks nothing until a table
+is declared. Before that, refresh the structure suite. The runbook's 2.0.13 section has the
+steps.
+
+### Fixed
+
+- **`schema-rls` reads `rls_public_read` as one literal list, and nothing else may write it.**
+  The gate read only the first `INSERT INTO rls_public_read`. A second INSERT, or a first one
+  that took its rows from `rls_targets` (`INSERT … SELECT table_name FROM rls_targets`), lifted
+  the structural suite's no-`true` and no-anon assertions on tables nobody declared, while the
+  gate compared a list that said otherwise. The table is now filled by exactly one INSERT of
+  literal names (`SELECT unnest(ARRAY['<table>', …]::text[])`, or `VALUES ('<table>'), …`) and
+  named anywhere else only after FROM or JOIN. A second INSERT, an UPDATE, DELETE, TRUNCATE,
+  COPY or `CREATE … AS`, a write inside a DO body, or a non-literal INSERT fails the gate
+  closed, with or without a declaration. Statements are read through the shared splitter, so
+  a commented-out INSERT is not one.
+- **`ALTER TABLE` in PostgreSQL's order.** `tools/lib/sql-parse.mjs` read the RLS toggles as
+  `ALTER TABLE [ONLY] name`, so `ALTER TABLE IF EXISTS public.notes DISABLE ROW LEVEL
+  SECURITY` matched nothing and `schema-rls` kept the table enabled. The column fold read the
+  two words the wrong way round and took `ONLY` for the table in `ALTER TABLE IF EXISTS ONLY
+  …`, so a `DROP NOT NULL` on the tenant key landed on a table called `only`. Both now read
+  `ALTER TABLE [IF EXISTS] [ONLY] name [*]` from one shared prefix.
+- **`dead-code` passes again under knip 6.52.0.** knip 6.52.0 was published on 2026-12-05 at
+  12:55 UTC. It adds a Supabase plugin: in a workspace whose `package.json` lists `supabase` or
+  `@supabase/supabase-js` (the root lists both), each `supabase/functions/<fn>/index.ts` becomes
+  a production entry, and the plugin does not read the `deno.json` beside it. The
+  `delete-account` shell imports `@supabase/supabase-js`, which its `deno.json` maps to a
+  `jsr:` specifier, so `knip --strict` reported an unlisted dependency. The scaffold ships no
+  lockfile and the catalog allows `^6.25.0`, so every fresh install resolved 6.52.0 and failed
+  `validate` at `dead-code`. An existing install meets the same red when its lockfile moves to
+  6.52.0. `knip.json` now has a top-level `ignoreIssues` entry. It lifts only knip's two
+  resolution verdicts, `unlisted` and `unresolved`, from `supabase/functions/**`, where `deno
+  check` resolves the imports and the `edge-functions` lane judges them. knip still reports
+  every other kind of issue there. It is not `ignoreDependencies`, which would claim the alias
+  is a Node dependency anywhere in the root. It is not `"supabase": false` either: knip before
+  6.52.0 rejects a plugin key it does not know, and `update` would plant that key into installs
+  whose lockfile still holds an older knip. `knip.json` is owned, so `update` re-plants it when
+  unmodified. A selftest reds if the entry is reverted, whichever knip a lane resolves.
+
+### What stays open
+
+- **No factory lane runs the two runtime suites against a declared table.** The shipped tree
+  declares none. The selftests prove the two gates' readings. They do not prove the client or
+  pgTAP assertions against a live stack.
+- **A policy whose quoted name holds a space is invisible to the static gates.** The splitter
+  unwraps `"open read"` to `open read`, and the CREATE, DROP and ALTER POLICY patterns read a
+  name as one word, so `CREATE POLICY "open read" ON …` is no policy to `schema-rls` or
+  `tenancy`. The structural suite still reds a `true` or anon policy it does not license, and
+  `schema-rls` still reds a grant no visible policy admits. A fix has to keep the quoted name
+  whole in the splitter and change all three patterns together, so it is not in this release.
+
 ## [2.0.12] — 2026-12-04
 
 **A patch: an unmodified install's browser lane passes on a Mac.** A fresh 2.0.11 scaffold

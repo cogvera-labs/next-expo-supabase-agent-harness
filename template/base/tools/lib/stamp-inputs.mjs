@@ -245,6 +245,8 @@ export const STAMP_INPUTS = {
     'tools/pii-columns.json',
     'tools/lib/sql-parse.mjs',
     'tools/lib/sql-fold-ramp.mjs',
+    // the declared public read's one reader, shared with schema-rls (2.0.13)
+    'tools/lib/public-read.mjs',
   ]),
   // root+mobile lockstep + web/api major agreement + node-major agreement + rc-pin +
   // single-zod-instance + single-react-per-surface. Every version the gate reads

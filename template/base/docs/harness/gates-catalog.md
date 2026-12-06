@@ -859,7 +859,8 @@ Source: [`tools/check-rls-manifest.mjs`](../../tools/check-rls-manifest.mjs)
 Static <100ms cross-reference over the SQL, not substring vibes. Every table declared
 in `supabase/schemas/*.sql` has ENABLE + FORCE ROW LEVEL SECURITY and per-operation
 policies in the applied `supabase/migrations/*.sql`, or an entry in the human-reviewed
-`tools/rls-exempt.json`. Policy predicates must be real (no `USING (true)`) and resolve
+`tools/rls-exempt.json`. Policy predicates must be real (no `USING (true)`, but the one
+declared public read below) and resolve
 identity through an uncorrelated initPlan sub-select, `(select auth.uid())` or a tenancy
 helper such as `(select private.member_org_ids())`, not a per-row call. Every
 migration-created table must be declared in a schema; every non-exempt table must appear
@@ -1056,6 +1057,46 @@ a reviewed `mfaRailUnused` row (`reason` of at least 40 characters, `reviewedOn`
 the moment a policy uses the rail. **Anti-vacuity:** a short reason or a missing date → FAIL;
 the row beside a policy that calls `mfa_satisfied()` → FAIL stale.
 
+**The declared public read (2.0.13).** `tools/tenancy.json` `publicReadTables` lists tables
+whose rows anyone may read, each `{"table", "reason"}` (an optional `"//"` note, no other key;
+`reason` at least 40 characters, saying what anyone can read). On a listed table the gate lifts
+the vacuous-`USING (true)` rule for exactly one policy shape: PERMISSIVE, FOR SELECT, `USING`
+the literal `true`, no `WITH CHECK`, TO `anon` and/or `authenticated`. Everything else stays: a
+`true` in any other policy on the table (an INSERT, UPDATE or DELETE, or FOR ALL) is vacuous as
+before, and any other policy TO `anon` or with no TO clause is red, because the anonymous
+caller is admitted to reading only. The read must be served to both `anon` and `authenticated`,
+or the entry is stale. A listed table stays in both runtime registries, marked: its
+`ISOLATION_TARGETS` entry carries `read: 'public'` immediately after `ownerColumn`, and
+`rls_structure.test.sql` lists it in `rls_public_read`. The gate holds both marks equal to the
+declaration, both ways, and counts every `read: 'public'` so a mark it cannot attribute is red.
+`rls_public_read` is filled by exactly one INSERT of literal names and named anywhere else only
+after FROM or JOIN: a second INSERT, an `INSERT … SELECT`, any other write to it, or a
+`CREATE … AS` fails the gate closed, declaration or not, because a row the gate never reads is a
+table whose `true` read the structural suite stops asserting against. A
+structural suite with no `rls_public_read` block predates 2.0.13 and reds once a table is
+declared. A table listed here and exempted in `tools/rls-exempt.json` is red: the exemption
+would drop the very checks that keep its writes org-scoped. This is a declaration, not an
+exemption. With the marks, the client suite asserts that another tenant and an anonymous
+client READ the row, and that a cross-tenant INSERT, UPDATE or DELETE, and any anonymous write,
+is refused or matches nothing; the structural suite asserts the licensed policy and both SELECT
+grants exist, and lifts that one policy from exactly three assertions (no literal `true`, no
+policy TO `anon` or `public`, identity through a scalar sub-select) and from nothing else.
+**Anti-vacuity:** the declared tree with the entry removed → FAIL "vacuous USING (true)" on
+both read policies and on both marks; `WITH CHECK (true)` on INSERT, `USING (true)` on UPDATE
+or DELETE, or a FOR ALL `true` policy on a listed table → FAIL; a scoped INSERT TO `anon` → FAIL;
+a SELECT `USING (true)` with no TO → FAIL; a missing or misplaced mark, an unlisted
+`rls_public_read`, an exempted or undeclared table, a read served to one role only, and a
+malformed or reasonless entry → FAIL; a second `INSERT INTO rls_public_read`, one that selects
+its rows from `rls_targets`, a DELETE, UPDATE or TRUNCATE of it, a write inside a DO body, and the
+table created `AS` a query → FAIL.
+
+**`ALTER TABLE` in PostgreSQL's order (2.0.13).** The negation set reads `ALTER TABLE [IF EXISTS]
+[ONLY] name [*]`. Before 2.0.13 a `DISABLE ROW LEVEL SECURITY`, `NO FORCE` or `DISABLE TRIGGER`
+behind `IF EXISTS`, or after `name *`, matched no pattern and the table stayed covered. The column
+fold `tenancy` reads shares the prefix: it had read `IF EXISTS ONLY` the wrong way round and taken
+`ONLY` for the table. **Anti-vacuity:** each of the three behind `IF EXISTS`, `IF EXISTS ONLY` or
+`name *` → FAIL; in `tenancy`, a `DROP NOT NULL` on the tenant key behind `IF EXISTS ONLY` → FAIL.
+
 ### 18. tenancy — `node tools/check-tenancy.mjs`
 
 Source: [`tools/check-tenancy.mjs`](../../tools/check-tenancy.mjs)
@@ -1240,6 +1281,22 @@ which expired at 2.0.0, so hard for every install since.
 **Anti-vacuity:** `ALTER POLICY notes_select_org ON public.notes USING (org_id = (SELECT
 auth.uid()))` → FAIL "matches NO reviewed predicate form", exactly as the same predicate from
 a CREATE does.
+
+**The declared public read (2.0.13).** A `USING (true)` on a tenant table is every org's
+rows, so it matches no predicate form and is red with a message naming the one legal shape.
+That shape is a `tools/tenancy.json` `publicReadTables` entry (`{"table", "reason"}`, reason at
+least 40 characters): on a listed table a PERMISSIVE FOR SELECT policy `USING (true)` with no
+`WITH CHECK`, TO `anon` and/or `authenticated`, is the reviewed read and is not judged as a
+predicate form. It is the only policy on that table that may name `anon`. Every INSERT,
+UPDATE and DELETE policy still needs a reviewed form in every arm, and the table keeps its NOT
+NULL tenant key, freeze trigger and composite uniques. The gate reds an entry naming the
+membership table, the audit table or a non-public schema, a table no migration creates, a table
+without the tenant column, a table also in `exemptTables`, and an entry whose read is not served
+to both `anon` and `authenticated` (stale). The list is read by one module,
+`tools/lib/public-read.mjs`, which `schema-rls` shares, so the two gates cannot read it apart.
+**Anti-vacuity:** the same tree without the entry → FAIL; a `true` write policy (FOR ALL,
+INSERT, UPDATE, DELETE) on a listed table → FAIL; an `anon` INSERT → FAIL; TO `service_role`,
+no TO clause or RESTRICTIVE → FAIL; a stale, misplaced, reasonless or duplicated entry → FAIL.
 
 ### 19. auth-posture — `node tools/check-auth-posture.mjs`
 
@@ -1869,6 +1926,26 @@ entries, so a test-only consumer does not keep either alive — and the alternat
 deleting the unused half of a seam, deletes the API the other gate exists to funnel code
 into. An `ignore` entry would silence the file entirely; an entry keeps the rest of the
 closure live over it.
+
+**The Edge Functions' imports are Deno's to resolve (2.0.13).** knip 6.52.0 (2026-12-05) added
+a Supabase plugin. In a workspace whose `package.json` lists `supabase` or
+`@supabase/supabase-js` (the root lists both), it makes each `supabase/functions/<fn>/index.ts`
+a production entry, and it does not read the `deno.json` beside it. The shell's
+`@supabase/supabase-js` is an import-map alias that `deno.json` maps to a `jsr:` specifier, so
+knip resolved a Deno import the Node way and reported it as an unlisted dependency. The
+top-level `ignoreIssues` in `knip.json` lifts exactly knip's two resolution verdicts,
+`unlisted` and `unresolved`, from `supabase/functions/**`. `deno check --frozen` in the
+`edge-functions` lane is what resolves those imports, and every other knip verdict still runs
+there. The entry is top-level because knip never applies the root workspace's own
+`ignoreIssues`. Two other fixes were rejected:
+- `ignoreDependencies` would claim the alias is a Node dependency, root-wide.
+- `"supabase": false` fails on older knip. A knip before 6.52.0 rejects a plugin key it does
+  not know, the catalog floor is `^6.25.0`, and `update` re-plants this owned file into installs
+  whose lockfile still holds such a knip.
+
+The sources are knip 6.52.0's `dist/plugins/supabase/index.js` and
+`dist/ConfigurationChief.js` (`getIgnoreIssues`), and knip 6.25.0's
+`dist/schema/configuration.js` (strict workspace keys).
 
 **Anti-vacuity:** add an exported-but-unimported function → FAIL.
 

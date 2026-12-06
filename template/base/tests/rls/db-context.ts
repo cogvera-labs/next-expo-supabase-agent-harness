@@ -161,9 +161,10 @@ export async function bootstrapTenant(
 }
 
 // Tables under isolation test — the ONE registry the schema-rls gate closes over
-// (tools/check-rls-manifest.mjs parses `table:` immediately followed by `ownerColumn:`;
-// keep that key order). Add a row per user-scoped table AND a matching row in
-// supabase/tests/rls_structure.test.sql's rls_targets — the gate holds the two in sync.
+// (tools/check-rls-manifest.mjs parses `table:` immediately followed by `ownerColumn:`, and
+// a `read: 'public'` mark immediately after that; keep that key order). Add a row per
+// user-scoped table AND a matching row in supabase/tests/rls_structure.test.sql's
+// rls_targets — the gate holds the two in sync.
 export interface IsolationTarget {
   table: string
   /**
@@ -182,6 +183,15 @@ export interface IsolationTarget {
    * itself an assertion the suite makes.
    */
   provision: 'direct' | 'rpc'
+  /**
+   * 'public' ONLY for a table tools/tenancy.json declares in publicReadTables (2.0.13), and
+   * written IMMEDIATELY after ownerColumn — the schema-rls gate reads the three keys in that
+   * order and holds the marks equal to the declaration. A marked table's rows are readable by
+   * anyone, so the suite flips its read assertions: another tenant and an anonymous client
+   * must SEE the rows, while every cross-tenant and anonymous write must still be refused or
+   * match nothing. Absent means the default, a table whose rows only its own tenant reads.
+   */
+  read?: 'public'
   /**
    * The value of ownerColumn identifying THIS tenant's rows. Reading it for the
    * other tenant's context is the cross-tenant probe, and must return ∅.

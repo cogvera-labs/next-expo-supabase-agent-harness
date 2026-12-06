@@ -25,7 +25,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 -- Count checked by hand against the SELECTs below. pgTAP fails a plan mismatch,
 -- which is the point: an assertion deleted in a hurry cannot pass as a smaller
 -- suite.
-SELECT plan(35);
+SELECT plan(37);
 
 -- The tables under the RLS contract, and the column their policies filter on.
 -- Adding a table to the domain means adding a row here; a table that never
@@ -45,6 +45,27 @@ INSERT INTO rls_targets (table_name, owner_column) VALUES
   ('invitations', 'org_id'),
   ('notes', 'org_id'),
   ('org_usage', 'org_id');
+
+-- THE DECLARED PUBLIC READ (2.0.13). tools/tenancy.json publicReadTables names the tables
+-- whose rows anyone may read, and licenses ONE policy shape on each: PERMISSIVE FOR SELECT,
+-- USING (true), no WITH CHECK, TO anon and/or authenticated, plus anon's SELECT grant that
+-- serves it. This suite reads the COMPILED catalog, not the contract, so the list is restated
+-- here and the schema-rls gate holds the two equal. A listed table stays an rls_targets row:
+-- every assertion below still binds it, and the four that would red its declared read (the
+-- literal true, the initPlan rule, the anon policy, anon's grant) lift exactly that shape on
+-- exactly these tables. Add a name to the ARRAY; the cast keeps the empty list valid SQL.
+CREATE TEMPORARY TABLE rls_public_read (table_name text PRIMARY KEY);
+INSERT INTO rls_public_read (table_name) SELECT unnest(ARRAY[]::text[]);
+
+-- The licensed shape, read out of pg_policies. Every lift below goes through this view, so a
+-- `true` that is not this shape (a write, a FOR ALL, a RESTRICTIVE, a WITH CHECK, a policy TO
+-- any other role) or this shape on an unlisted table is judged as it always was.
+CREATE TEMPORARY VIEW declared_public_read AS
+  SELECT p.tablename, p.policyname, p.roles
+    FROM pg_policies p JOIN rls_public_read r ON r.table_name = p.tablename
+   WHERE p.schemaname = 'public' AND p.cmd = 'SELECT' AND p.permissive = 'PERMISSIVE'
+     AND btrim(coalesce(p.qual, '')) IN ('true', '(true)') AND p.with_check IS NULL
+     AND p.roles <@ ARRAY['anon', 'authenticated']::name[];
 
 SELECT has_table('public', 'profiles', 'public.profiles exists');
 SELECT has_table('public', 'orgs', 'public.orgs exists');
@@ -111,8 +132,10 @@ SELECT is_empty(
        FROM pg_policies p JOIN rls_targets t ON t.table_name = p.tablename
       WHERE p.schemaname = 'public'
         AND (btrim(coalesce(p.qual, '')) IN ('true', '(true)')
-          OR btrim(coalesce(p.with_check, '')) IN ('true', '(true)')) $$,
-  'no policy predicate is the vacuous literal true'
+          OR btrim(coalesce(p.with_check, '')) IN ('true', '(true)'))
+        AND NOT EXISTS (SELECT 1 FROM declared_public_read d
+                         WHERE d.tablename = p.tablename AND d.policyname = p.policyname) $$,
+  'no policy predicate is the vacuous literal true, but the declared public read'
 );
 
 -- A policy with neither clause is the same failure wearing a different hat.
@@ -138,7 +161,9 @@ SELECT is_empty(
        CROSS JOIN LATERAL unnest(ARRAY[p.qual, p.with_check]) AS pred
       WHERE p.schemaname = 'public' AND pred IS NOT NULL
         AND btrim(pred) NOT IN ('false', '(false)')
-        AND pred !~* '\(\s*select' $$,
+        AND pred !~* '\(\s*select'
+        AND NOT EXISTS (SELECT 1 FROM declared_public_read d
+                         WHERE d.tablename = p.tablename AND d.policyname = p.policyname) $$,
   'every policy resolves identity through a scalar sub-select, not a per-row call'
 );
 
@@ -150,8 +175,10 @@ SELECT is_empty(
   $$ SELECT p.tablename, p.policyname, p.roles
        FROM pg_policies p JOIN rls_targets t ON t.table_name = p.tablename
       WHERE p.schemaname = 'public'
-        AND (p.roles IS NULL OR p.roles && ARRAY['public', 'anon']::name[]) $$,
-  'no policy is granted to public or anon'
+        AND (p.roles IS NULL OR p.roles && ARRAY['public', 'anon']::name[])
+        AND NOT EXISTS (SELECT 1 FROM declared_public_read d
+                         WHERE d.tablename = p.tablename AND d.policyname = p.policyname) $$,
+  'no policy is granted to public or anon, but the declared public read'
 );
 
 -- Leading-column coverage is what turns the policy qual into an Index Cond. An
@@ -177,8 +204,30 @@ SELECT is_empty(
   $$ SELECT t.table_name, priv
        FROM rls_targets t
        CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS priv
-      WHERE has_table_privilege('anon'::name, 'public.' || t.table_name, priv) $$,
-  'anon holds no DML grant on any RLS target'
+      WHERE has_table_privilege('anon'::name, 'public.' || t.table_name, priv)
+        AND NOT (priv = 'SELECT'
+                 AND EXISTS (SELECT 1 FROM rls_public_read r WHERE r.table_name = t.table_name)) $$,
+  'anon holds no DML grant on any RLS target, but SELECT on a declared public read'
+);
+
+-- The declared read must be what it says, and stay proven. Every listed table is an RLS
+-- target (so everything above still binds it) and, for BOTH client roles, the licensed policy
+-- exists and the role holds SELECT. This is also the list's anti-vacuity guard: a misspelt
+-- name matches no policy and no target, and reds here instead of lifting nothing.
+SELECT is_empty(
+  $$ SELECT r.table_name
+       FROM rls_public_read r
+      WHERE NOT EXISTS (SELECT 1 FROM rls_targets t WHERE t.table_name = r.table_name) $$,
+  'every declared public read is an RLS target'
+);
+SELECT is_empty(
+  $$ SELECT r.table_name, role
+       FROM rls_public_read r
+       CROSS JOIN unnest(ARRAY['anon', 'authenticated']::name[]) AS role
+      WHERE NOT EXISTS (SELECT 1 FROM declared_public_read d
+                         WHERE d.tablename = r.table_name AND role = ANY (d.roles))
+         OR NOT has_table_privilege(role, 'public.' || r.table_name, 'SELECT') $$,
+  'every declared public read is served to anon and authenticated by the licensed policy'
 );
 
 -- service_role bypasses row security by role attribute, so no policy in this

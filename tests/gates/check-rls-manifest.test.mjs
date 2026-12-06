@@ -90,8 +90,14 @@ ${extra}`
 
 const SCHEMA_THING =
   'CREATE TABLE public.thing (\n  id uuid PRIMARY KEY,\n  owner_id uuid NOT NULL\n);\n'
-const structure = (rows) =>
-  `BEGIN;\nCREATE TEMPORARY TABLE rls_targets (table_name text PRIMARY KEY, owner_column text NOT NULL);\nINSERT INTO rls_targets (table_name, owner_column) VALUES\n  ${rows};\nROLLBACK;\n`
+// `publicRead` (2.0.13): null = a structural suite that predates the rls_public_read block;
+// an array = that block, listing those names (the template's own shape, empty array included).
+const structure = (rows, publicRead = []) =>
+  `BEGIN;\nCREATE TEMPORARY TABLE rls_targets (table_name text PRIMARY KEY, owner_column text NOT NULL);\nINSERT INTO rls_targets (table_name, owner_column) VALUES\n  ${rows};\n${
+    publicRead === null
+      ? ''
+      : `CREATE TEMPORARY TABLE rls_public_read (table_name text PRIMARY KEY);\nINSERT INTO rls_public_read (table_name) SELECT unnest(ARRAY[${publicRead.map((t) => `'${t}'`).join(', ')}]::text[]);\n`
+  }ROLLBACK;\n`
 const dbctx = (targets) => `export const ISOLATION_TARGETS = [${targets}] as const\n`
 
 const THING_TARGET = "{ table: 'thing', ownerColumn: 'owner_id' }"
@@ -100,13 +106,15 @@ const THING_STRUCT = "('thing', 'owner_id')"
 // schema/migration/structure/dbContext each override a slice; `shipped: true` copies the
 // REAL supabase/ tree instead (the scaffold-passes-untouched regression guard), and
 // `shipped: 'demo'` the tree `init --with-demo` plants (template/demo over it).
-/** @param {{ schema?: string, migration?: string | null, exempt?: string, dbContext?: string, structureRows?: string, definerAllow?: string, configToml?: string | null, shipped?: boolean | 'demo', manifest?: any, grantAllow?: string | null, generated?: boolean }} [o] */
+/** @param {{ schema?: string, migration?: string | null, exempt?: string, dbContext?: string, structureRows?: string, structurePublic?: string[] | null, tenancy?: string | null, definerAllow?: string, configToml?: string | null, shipped?: boolean | 'demo', manifest?: any, grantAllow?: string | null, generated?: boolean }} [o] */
 function fixture({
   schema = SCHEMA_THING,
   migration: mig = migration(),
   exempt = EXEMPT_EMPTY,
   dbContext = dbctx(THING_TARGET),
   structureRows = THING_STRUCT,
+  structurePublic = [],
+  tenancy = null,
   definerAllow = '{"comment":"x","allow":[]}\n',
   configToml = null,
   shipped = false,
@@ -144,8 +152,12 @@ function fixture({
     mkdirSync(join(dir, 'supabase/tests'), { recursive: true })
     writeFileSync(join(dir, 'supabase/schemas/10_thing.sql'), schema)
     if (mig !== null) writeFileSync(join(dir, 'supabase/migrations/0001_thing.sql'), mig)
-    writeFileSync(join(dir, 'supabase/tests/rls_structure.test.sql'), structure(structureRows))
+    writeFileSync(
+      join(dir, 'supabase/tests/rls_structure.test.sql'),
+      structure(structureRows, structurePublic),
+    )
   }
+  if (tenancy !== null) writeFileSync(join(dir, 'tools/tenancy.json'), tenancy)
   if (configToml !== null) writeFileSync(join(dir, 'supabase/config.toml'), configToml)
   if (manifest !== null) {
     mkdirSync(join(dir, '.harness'), { recursive: true })
@@ -1300,4 +1312,324 @@ test('RAMP (1.1.0, #74): a missing generated file is a NOTE on a 1.0.3 install t
   const r = runGate(fixture({ generated: false, manifest: PRE_BOUND }))
   assert.equal(r.code, 0, r.out)
   assert.match(r.out, /schema-rls: NOTE — \(ramp\) supabase\/tests\/rls_grants\.generated\.test\.sql does not exist/)
+})
+
+// ── the declared public read (2.0.13) ─────────────────────────────────────────
+// tools/tenancy.json publicReadTables lifts the vacuity rule for EXACTLY one policy shape on a
+// listed table (PERMISSIVE FOR SELECT, USING the literal true, no WITH CHECK, TO anon and/or
+// authenticated) and nothing broader; the table stays in BOTH registries, each marked.
+
+const PUBLIC_REASON = 'Anyone on the internet can read every thing row, the published catalogue.'
+/** @param {object[]} [entries] */
+const declared = (entries = [{ table: 'thing', reason: PUBLIC_REASON }]) =>
+  `${JSON.stringify({ publicReadTables: entries })}\n`
+const PUBLIC_POLICIES = `CREATE POLICY thing_select_public_anon ON public.thing AS PERMISSIVE FOR SELECT TO anon USING (true);
+CREATE POLICY thing_select_public_auth ON public.thing AS PERMISSIVE FOR SELECT TO authenticated USING (true);
+CREATE POLICY thing_insert_own ON public.thing AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (owner_id = (SELECT auth.uid()));
+CREATE POLICY thing_update_own ON public.thing AS PERMISSIVE FOR UPDATE TO authenticated USING (owner_id = (SELECT auth.uid())) WITH CHECK (owner_id = (SELECT auth.uid()));
+CREATE POLICY thing_delete_own ON public.thing AS PERMISSIVE FOR DELETE TO authenticated USING (owner_id = (SELECT auth.uid()));`
+const PUBLIC_GRANTS = `GRANT SELECT ON TABLE public.thing TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.thing TO authenticated;`
+const PUBLIC_TARGET = "{ table: 'thing', ownerColumn: 'owner_id', read: 'public' }"
+/** The declared tree: declaration, read policies + anon's grant, both registry marks. */
+const publicFixture = (o = {}) =>
+  fixture({
+    migration: migration({ policies: o.policies ?? PUBLIC_POLICIES, grants: o.grants ?? PUBLIC_GRANTS }),
+    tenancy: o.tenancy === undefined ? declared() : o.tenancy,
+    dbContext: o.dbContext ?? dbctx(PUBLIC_TARGET),
+    structurePublic: o.structurePublic === undefined ? ['thing'] : o.structurePublic,
+    exempt: o.exempt ?? EXEMPT_EMPTY,
+  })
+
+test('GREEN (2.0.13): a declared public read with both registry marks passes', () => {
+  const r = runGate(publicFixture())
+  assert.equal(r.code, 0, r.out)
+  assert.ok(r.out.includes('1 declared public read(s): thing'), r.out)
+})
+
+test('RED (2.0.13): the identical tree with NO declaration — the read is vacuous again', () => {
+  const r = runGate(publicFixture({ tenancy: null }))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /thing: policy thing_select_public_anon has a vacuous USING \(true\)/)
+  assert.match(r.out, /thing: policy thing_select_public_auth has a vacuous USING \(true\)/)
+  // …and both registry marks are now marks nobody declared.
+  assert.ok(r.out.includes("marks it `read: 'public'`, but tools/tenancy.json"), r.out)
+  assert.ok(r.out.includes('listed in rls_public_read'), r.out)
+})
+
+test('RED (2.0.13): a declared table does not license `true` in a write policy, or FOR ALL', () => {
+  const swaps = {
+    INSERT: ['WITH CHECK (owner_id = (SELECT auth.uid()));\nCREATE POLICY thing_update_own', 'WITH CHECK (true);\nCREATE POLICY thing_update_own'],
+    UPDATE: ['FOR UPDATE TO authenticated USING (owner_id = (SELECT auth.uid()))', 'FOR UPDATE TO authenticated USING (true)'],
+    DELETE: ['FOR DELETE TO authenticated USING (owner_id = (SELECT auth.uid()))', 'FOR DELETE TO authenticated USING (true)'],
+  }
+  for (const [op, [from, to]] of Object.entries(swaps)) {
+    const policies = PUBLIC_POLICIES.replace(from, to)
+    assert.notEqual(policies, PUBLIC_POLICIES, `${op}: the swap matched nothing`)
+    const r = runGate(publicFixture({ policies }))
+    assert.equal(r.code, 1, `${op}: ${r.out}`)
+    assert.match(r.out, /thing: policy thing_(insert|update|delete)_own has a vacuous (USING|WITH CHECK) \(true\)/, `${op}: ${r.out}`)
+  }
+  const all = runGate(
+    publicFixture({
+      policies: `${PUBLIC_POLICIES}\nCREATE POLICY thing_all_open ON public.thing FOR ALL TO authenticated USING (true) WITH CHECK (true);`,
+    }),
+  )
+  assert.equal(all.code, 1, all.out)
+  assert.match(all.out, /thing: policy thing_all_open has a vacuous USING \(true\)/)
+})
+
+test('RED (2.0.13): an ANONYMOUS write on a declared table, even a scoped and granted one', () => {
+  const r = runGate(
+    publicFixture({
+      policies: `${PUBLIC_POLICIES}\nCREATE POLICY thing_insert_anon ON public.thing FOR INSERT TO anon WITH CHECK (owner_id = (SELECT auth.uid()));`,
+      grants: `${PUBLIC_GRANTS}\nGRANT INSERT ON TABLE public.thing TO anon;`,
+    }),
+  )
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('thing: policy thing_insert_anon (FOR INSERT) is TO anon on a table'), r.out)
+})
+
+test('RED (2.0.13): a SELECT USING (true) TO PUBLIC is not the declared shape', () => {
+  const r = runGate(
+    publicFixture({
+      policies: `${PUBLIC_POLICIES}\nCREATE POLICY thing_select_everyone ON public.thing FOR SELECT USING (true);`,
+    }),
+  )
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /thing: policy thing_select_everyone has a vacuous USING \(true\)/)
+  assert.ok(r.out.includes('is TO PUBLIC (no TO clause) on a table'), r.out)
+})
+
+test('RED (2.0.13): the client registry must mark the declared table, and mark nothing else', () => {
+  const unmarked = runGate(publicFixture({ dbContext: dbctx(THING_TARGET) }))
+  assert.equal(unmarked.code, 1, unmarked.out)
+  assert.ok(unmarked.out.includes("carries no `read: 'public'` right after ownerColumn"), unmarked.out)
+  // A mark the gate cannot attribute (out of key order) is one nobody checks.
+  const misplaced = runGate(
+    publicFixture({ dbContext: dbctx("{ table: 'thing', read: 'public', ownerColumn: 'owner_id' }") }),
+  )
+  assert.equal(misplaced.code, 1, misplaced.out)
+  assert.ok(misplaced.out.includes('carries no `read:'), misplaced.out)
+})
+
+test('RED (2.0.13): the structural suite must list the declared table, and list nothing else', () => {
+  const predates = runGate(publicFixture({ structurePublic: null }))
+  assert.equal(predates.code, 1, predates.out)
+  assert.ok(predates.out.includes('it predates 2.0.13'), predates.out)
+  const unlisted = runGate(publicFixture({ structurePublic: [] }))
+  assert.equal(unlisted.code, 1, unlisted.out)
+  assert.ok(unlisted.out.includes("add 'thing' to that array"), unlisted.out)
+  const extra = runGate(fixture({ structurePublic: ['thing'] }))
+  assert.equal(extra.code, 1, extra.out)
+  assert.ok(extra.out.includes('thing: listed in rls_public_read'), extra.out)
+})
+
+test('RED (2.0.13): a declared table that is also EXEMPT, or not declared in any schema', () => {
+  const exempted = runGate(
+    publicFixture({
+      exempt: `${JSON.stringify({ comment: 'x', exempt: [{ table: 'thing', reason: 'reviewed elsewhere' }] })}\n`,
+    }),
+  )
+  assert.equal(exempted.code, 1, exempted.out)
+  assert.ok(exempted.out.includes('AND exempted in tools/rls-exempt.json'), exempted.out)
+  const ghost = runGate(
+    publicFixture({ tenancy: declared([{ table: 'thing', reason: PUBLIC_REASON }, { table: 'ghost', reason: PUBLIC_REASON }]) }),
+  )
+  assert.equal(ghost.code, 1, ghost.out)
+  assert.ok(ghost.out.includes('ghost: tools/tenancy.json publicReadTables declares it publicly readable, but no schema'), ghost.out)
+})
+
+test('FAIL CLOSED (2.0.13): an unreadable or malformed declaration never reads as none', () => {
+  for (const [what, tenancy, own] of [
+    ['not JSON', '{ publicReadTables: ', 'tools/tenancy.json is not valid JSON ('],
+    [
+      'no reason',
+      declared([{ table: 'thing' }]),
+      'tools/tenancy.json: every "publicReadTables" entry must be {"table", "reason"}',
+    ],
+    [
+      'not an array',
+      `${JSON.stringify({ publicReadTables: 'thing' })}\n`,
+      'tools/tenancy.json: "publicReadTables" must be an array of {"table", "reason"} entries',
+    ],
+  ]) {
+    const r = runGate(publicFixture({ tenancy }))
+    assert.equal(r.code, 1, `${what}: ${r.out}`)
+    // Its OWN message: a red for some other reason would pass a bare `tools/tenancy.json`.
+    assert.ok(r.out.includes(own), `${what}: ${r.out}`)
+    // …and not the reading of it as EMPTY, which reds the marks and the `true` reads instead.
+    assert.ok(!r.out.includes("marks it `read: 'public'`"), `${what}: read as empty: ${r.out}`)
+    assert.ok(!r.out.includes('has a vacuous USING (true)'), `${what}: read as empty: ${r.out}`)
+  }
+})
+
+test('GREEN (2.0.13): no tools/tenancy.json, or one without the key, declares nothing — the default tree is unchanged', () => {
+  assert.equal(runGate(fixture({ tenancy: '{"tenantColumn":"org_id"}\n' })).code, 0)
+  assert.equal(runGate(fixture()).code, 0)
+})
+
+test('RED (2.0.13): a declaration whose read the schema does not serve (to either role) is stale', () => {
+  const onlyAuth = PUBLIC_POLICIES.replace(/CREATE POLICY thing_select_public_anon[^\n]*\n/, '')
+  const r = runGate(publicFixture({ policies: onlyAuth, grants: PUBLIC_GRANTS.replace(/GRANT SELECT ON TABLE public\.thing TO anon;\n/, '') }))
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('is TO anon — the entry declares a read the schema does not serve'), r.out)
+  // A read narrowed by a WITH CHECK-free but non-true predicate is not the declared read either.
+  const scoped = PUBLIC_POLICIES.replace(
+    'FOR SELECT TO authenticated USING (true)',
+    'FOR SELECT TO authenticated USING (owner_id = (SELECT auth.uid()))',
+  )
+  const s = runGate(publicFixture({ policies: scoped }))
+  assert.equal(s.code, 1, s.out)
+  assert.ok(s.out.includes('is TO authenticated — the entry declares a read the schema does not serve'), s.out)
+})
+
+test('RED (2.0.13): a declared table stays in BOTH isolation registries — the read is declared, the writes still proven', () => {
+  const noClient = runGate(publicFixture({ dbContext: dbctx('') }))
+  assert.equal(noClient.code, 1, noClient.out)
+  assert.ok(noClient.out.includes('thing: not wired into ISOLATION_TARGETS'), noClient.out)
+  const noPgtap = runGate(
+    fixture({
+      migration: migration({ policies: PUBLIC_POLICIES, grants: PUBLIC_GRANTS }),
+      tenancy: declared(),
+      dbContext: dbctx(PUBLIC_TARGET),
+      structureRows: "('other', 'owner_id')",
+      structurePublic: ['thing'],
+    }),
+  )
+  assert.equal(noPgtap.code, 1, noPgtap.out)
+  assert.ok(noPgtap.out.includes('thing: not listed in rls_targets'), noPgtap.out)
+})
+
+test('RED (2.0.13): a read mark the gate cannot attribute — quoted, or out of key order — is red', () => {
+  for (const target of [
+    "{ table: 'thing', ownerColumn: 'owner_id', 'read': 'public' }",
+    "{\n    table: 'thing',\n    read: 'public',\n    ownerColumn: 'owner_id',\n  }",
+  ]) {
+    const r = runGate(publicFixture({ dbContext: dbctx(target) }))
+    assert.equal(r.code, 1, `${target}: ${r.out}`)
+    assert.ok(r.out.includes('but only 0 sit as'), `${target}: ${r.out}`)
+  }
+})
+
+test('GREEN (2.0.13): a probe row column named `read` is not a mark', () => {
+  const target = "{\n    table: 'thing',\n    ownerColumn: 'owner_id',\n    read: 'public',\n    row: () => ({ read: 'rls read 0', note: 'x' }),\n  }"
+  const r = runGate(publicFixture({ dbContext: dbctx(target) }))
+  assert.equal(r.code, 0, r.out)
+})
+
+// The structural suite's list is ONE literal INSERT (2.0.13 review). The gate read the first
+// `INSERT INTO rls_public_read` only, so a second one, or a first one that SELECTs its rows from
+// rls_targets, lifted the suite's no-`true` and no-anon assertions on tables nobody declared
+// while the gate compared a list that said otherwise. Red with nothing declared at all.
+const PUBLIC_LIST_RULE = 'rls_public_read must be filled by exactly ONE INSERT of literal table names'
+/** `dir`'s structure file passed through `edit`. */
+function editStructure(dir, edit) {
+  const path = join(dir, 'supabase/tests/rls_structure.test.sql')
+  const before = readFileSync(path, 'utf8')
+  const after = edit(before)
+  assert.notEqual(after, before, 'the structure edit matched nothing')
+  writeFileSync(path, after)
+  return dir
+}
+const beforeRollback = (extra) => (text) => text.replace('ROLLBACK;\n', `${extra}\nROLLBACK;\n`)
+const LITERAL_INSERT = /INSERT INTO rls_public_read[^;]*;/
+
+test('FAIL CLOSED (2.0.13): only the one literal INSERT writes rls_public_read', () => {
+  const extras = {
+    'a second literal INSERT': "INSERT INTO rls_public_read (table_name) VALUES ('thing');",
+    'a second INSERT that selects the targets':
+      'INSERT INTO rls_public_read (table_name) SELECT table_name FROM rls_targets;',
+    'a DELETE': "DELETE FROM rls_public_read WHERE table_name = 'thing';",
+    'an UPDATE': "UPDATE rls_public_read SET table_name = 'thing';",
+    'a TRUNCATE': 'TRUNCATE rls_public_read;',
+    'a write inside a DO body':
+      'DO $$ BEGIN INSERT INTO rls_public_read SELECT table_name FROM rls_targets; END $$;',
+  }
+  for (const [what, extra] of Object.entries(extras)) {
+    const r = runGate(editStructure(fixture(), beforeRollback(extra)))
+    assert.equal(r.code, 1, `${what}: ${r.out}`)
+    assert.ok(r.out.includes(PUBLIC_LIST_RULE), `${what}: ${r.out}`)
+  }
+  const edits = {
+    'the one INSERT selecting its rows from rls_targets': (t) =>
+      t.replace(
+        LITERAL_INSERT,
+        'INSERT INTO rls_public_read (table_name) SELECT table_name FROM rls_targets;',
+      ),
+    'the table created AS a query of the targets': (t) =>
+      t.replace(
+        'CREATE TEMPORARY TABLE rls_public_read (table_name text PRIMARY KEY);',
+        'CREATE TEMPORARY TABLE rls_public_read AS SELECT table_name FROM rls_targets;',
+      ),
+    // …and with no INSERT at all, which would otherwise read as a block that predates 2.0.13.
+    'the table created AS a query, with no INSERT': (t) =>
+      t
+        .replace(
+          'CREATE TEMPORARY TABLE rls_public_read (table_name text PRIMARY KEY);',
+          'CREATE TEMPORARY TABLE rls_public_read AS SELECT table_name FROM rls_targets;',
+        )
+        .replace(LITERAL_INSERT, ''),
+  }
+  for (const [what, edit] of Object.entries(edits)) {
+    const r = runGate(editStructure(fixture(), edit))
+    assert.equal(r.code, 1, `${what}: ${r.out}`)
+    assert.ok(r.out.includes(PUBLIC_LIST_RULE), `${what}: ${r.out}`)
+  }
+})
+
+test('GREEN (2.0.13): the literal list as VALUES, a commented-out INSERT, and reads after FROM / JOIN', () => {
+  const values = runGate(
+    editStructure(publicFixture(), (t) =>
+      t.replace(LITERAL_INSERT, "INSERT INTO rls_public_read (table_name) VALUES ('thing');"),
+    ),
+  )
+  assert.equal(values.code, 0, values.out)
+  const reads = runGate(
+    editStructure(
+      publicFixture(),
+      beforeRollback(`-- INSERT INTO rls_public_read (table_name) SELECT table_name FROM rls_targets;
+SELECT is_empty($$ SELECT r.table_name FROM rls_public_read r JOIN rls_targets t USING (table_name) WHERE false $$, 'reads');
+SELECT is_empty($$ SELECT p.policyname FROM pg_policies p JOIN rls_public_read r ON r.table_name = p.tablename WHERE false $$, 'joins');`),
+    ),
+  )
+  assert.equal(reads.code, 0, reads.out)
+})
+
+// A negation behind `IF EXISTS`, `ONLY` or a trailing `*` (2.0.13 review): the toggles read
+// `(?:ONLY )?name` alone, so each of these matched no pattern and the table stayed covered.
+test('RED (2.0.13): DISABLE / NO FORCE / DISABLE TRIGGER behind IF EXISTS, ONLY or `name *` are still negations', () => {
+  for (const stmt of [
+    'ALTER TABLE IF EXISTS public.thing DISABLE ROW LEVEL SECURITY;',
+    'ALTER TABLE IF EXISTS ONLY public.thing DISABLE ROW LEVEL SECURITY;',
+    'ALTER TABLE public.thing * DISABLE ROW LEVEL SECURITY;',
+  ]) {
+    const r = runGate(fixture({ migration: `${migration()}\n${stmt}` }))
+    assert.equal(r.code, 1, `${stmt}: ${r.out}`)
+    assert.ok(r.out.includes('thing: RLS is DISABLED by a later migration'), `${stmt}: ${r.out}`)
+  }
+  const unforced = runGate(
+    fixture({
+      migration: `${migration()}\nALTER TABLE IF EXISTS ONLY public.thing NO FORCE ROW LEVEL SECURITY;`,
+    }),
+  )
+  assert.equal(unforced.code, 1, unforced.out)
+  assert.ok(unforced.out.includes('thing: FORCE is removed by NO FORCE'), unforced.out)
+  const triggers = runGate(
+    fixture({ migration: `${migration()}\nALTER TABLE IF EXISTS public.thing DISABLE TRIGGER ALL;` }),
+  )
+  assert.equal(triggers.code, 1, triggers.out)
+  assert.ok(triggers.out.includes('thing: triggers are DISABLED'), triggers.out)
+})
+
+test('GREEN (2.0.13): ENABLE and FORCE behind IF EXISTS, ONLY or `name *` count as written', () => {
+  const r = runGate(
+    fixture({
+      migration: migration({
+        enable: 'ALTER TABLE IF EXISTS ONLY public.thing ENABLE ROW LEVEL SECURITY;',
+        force: 'ALTER TABLE IF EXISTS public.thing * FORCE ROW LEVEL SECURITY;',
+      }),
+    }),
+  )
+  assert.equal(r.code, 0, r.out)
 })
