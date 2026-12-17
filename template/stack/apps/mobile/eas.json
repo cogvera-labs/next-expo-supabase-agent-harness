@@ -6,8 +6,8 @@
   },
   "build": {
     "base": {
-      "node": "22.23.5",
-      "pnpm": "11.28.11",
+      "node": "22.24.0",
+      "pnpm": "11.29.1",
       "env": {
         "APP_VARIANT": "production"
       }
