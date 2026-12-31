@@ -750,6 +750,17 @@ file's arithmetic behind a vendor's commitment, so the register carries the set 
 quote and refuses the date. React Native is the exception that proves the rule and the
 strongest row in the file: it publishes a numbered commitment — *"we're committed to maintain
 the latest 3 minor series"* — and a dated table naming a support tier per minor series.
+**A dated exception carries a pin on an unsupported line (2.0.15).** Two vendors can disagree:
+Expo SDK 57 requires `react-native` 0.86 and Expo still supports it, while React Native stopped
+supporting 0.86 when 0.89 shipped. Leaving 0.86 in `supported` would make the register say
+something false about the vendor, so a `products[]` row may carry `exceptions[]` instead, each
+one `{line, removalTarget, reason}`. The step then prints
+`UNSUPPORTED BY ITS VENDOR, carried by exception` on every run. An exception covers one line. It
+reds when the installed harness reaches its `removalTarget`, when no pin is on its line, when the
+vendor does support the line, and when the reason or the target is missing. The date is a harness
+release and not a calendar date, because the chain reads no clock; the 31-day review window is
+the calendar bound. An exception changes what the gate accepts and nothing about the risk: a
+fault in the unsupported version still gets no fix from its vendor.
 **The upgrade cost, paid in the same diff.** `tools/eol.json` is seeded and **deliberately
 planted**, so an existing install receives the harness's own rows on its next `update` — and a
 consumer's lockfile is a *superset* of the harness's, so those rows will not cover everything
@@ -787,6 +798,8 @@ a production-closure deprecation as `development` (or a dev-only one as `product
 FAIL, because `scope` is recomputed from the lockfile rather than believed; drop a
 production row's `removalTarget`, or reach it → FAIL; empty a row's `reason` → FAIL; pin a
 product onto a line its vendor no longer supports → FAIL quoting the vendor and the URL;
+delete the exception that carries such a pin, reach its `removalTarget`, move the pin off its
+line, or empty its `reason` → FAIL;
 strip a `products[]` row's policy quote or source → FAIL; and delete `tools/eol.json`
 outright on an installed tree → FAIL, because absence must never read as nothing-to-check.
 

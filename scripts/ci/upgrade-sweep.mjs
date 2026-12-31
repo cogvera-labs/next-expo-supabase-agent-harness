@@ -509,6 +509,15 @@ const SWEEPS = {
   // the install's own apps/web/tsconfig.json, and a pre-2.0.0 install's tsconfig still
   // references the notes example, so HEAD's copy of either would break it.
   '2.0.12': {},
+  // 2.0.15 withholds six paths through three seededSourceFixes sets, and the DERIVED pass adopts
+  // each from HEAD, the example's copy first, which is the whole remedy. apps/web/next.config.ts
+  // and apps/web/tsconfig.json keep a pre-2.0.0 install's notes wiring that way, which a real
+  // `--refresh-seeded` would not (the record says why). packages/contracts/src/index.ts changes
+  // one word against v0.10.0 through v2.0.14; v0.3.0's copy also lacks the DSR export shapes,
+  // which are additions. apps/mobile/metro.config.js, .gitignore and .env.example ship once.
+  // The set for `lint` is what a swept leg needs: scripts/ci/catalog-holds.json pins its
+  // typescript-eslint range at 8.77.0, which reports zod's deprecated `message` parameter.
+  '2.0.15': {},
 }
 
 /**

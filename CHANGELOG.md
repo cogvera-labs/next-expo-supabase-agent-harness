@@ -47,6 +47,122 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.0.15] — 2026-12-31
+
+**A security patch.** The `next` floor moves to 16.5.2 for eight advisories. The dependencies this
+repository's own alerts named are updated. A new project's documented `.env` file now reaches both
+apps. A fresh scaffold passes `version-sync` again: it had failed since 2026-12-18, when upstream
+deprecated a package that Expo brings in.
+
+**Upgrade reds**, each with its remedy in docs/runbooks/harness-upgrade.md:
+- `version-sync`, on a `next` pin below 16.5.2, or below 15.5.31 on the 15 line. On the 16 line the
+  fix crosses a minor.
+- `version-sync`, on `fontfaceobserver`, at the first install that records its deprecation in the
+  lockfile. This one arrives whether or not you take this release.
+- `lint`, on one line of the notes example, once the lockfile resolves a typescript-eslint that
+  reports it.
+
+No gate is added, the chain length does not change, and no ramp opens or moves. The
+`template/migrations.json` record withholds six seeded files through three `seededSourceFixes`
+sets and restates 2.0.0's `rampExpiry` population. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by
+`2.0.14`.
+
+### Security
+
+- **The `next` floor is 16.5.2 and 15.5.31.** Upstream published eight advisories on 2026-12-15,
+  five High and three Medium, and fixed them in those two releases only. They cover two crashes
+  through `/_next/image`, a memory exhaustion through `HEAD` requests, build files served from a
+  public folder, credentials sent off-site through a redirect chain on Vercel, tampered fonts at
+  build time, a bypassed query matcher and script execution through a prefetched link. None
+  reaches the scaffold as shipped; `tools/framework-floor.json` says what each one needs. The
+  template pins 16.5.3.
+- **The dependencies behind this repository's open alerts are updated.** They were in the two
+  lockfiles of its own tooling, the root's and the documentation site's, and never in the npm
+  package or a scaffolded project. On 2026-12-31 OSV listed no advisory against either updated
+  lockfile.
+  - Root: `minimatch` is overridden to 11.0.28 and `js-yaml` 4.x to 4.3.3.
+  - `docs-site`: `astro` moves to 7.5.3, and `domutils`, `css-what`, `parse5`, `semver` and
+    `postcss-selector-parser` are overridden to fixed releases.
+- **`tools/cc-floor.json` is re-snapshotted.** It records 30 advisories. The required Claude Code
+  version stays 2.1.260 and the recommended one 2.1.311.
+
+### Added
+
+- **A dated exception for a version line its vendor has dropped.** React Native stopped supporting
+  0.86 when 0.89 shipped on 2026-12-09. Expo SDK 57, which the scaffold is on, requires 0.86 and is
+  still supported. A row in `tools/eol.json` may now carry `exceptions`, each with a line, a reason
+  and a `removalTarget`. `version-sync` prints it on every run. It reds when the harness reaches
+  the target, when no pin is on the line, when the vendor does support the line, and when the
+  reason or target is missing. The exception for 0.86 expires at 2.1.0. **It changes what the gate
+  accepts, not the risk**: a fault in React Native 0.86 itself gets no fix from its vendor.
+
+### Fixed
+
+- **A fresh scaffold passes `version-sync` again.** Upstream deprecated `fontfaceobserver`, which
+  `expo-font` needs in every SDK 57 release, and the register had no row for it, so every new
+  project was red. `tools/eol.json` now accepts it until 2.1.0. Its reviews, and those of the
+  `next` floor and the Claude Code snapshot, had lapsed; all three now run from 2026-12-31.
+- **The env file the docs tell you to create reaches both apps.** `apps/web/next.config.ts` and
+  `apps/mobile/metro.config.js` load the project root's `.env`, which Next and the Expo CLI do not
+  read on their own: through 2.0.14 a root file reached neither dev server, and the web app
+  answered 500 on every route (#315). The web app takes every name, and the mobile bundler only
+  the `EXPO_PUBLIC_` ones; the shell and an env file in the app's own folder outrank the root
+  file. `.env.example` ships the optional Upstash pair commented out: present and empty, as it
+  shipped, it makes the tRPC API answer 500 once the file is read. Getting started and the
+  local-development runbook name every value each app needs. **These are seeded files, so `update`
+  does not change an existing project's copies**; the upgrade runbook has the steps.
+- **Starting the web dev server no longer turns `format` red.** `next dev` rewrites
+  `apps/web/next-env.d.ts` in a style Biome rejects, and the scaffold tracked that file (#316). A
+  new project does not: `.gitignore` ignores it, as Next asks, and `apps/web/tsconfig.json` names
+  the two type packages it references, so a clean clone typechecks without it. `biome.jsonc` leaves
+  the file out, which `update` delivers, so a project that still tracks it stops failing `format`
+  at once. `web-compile` puts the file back as it found it after its build, and reads the root
+  `.env` as a stamp input.
+- **The notes example's contracts use zod's current parameter.** One refine in
+  `packages/contracts/src/index.ts` passed the deprecated `message`, which typescript-eslint 8.77.0
+  reports. It now passes `error`.
+
+### Changed
+
+- **The hold on `typescript-eslint` moves from 8.72.2 to 8.77.0.** 8.76.0 fixed the crash the hold
+  was for. 8.78.0, published on 2026-12-28, adds `no-unnecessary-type-annotations` and
+  `no-unsafe-never` to its strict set, and both report files the scaffold ships.
+- **The hold on `react-native-reanimated` and `react-native-worklets` widens.** Both stay at 4.7.2
+  and 0.13.1. The newer minors, 4.9 and 0.15 among them, drop React Native 0.86 too, so the
+  Renovate rules and the test that guards the pins now refuse every later minor.
+- **Template tools.** Biome 2.6.12, pnpm 11.29.1, Node 22.24.0 for EAS builds, and newer pins for
+  the GitHub Actions in the shipped workflows.
+- **Three compliance records are re-read as of 2026-12-31.** Supabase's change to default table
+  privileges has still not been announced as landed. No harmonised standard for the Cyber
+  Resilience Act has been cited in the Official Journal. The AI Act's transitional period for
+  Article 50(2) has ended, the recorded negative holds, and its calendar row is closed.
+  `design/CONFORMANCE-FACTS.md` has the sources and what could not be read.
+
+**Files**: `tools/framework-floor.json`, `tools/cc-floor.json`, `tools/check-version-sync.mjs`,
+`tools/lib/eol.mjs`, `tools/check-web-build.mjs`, `tools/lib/stamp-inputs.mjs`,
+`tools/conformance-map.json`, `biome.jsonc`, the shipped workflows and docs, and the nine
+`.claude/hooks/*.mjs` version stamps are owned: `update` re-plants each one when it is unmodified.
+`tools/eol.json`, `pnpm-workspace.yaml`, `packages/contracts/src/index.ts`,
+`apps/web/next.config.ts`, `apps/web/tsconfig.json`, `apps/mobile/metro.config.js`, `.gitignore`
+and `.env.example` are seeded, and `update` changes none of them.
+
+### What stays open
+
+- **React Native 0.86 has no vendor support until the scaffold moves to Expo SDK 58.** That move is
+  the next release's work. It also removes `fontfaceobserver`.
+- **`--refresh-seeded` can drop the example's wiring on an install made before 2.0.0.** Such an
+  install carries the notes example, but its manifest does not record it, so for three files the
+  command delivers the copy without the example. The runbook and the notes `update` prints say to
+  edit those by hand. The installer does not detect it.
+- **The scaffold's code does not pass typescript-eslint 8.78.0's two new rules**, so the pin stays
+  at 8.77.0 until it does.
+- **Under an AI coding agent, `next dev` still writes an untracked `apps/web/AGENTS.md`** (#316).
+  Whether to turn Next's `agentRules` off or to ship the file is not decided.
+- **No lane starts a dev server from the documented env file.** The loaders are tested by loading
+  the two configuration files beside a root file, which does not show what a later Next or Expo CLI
+  does with them.
+- **The nightly device lane can still fail on dropped frames** (#322). The cap is not changed here.
+
 ## [2.0.14] — 2026-12-06
 
 **A patch: two false reds.** The owner approved it on 2026-12-06. The `duplication` gate
