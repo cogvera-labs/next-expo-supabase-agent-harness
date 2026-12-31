@@ -417,6 +417,11 @@ if (existsSync(EOL_PATH)) {
       : new Map(),
   })
   eolErrs.push(...support.problems)
+  // A pin kept on a line its vendor has dropped is said out loud on every run, green ones
+  // included. `?? []` because a lib/eol.mjs an install edited stays at its older shape.
+  for (const kept of support.carried ?? []) {
+    console.log(`${GATE}: NOTE — UNSUPPORTED BY ITS VENDOR, carried by exception: ${kept}`)
+  }
   if (existsSync('pnpm-lock.yaml')) {
     const lockText = readFileSync('pnpm-lock.yaml', 'utf8')
     const { deprecated, scanned } = parseDeprecations(lockText)
@@ -443,6 +448,7 @@ if (existsSync(EOL_PATH)) {
     arrivalErrs.push(
       ...arrivedAcceptances({
         rows: Array.isArray(register.deprecated) ? register.deprecated : [],
+        products: Array.isArray(register.products) ? register.products : [],
         path: EOL_PATH,
         running,
         cmp: cmpDotted,
@@ -531,6 +537,11 @@ if (eolErrs.length > 0) {
 // fresh scaffold carries no production-scope removalTarget. The ramp stays as it is until
 // 2.1.0: an install still holding the seeded row keeps its "2.1.0" date until it deletes the
 // row, which its own census asks for at its next re-resolve.
+//
+// SINCE 2.0.15 A FRESH SCAFFOLD CARRIES TWO "2.1.0" DATES AGAIN: the fontfaceobserver row and
+// the react-native 0.86 exception. This ramp is inert for them (their installs start at
+// 2.0.15, past minVersion 2.0.0), so the 2.1.0 release either removes both, with the move to
+// Expo SDK 58, or moves both dates and re-opens the ramp at its own minVersion.
 //
 // THE DEFECT IT FIXES, found by the upgrade lane on the v0.11.0 tag and not before it.
 // `rampNote` is INERT when baseVersion >= minVersion, so minVersion 0.10.0 meant a
