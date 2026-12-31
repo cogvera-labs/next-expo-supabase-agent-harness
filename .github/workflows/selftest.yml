@@ -2709,7 +2709,7 @@ jobs:
   # the mutation flow against the real server, the perf-harness marker — and the
   # two device canaries no repo test can run: a broken testID must red the
   # device sweep while the agent-time jest lane stays GREEN (Canary 19, the
-  # honest-loss proof, both halves asserted), and a 300ms busy-loop on the
+  # honest-loss proof, both halves asserted), and a 1s busy-loop on the
   # ranking path must flip the perf marker (Canary 20).
   # ---------------------------------------------------------------------------
   maestro-smoke:

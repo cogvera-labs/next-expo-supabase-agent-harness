@@ -90,7 +90,8 @@ that fewer than two workspaces import. `scripts/lib/ramp-sites.mjs` `VINTAGES` g
   renders in software, so the count measured the host and failed the device lane at random. The
   runner now prints a NOTE there. A physical device, or one whose serial cannot be read, is held to
   `listScrollFrameDropMax` as before, and so are both latency budgets everywhere. The runner is
-  owned, so `update` brings this with no edit to your budget file.
+  owned, so `update` brings this with no edit to your budget file. On an emulator the lane now
+  misses a stall that stays under both latency budgets, which only the frame count showed.
 - **`next dev` writes no agent files into a new project** (#316). Next 16.4 and later write their own
   `apps/web/AGENTS.md` when the dev server starts. `next.config.ts` now sets `agentRules: false`, and
   `experimental.agentUpgrade: false`, without which Next writes the file all the same.
