@@ -3,7 +3,7 @@
 // scaffold-shaped tree, run the REAL gate with cwd inside it, assert the exact
 // red/green. The gate measures by spawning tools/lib/perf-subject-cli.mjs as a
 // plain node child, which anchors module resolution at apps/mobile — so the
-// measurement paths plant MINIMAL CommonJS stubs (react / react-test-renderer /
+// measurement paths plant MINIMAL CommonJS stubs (react / the test renderer /
 // react-native / babel-preset-expo / @babel/core) in the fixture's
 // apps/mobile/node_modules: enough surface for createElement + a synchronous
 // act()+create() mount whose JSON tree carries the subject's props. The stub is
@@ -33,7 +33,7 @@ const REACT_STUB = `'use strict'
 function createElement(type, props) {
   return { type: type, props: props || {}, children: Array.prototype.slice.call(arguments, 2) }
 }
-module.exports = { createElement: createElement }
+module.exports = { createElement: createElement, act: function (cb) { cb() } }
 `
 
 // A synchronous stand-in for react-test-renderer: act() runs its callback,
@@ -58,7 +58,21 @@ function act(cb) { cb() }
 module.exports = { create: create, act: act }
 `
 
-function plantStubModules(dir) {
+// The same stand-in with test-renderer's surface: a root that renders, and a container whose
+// toJSON() wraps the tree. It exports no act(), as the real one does not: that comes from react.
+const ROOT_RENDERER_STUB = RENDERER_STUB.slice(0, RENDERER_STUB.indexOf('function create(')) + `
+function createRoot() {
+  let tree = null
+  return {
+    render: function (element) { tree = resolveNode(element) },
+    unmount: function () { tree = null },
+    container: { toJSON: function () { return { type: '', props: {}, children: [tree] } } },
+  }
+}
+module.exports = { createRoot: createRoot }
+`
+
+function plantStubModules(dir, renderer = 'react-test-renderer') {
   const nm = join(dir, 'apps/mobile/node_modules')
   const write = (rel, content) => {
     const abs = join(nm, rel)
@@ -72,8 +86,8 @@ function plantStubModules(dir) {
   write('@babel/core/index.js', 'module.exports = { transformSync: (source) => ({ code: source }) }\n')
   write('react/package.json', pkg('react'))
   write('react/index.js', REACT_STUB)
-  write('react-test-renderer/package.json', pkg('react-test-renderer'))
-  write('react-test-renderer/index.js', RENDERER_STUB)
+  write(`${renderer}/package.json`, pkg(renderer))
+  write(`${renderer}/index.js`, renderer === 'test-renderer' ? ROOT_RENDERER_STUB : RENDERER_STUB)
   write('react-native/package.json', pkg('react-native'))
   write('react-native/index.js', 'module.exports = {}\n')
 }
@@ -750,9 +764,10 @@ test('leak discipline is turn-fatal from the first release — NO baseVersion ra
 
 // ---- the perf-subject CLI's own contract (driven directly) -----------------------
 
-/** @param {string} subjectSource @param {number} cells @param {number} runs @param {{ expect?: string, markerScales?: boolean }} [opts] */
-function runCli(subjectSource, cells, runs, { expect, markerScales } = {}) {
-  const dir = fixture({ budget: null, stubs: true, files: { 'apps/mobile/subject.tsx': subjectSource } })
+/** @param {string} subjectSource @param {number} cells @param {number} runs @param {{ expect?: string, markerScales?: boolean, renderer?: string }} [opts] */
+function runCli(subjectSource, cells, runs, { expect, markerScales, renderer } = {}) {
+  const dir = fixture({ budget: null, stubs: renderer === undefined, files: { 'apps/mobile/subject.tsx': subjectSource } })
+  if (renderer !== undefined) plantStubModules(dir, renderer)
   const env = { ...process.env }
   delete env.PERF_SUBJECT_EXPECT
   delete env.PERF_SUBJECT_MARKER_SCALES
@@ -781,6 +796,23 @@ test('perf-subject-cli: a valid subject prints ONE {"samples":[…],"updateSampl
     parsed.updateSamples.every((s) => typeof s === 'number' && Number.isFinite(s)),
     r.out,
   )
+})
+
+test('perf-subject-cli: measures through whichever renderer the app declares', () => {
+  // A scaffold on Expo SDK 58 has test-renderer, an install on SDK 57 react-test-renderer, and
+  // this file is harness-owned, so the one copy has to measure on both.
+  for (const renderer of ['test-renderer', 'react-test-renderer']) {
+    const r = runCli(SUBJECT_SRC, 100, 3, { renderer })
+    assert.equal(r.code, 0, `${renderer}: ${r.out}`)
+    assert.equal(JSON.parse(r.stdout).updateSamples.length, 3, r.out)
+    // The marker count goes through each renderer's own toJSON, so a tree read wrongly is vacuous.
+    const short = runCli(SUBJECT_SRC.replace('i < props.cells', 'i < 1'), 100, 3, { renderer })
+    assert.equal(short.code, 1, `${renderer}: ${short.out}`)
+    assert.match(short.out, /does not scale with the declared work/)
+  }
+  const none = runCli(SUBJECT_SRC, 100, 3, { renderer: 'some-other-renderer' })
+  assert.equal(none.code, 1, none.out)
+  assert.match(none.out, /Cannot find module 'react-test-renderer'/)
 })
 
 test('perf-subject-cli G30: markers must SCALE with the declared cells — one row cannot pass', () => {

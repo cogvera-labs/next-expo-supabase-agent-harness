@@ -36,7 +36,7 @@ what the agent sees. It is rendered from
 [docs/media/harness-demo.tape](docs/media/harness-demo.tape), whose commands a test
 replays on every pull request.
 
-**Status: stable (2.0.x).** CI proves the scaffold on Linux, and on macOS without
+**Status: stable (2.1.x).** CI proves the scaffold on Linux, and on macOS without
 the database gates. The installer's unit tests run on Linux, Windows and macOS.
 `pnpm validate` has never run in CI on Windows. See [Limitations](#limitations).
 
@@ -179,7 +179,7 @@ and where it stops.
 
 ```text
 apps/web               Next.js 16 App Router; serves the tRPC API to both apps
-apps/mobile            Expo SDK 57 with Expo Router, React Native 0.86
+apps/mobile            Expo SDK 58 with Expo Router, React Native 0.88
 packages/api           framework-neutral tRPC 11 router
 packages/contracts     zod schemas shared by both apps
 packages/platform/*    env, errors, events, observability, rate limiting, Supabase clients

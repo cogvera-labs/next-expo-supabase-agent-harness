@@ -13,6 +13,11 @@ allowBuilds:
   # check — so the symptom is not "images are slow", it is that the whole gate
   # chain refuses to run.
   sharp: true
+  # Reached through jest 30's file watcher. `false` records that its install script is
+  # skipped on purpose: the script only compiles from source when
+  # npm_config_build_from_source is set, and the prebuilt binary arrives as an optional
+  # dependency. With no entry, `pnpm install` exits 1.
+  '@parcel/watcher': false
 
 # Package-aging protection lives in Renovate (renovate.json minimumReleaseAge
 # "5 days": updates age inside a reviewed PR, at the update layer) — NOT in
@@ -33,20 +38,24 @@ allowBuilds:
 # SOURCE: design/CONFORMANCE-FACTS.md §8 (all three facts empirically checked)
 minimumReleaseAge: 0
 
-# Two native packages that no workspace package declares. react-native-css-interop, which
+# Three packages that no workspace package declares. react-native-css-interop, which
 # NativeWind brings, names react-native-reanimated as a peer, and pnpm installs the newest
-# release of an undeclared peer on every fresh install. No code here imports either one (the
-# app's motion is core `Animated`), but Expo links both into the native build.
-# exact: react-native-reanimated 4.8 and 4.9 support React Native 0.87 to 0.89 and need
-# react-native-worklets 0.14 and 0.15, which support the same three. On this scaffold's 0.86
-# the Android build stops at reanimated's assertMinimalReactNativeVersionTask. 4.7.2 is the
-# last reanimated that supports 0.86, and it needs worklets 0.13.
+# release of an undeclared peer on every fresh install. No code here imports any of them (the
+# app's motion is core `Animated`), but Expo links the first two into the native build.
+# exact: reanimated 4.7 with worklets 0.13 is the pair Expo SDK 58 bundles. Both support React
+# Native 0.86 to 0.88. A later minor can drop the line this scaffold is on, and the Android
+# build then stops at reanimated's assertMinimalReactNativeVersionTask, so the pair moves with
+# the SDK and not on its own.
+# exact: @react-native/metro-config tracks react-native. It is a peer of react-native's own
+# CLI plugin and of worklets. Left alone it resolves to the newest React Native's, which
+# brings a second Metro into the tree.
 # An override and not a catalog entry: it holds the whole dependency graph, so the packages
 # that depend on react-native-css-interop cannot resolve two copies of its peer, and no
 # package has to declare a dependency it does not use.
 overrides:
-  react-native-reanimated: 4.7.2
-  react-native-worklets: 0.13.1
+  react-native-reanimated: 4.7.1
+  react-native-worklets: 0.13.3
+  '@react-native/metro-config': 0.88.2
 
 catalog:
   # ---- toolchain --------------------------------------------------------------
@@ -189,12 +198,12 @@ catalog:
   '@playwright/test': ^1.44.0
   '@axe-core/playwright': ^4.9.0 # the only browser-side axe a11y net in the harness
   # ---- mobile -----------------------------------------------------------------
-  # react/react-dom exact: expo@57's bundledNativeModules expects 19.2.3 —
+  # react/react-dom exact: expo@58's bundledNativeModules expects 19.3.0 —
   # `expo install --check` (the native-deps gate) reds any drift, so the
   # catalog mirrors it verbatim (same doctrine as react-native below).
-  # ONE React pin serves BOTH surfaces — see design/W1-STACK-SPEC.md §6. Expo 57's
-  # bundledNativeModules requires exactly 19.2.3 (`expo install --check`, the
-  # native-deps gate, reds on any drift) and Next 16 requires ^19.2.0, which 19.2.3
+  # ONE React pin serves BOTH surfaces — see design/W1-STACK-SPEC.md §6. Expo 58's
+  # bundledNativeModules requires exactly 19.3.0 (`expo install --check`, the
+  # native-deps gate, reds on any drift) and Next 16 accepts ^19.0.0, which 19.3.0
   # satisfies. Keeping one pin is what makes this file's opening claim — that
   # version drift between workspaces is structurally impossible — literally true
   # rather than a carve-out that turns the header into a lie.
@@ -206,60 +215,59 @@ catalog:
   # single-React-instance assertion — SCOPED PER SURFACE, so it verifies this single
   # pin today yet would tolerate a deliberate split — so two copies cannot coexist
   # undetected within one bundle, where two Reacts break the hooks dispatcher.
-  react: 19.2.3
-  react-dom: 19.2.3 # web (Next) + the Expo web preview via react-native-web
+  react: 19.3.0
+  react-dom: 19.3.0 # web (Next) + the Expo web preview via react-native-web
   # The `import 'server-only'` poison pill: a module that imports it fails the BUILD
   # if it is ever pulled into a client bundle. 0.0.1 is the package's only release and
   # its entire content is a package.json whose exports map resolves to a throwing file
   # in the browser condition — there is nothing to upgrade.
   server-only: 0.0.1
-  '@types/react': ^19.2.17
-  '@types/react-dom': ^19.2.3
-  # Expo SDK 57 line. Since SDK 55 every expo-* package's MAJOR tracks the SDK
-  # number, so the whole set rides one ~57 line and upgrades move together
-  # (design record: EXPO-FACTS; pins verified against expo@57.0.9's own
-  # bundledNativeModules.json 2026-08-01).
-  expo: 57.0.9 # exact: version-sync's exact-pin set (expo/expo-router/react-native/babel-preset-expo)
-  expo-constants: ~57.0.6
-  expo-crypto: ~57.0.1 # CSPRNG for the LargeSecureStore AES key (native module, no config plugin)
-  expo-haptics: ~57.0.1 # the one haptics door (src/lib/haptics.ts): selection/success/warning vocabulary, wired only into PressableScale + Toast
-  expo-linking: ~57.0.3
-  expo-localization: ~57.0.1
-  expo-router: 57.0.9 # exact: version-sync's exact-pin set
-  expo-secure-store: ~57.0.1 # holds the AES key; the ciphertext lives in AsyncStorage (SecureStore caps value size)
-  expo-splash-screen: ~57.0.4
+  '@types/react': ^19.3.4
+  '@types/react-dom': ^19.3.0
+  # Expo SDK 58 line. Since SDK 55 every expo-* package's MAJOR tracks the SDK
+  # number, so the whole set rides one ~58 line and upgrades move together
+  # (design record: EXPO-FACTS; pins verified against expo@58.1.5's own
+  # bundledNativeModules.json 2026-12-31).
+  expo: 58.1.5 # exact: version-sync's exact-pin set (expo/expo-router/react-native/babel-preset-expo)
+  expo-constants: ~58.0.16
+  expo-crypto: ~58.0.9 # CSPRNG for the LargeSecureStore AES key (native module, no config plugin)
+  expo-haptics: ~58.0.8 # the one haptics door (src/lib/haptics.ts): selection/success/warning vocabulary, wired only into PressableScale + Toast
+  expo-linking: ~58.0.18
+  expo-localization: ~58.0.5
+  expo-router: 58.1.2 # exact: version-sync's exact-pin set
+  expo-secure-store: ~58.0.4 # holds the AES key; the ciphertext lives in AsyncStorage (SecureStore caps value size)
+  expo-splash-screen: ~58.0.16
   # Kept for `expo-sqlite/kv-store` ONLY — the one SYNCHRONOUS key-value seam
   # (src/lib/kv.ts). Nothing here opens a SQL database: the data tier is Supabase
   # Postgres. The sync API is the point (an async read cannot serve a render pass
   # without a flash of empty state), which is why AsyncStorage does not replace it.
-  # exact: 57.0.5 ships its prebuilt Android library for arm64-v8a only, so on an x86_64
-  # emulator or a 32-bit device the store cannot load and src/lib/kv.ts reads every key as
-  # absent. 57.0.4 is the last release with all four ABIs.
-  expo-sqlite: 57.0.4
-  expo-status-bar: ~57.0.1
-  expo-system-ui: ~57.0.1 # backs userInterfaceStyle (root view background / appearance) — required for the automatic light/dark surface on Android
+  # 57.0.5 shipped its prebuilt Android library for arm64-v8a only, and on every other ABI
+  # src/lib/kv.ts read each key as absent. 58.0.20 was checked to carry all four.
+  expo-sqlite: ~58.0.20
+  expo-status-bar: ~58.0.6
+  expo-system-ui: ~58.0.7 # backs userInterfaceStyle (root view background / appearance) — required for the automatic light/dark surface on Android
   # expo-updates is deliberately NOT in the base catalog: OTA machinery must not
   # ride into every install — the eas-update opt-in module adds the dep (and
   # knip.json carries the matching ignoreDependencies entry until then).
-  expo-web-browser: ~57.0.1 # the auth-session browser surface; its config plugin is a no-op without props, so it is NOT in app.config plugins
-  babel-preset-expo: 57.0.3 # exact: version-sync's exact-pin set
+  expo-web-browser: ~58.1.0 # the auth-session browser surface; its config plugin is a no-op without props, so it is NOT in app.config plugins
+  babel-preset-expo: 58.0.32 # exact: version-sync's exact-pin set
   # EXACT, not `~`: jest-expo declares `@react-native/jest-preset` as a
   # NON-optional peer, and a floating patch silently RAISES that floor. 57.0.2 →
   # 57.0.3 moved it ^0.86.0 → ^0.86.2, and because the scaffold ships no lockfile
   # (CI installs with --no-frozen-lockfile) that landed on a green tree overnight
   # and killed the mobile jest lane at preset load. Bump this deliberately, with
   # the peer below and the react-native pin, as one reviewed move.
-  jest-expo: 57.0.3
+  jest-expo: 58.0.18
   # jest-expo's non-optional peer. react-native pins it EXACTLY to its own version
-  # (RN 0.86.2 → "0.86.2"), so this tracks react-native, not the expo line.
-  '@react-native/jest-preset': 0.86.2
-  # react-native + native companions: pinned exactly as expo@57's own
+  # (RN 0.88.2 → "0.88.2"), so this tracks react-native, not the expo line.
+  '@react-native/jest-preset': 0.88.2
+  # react-native + native companions: pinned exactly as expo@58's own
   # bundledNativeModules.json expects them — `expo install --check` (the
   # native-deps gate) reds drift, so the catalog mirrors its ranges verbatim.
-  react-native: 0.86.2
-  react-native-safe-area-context: ~5.7.0
-  react-native-screens: 4.26.0 # exact: bundledNativeModules pins it exact
-  react-native-svg: 15.15.4 # exact: bundledNativeModules pins it exact; one-door'd to src/components/icons (the closed glyph set)
+  react-native: 0.88.2
+  react-native-safe-area-context: ~5.11.1
+  react-native-screens: ~4.31.0
+  react-native-svg: 15.16.0 # exact: bundledNativeModules pins it exact; one-door'd to src/components/icons (the closed glyph set)
   '@react-native-async-storage/async-storage': 2.2.0 # exact: bundledNativeModules pins it
   aes-js: ^3.1.2 # AES-256-CTR for the SecureStore/AsyncStorage split (LargeSecureStore)
   '@types/aes-js': ^3.1.4 # aes-js ships no types; without this the strict build reds TS7016
@@ -272,15 +280,14 @@ catalog:
   # and `tailwindcss` here is the web's v4.
   nativewind: ^4.2.6
   react-native-css-interop: ^0.2.6 # must resolve to ONE path from both the DS-native package and apps/mobile, or cssInterop's registry splits and every className silently no-ops
-  # jest-expo 57 is a jest-29 preset (its babel-jest/@jest/* internals are ^29);
-  # jest 30 would split the runner and the preset internals across majors.
-  jest: ~29.7.0
-  '@types/jest': ^29.5.14
-  # >= 13.2 per expo-router/testing-library. 14.x swaps the react-test-renderer
-  # peer for the new `test-renderer` package — that migration is a deliberate
-  # later bump, not a Renovate drive-by.
-  '@testing-library/react-native': ~13.3.3
-  react-test-renderer: 19.2.3 # exact: RTL's ensure-peer-deps demands react === react-test-renderer (equal to the react pin above)
+  # jest-expo 58 is a jest-30 preset (its babel-jest/@jest/* internals are ^30);
+  # jest 29 would split the runner and the preset internals across majors.
+  jest: ~30.5.2
+  '@types/jest': 30.0.0 # exact, with jest above: Expo's version list for SDK 58, which expo-doctor reads
+  # >= 14 per expo-router/testing-library 58. From 14 on, render, renderHook, act and
+  # fireEvent return promises: an un-awaited one is a lint error here, not a slow test.
+  '@testing-library/react-native': ~14.2.0
+  test-renderer: ~1.3.4 # the testing library's renderer peer, in place of react-test-renderer
   # Hermes Intl gaps (EXPO-FACTS): PluralRules/RelativeTimeFormat/Locale are
   # polyfilled unconditionally in apps/mobile/src/i18n/polyfills.ts.
   '@formatjs/intl-getcanonicallocales': ^3.2.11

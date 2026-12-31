@@ -518,6 +518,14 @@ const SWEEPS = {
   // The set for `lint` is what a swept leg needs: scripts/ci/catalog-holds.json pins its
   // typescript-eslint range at 8.77.0, which reports zod's deprecated `message` parameter.
   '2.0.15': {},
+  // 2.1.0 withholds tools/eol.json through its seededSourceFixes set, and the DERIVED pass adopts
+  // it from HEAD, which is the whole remedy on every leg. The legs stay on the Expo SDK and the
+  // jest their baseline shipped, and HEAD's register describes those trees as well as its own:
+  // a row for one SDK line carries `appliesWhen`, judged against the leg's lockfile. Nothing
+  // else of the SDK 58 move reaches a leg: `update` changes no pin, app file or test. The three
+  // reviewer escapes that expire here run in the Stop chain, which no leg executes
+  // (stop-side-expiries.json names the unit proofs).
+  '2.1.0': {},
 }
 
 /**

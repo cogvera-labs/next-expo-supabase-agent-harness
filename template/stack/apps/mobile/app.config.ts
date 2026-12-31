@@ -85,7 +85,7 @@ export default {
       'expo-secure-store',
       // Native locale surface (per-app language on iOS; RTL resources).
       'expo-localization',
-      // SDK 57 splash config lives on the plugin (the legacy top-level `splash`
+      // Splash config lives on the plugin (the legacy top-level `splash`
       // key is the classic-build path). backgroundColor rides the dark canvas
       // token in BOTH themes deliberately: the dark frame is the anti-flash
       // launch surface (same doctrine as the desktop original's launch frame).
@@ -100,7 +100,7 @@ export default {
       ],
     ],
     experiments: {
-      // Opt-in at SDK 57 (enabled in Expo's default template, not at the SDK
+      // Opt-in at SDK 58 (enabled in Expo's default template, not at the SDK
       // level) — this template enables it; babel-preset-expo carries the babel
       // plugin as its own dependency, so no extra install.
       reactCompiler: true,

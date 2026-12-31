@@ -226,7 +226,7 @@ jobs:
         with:
           node-version-file: .node-version
 
-      # RN 0.86's supported JDK (design record: CI-LANE-FACTS). No setup-gradle:
+      # RN 0.88's supported JDK (design record: CI-LANE-FACTS). No setup-gradle:
       # its cache belongs to PR lanes, not the release path (see header).
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:

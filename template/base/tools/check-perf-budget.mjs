@@ -2,7 +2,7 @@
 // Gate: perf-budget — a floor gate from this harness's first release.
 //
 // Median-of-N render budget over REAL feature subjects: N runs after warmup measure
-// the wall time of a full react-test-renderer mount and assert the MEDIAN against
+// the wall time of a full test-renderer mount and assert the MEDIAN against
 // tools/perf-budget.json (write-guard-protected — raising the budget is a reviewed
 // human decision). Median over mean: runners spike; a single GC pause must not
 // flake the gate, but a real regression shifts the median. Belt and braces, the
@@ -38,7 +38,7 @@
 //
 // One measurement = one CLI spawn: process.execPath runs
 // tools/lib/perf-subject-cli.mjs, which mounts the subject's real component graph
-// under react-test-renderer with the app's own babel preset (no second transform
+// under the app's test renderer with the app's own babel preset (no second transform
 // pipeline; see the CLI header for the module-mock layer). A missing subject
 // file, spawn failure, malformed CLI output, or a vacuous render (the per-subject
 // `expect` marker — default role="cell" — absent from the mounted tree, or not

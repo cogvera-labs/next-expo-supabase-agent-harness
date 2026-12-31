@@ -198,7 +198,7 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
   (_id, route) => {
     it(`held query: ${route.states.loading} is visible to assistive tech; every control is named`, async () => {
       installFor('held')
-      renderRouter('./app', { initialUrl: route.path })
+      await renderRouter('./app', { initialUrl: route.path })
       expect(await screen.findByTestId(route.states.loading)).toBeVisible()
       expectInteractiveElementsNamed()
       expectInputsLabelled()
@@ -206,7 +206,7 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
 
     it(`zero items: ${route.states.empty} is visible to assistive tech; every control is named`, async () => {
       installFor('empty')
-      renderRouter('./app', { initialUrl: route.path })
+      await renderRouter('./app', { initialUrl: route.path })
       expect(await screen.findByTestId(route.states.empty)).toBeVisible()
       expectInteractiveElementsNamed()
       expectInputsLabelled()
@@ -214,7 +214,7 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
 
     it(`a 500 envelope: ${route.states.error} is visible; retry is reachable BY ROLE with its catalog name`, async () => {
       installFor('error')
-      renderRouter('./app', { initialUrl: route.path })
+      await renderRouter('./app', { initialUrl: route.path })
       expect(await screen.findByTestId(route.states.error)).toBeVisible()
       // Recovery on the ANNOUNCED surface: role=button + the catalog name —
       // a retry reachable only by testID is invisible to a screen-reader user.
@@ -225,7 +225,7 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
 
     it('ready (one item): the populated surface keeps every control named', async () => {
       installReady()
-      renderRouter('./app', { initialUrl: route.path })
+      await renderRouter('./app', { initialUrl: route.path })
       expect(await screen.findByText('Deep sweep fixture note')).toBeVisible()
       expectInteractiveElementsNamed()
       expectInputsLabelled()
@@ -236,7 +236,7 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
 describe('route actions — deep a11y (loading/error honestly unreachable)', () => {
   it('the default modal surface: search input labelled, every option named', async () => {
     installFor('empty')
-    renderRouter('./app', { initialUrl: ACTIONS.path })
+    await renderRouter('./app', { initialUrl: ACTIONS.path })
     expect(await screen.findByTestId('actions-search')).toBeVisible()
     expectInteractiveElementsNamed()
     expectInputsLabelled()
@@ -244,8 +244,8 @@ describe('route actions — deep a11y (loading/error honestly unreachable)', () 
 
   it(`a no-match query: ${ACTIONS.states.empty} is visible to assistive tech`, async () => {
     installFor('empty')
-    renderRouter('./app', { initialUrl: ACTIONS.path })
-    fireEvent.changeText(await screen.findByTestId('actions-search'), 'zzzz no such action')
+    await renderRouter('./app', { initialUrl: ACTIONS.path })
+    await fireEvent.changeText(await screen.findByTestId('actions-search'), 'zzzz no such action')
     expect(await screen.findByTestId(ACTIONS.states.empty)).toBeVisible()
     expectInteractiveElementsNamed()
   })

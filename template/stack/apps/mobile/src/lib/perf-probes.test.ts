@@ -122,7 +122,7 @@ describe('probeVerdict', () => {
 
 describe('usePerfProbes', () => {
   it('walks tab → actions → frames to a PASSING report under generous budgets', async () => {
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePerfProbes({ tabSwitchMs: 10_000, actionsOpenMs: 10_000, frameDropMax: 10_000, runs: 2 }),
     )
     await waitFor(
@@ -144,7 +144,7 @@ describe('usePerfProbes', () => {
     let tick = 0
     const spy = jest.spyOn(globalThis.performance, 'now').mockImplementation(() => (tick += 500))
     try {
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         usePerfProbes({
           tabSwitchMs: 400,
           actionsOpenMs: 10_000_000,

@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe('root layout boot', () => {
   it('mounts the real app tree without throwing and lands on Home', async () => {
-    renderRouter('./app')
+    await renderRouter('./app')
     expect(await screen.findByTestId('home-empty')).toBeTruthy()
   })
 
@@ -46,7 +46,7 @@ describe('root layout boot', () => {
   })
 
   it('navigating to an unknown path renders the not-found chrome, not a crash', async () => {
-    renderRouter('./app', { initialUrl: '/definitely-not-a-screen' })
+    await renderRouter('./app', { initialUrl: '/definitely-not-a-screen' })
     expect(await screen.findByTestId('not-found-screen')).toBeTruthy()
   })
 })

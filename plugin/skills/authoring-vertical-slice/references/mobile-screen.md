@@ -1,4 +1,4 @@
-# Mobile screen reference (Expo 57 · React Native · expo-router)
+# Mobile screen reference (Expo 58 · React Native · expo-router)
 
 ## Where and how
 

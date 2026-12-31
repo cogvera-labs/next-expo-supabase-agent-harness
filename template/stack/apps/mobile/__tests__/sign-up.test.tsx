@@ -43,10 +43,10 @@ afterEach(() => {
 })
 
 async function createAccount(): Promise<void> {
-  renderRouter('./app', { initialUrl: '/sign-up' })
-  fireEvent.changeText(await screen.findByTestId('sign-up-email'), `  ${EMAIL}  `)
-  fireEvent.changeText(screen.getByTestId('sign-up-password'), PASSWORD)
-  fireEvent.press(screen.getByTestId('sign-up-submit'))
+  await renderRouter('./app', { initialUrl: '/sign-up' })
+  await fireEvent.changeText(await screen.findByTestId('sign-up-email'), `  ${EMAIL}  `)
+  await fireEvent.changeText(screen.getByTestId('sign-up-password'), PASSWORD)
+  await fireEvent.press(screen.getByTestId('sign-up-submit'))
 }
 
 describe('sign-up', () => {
@@ -69,7 +69,7 @@ describe('sign-up', () => {
     installMockServer(HOME_API)
 
     await createAccount()
-    fireEvent.press(await screen.findByTestId('mfa-enrol-secondary'))
+    await fireEvent.press(await screen.findByTestId('mfa-enrol-secondary'))
 
     expect(await screen.findByTestId('home-empty')).toBeTruthy()
     expect(mockSupabaseCalls.verifies).toHaveLength(0)
@@ -80,8 +80,8 @@ describe('sign-up', () => {
     installMockServer(HOME_API)
 
     await createAccount()
-    fireEvent.changeText(await screen.findByTestId('mfa-enrol-code'), '123456')
-    fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
+    await fireEvent.changeText(await screen.findByTestId('mfa-enrol-code'), '123456')
+    await fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
 
     expect(await screen.findByTestId('home-empty')).toBeTruthy()
     // The ceremony bracketed challenge + verify around the machine's arcs.
@@ -96,8 +96,8 @@ describe('sign-up', () => {
     installMockServer(HOME_API)
 
     await createAccount()
-    fireEvent.changeText(await screen.findByTestId('mfa-enrol-code'), '12')
-    fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
+    await fireEvent.changeText(await screen.findByTestId('mfa-enrol-code'), '12')
+    await fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
 
     expect(await screen.findByText(en['mfa.code.invalid'])).toBeTruthy()
     expect(mockSupabaseCalls.challenges).toHaveLength(0)
@@ -108,8 +108,8 @@ describe('sign-up', () => {
     installMockServer(HOME_API)
 
     await createAccount()
-    fireEvent.changeText(await screen.findByTestId('mfa-enrol-code'), '000000')
-    fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
+    await fireEvent.changeText(await screen.findByTestId('mfa-enrol-code'), '000000')
+    await fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
 
     const failed = await screen.findByTestId('mfa-enrol-failed')
     expect(failed).toHaveTextContent(en['mfa.code.failed'])

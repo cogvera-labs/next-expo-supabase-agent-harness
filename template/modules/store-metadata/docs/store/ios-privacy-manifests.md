@@ -9,7 +9,7 @@ generated iOS project (CNG keeps `ios/` disposable); entries are declared under
 `expo.ios.privacyManifests` in `apps/mobile/app.config.ts`.
 SOURCE: https://docs.expo.dev/guides/apple-privacy/
 
-## What Expo SDK 57 covers for you — and what it does not
+## What Expo SDK 58 covers for you — and what it does not
 
 Verified against Expo's Apple-privacy guide (claims below are the guide's own):
 

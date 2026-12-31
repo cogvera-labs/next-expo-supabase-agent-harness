@@ -60,7 +60,7 @@ afterEach(() => {
 describe('useKeysetQuery', () => {
   it('loads the first page into the ready state with rows and a cursor', async () => {
     installMockServer({ notesList: () => page(['1', '2'], SECOND_CURSOR) })
-    const { result } = renderHook(() => useKeysetQuery(noop))
+    const { result } = await renderHook(() => useKeysetQuery(noop))
     await waitFor(() => {
       expect(result.current.state.status).toBe('ready')
     })
@@ -70,7 +70,7 @@ describe('useKeysetQuery', () => {
 
   it('an empty first page is the empty state', async () => {
     installMockServer({ notesList: () => page([], null) })
-    const { result } = renderHook(() => useKeysetQuery(noop))
+    const { result } = await renderHook(() => useKeysetQuery(noop))
     await waitFor(() => {
       expect(result.current.state.status).toBe('empty')
     })
@@ -78,7 +78,7 @@ describe('useKeysetQuery', () => {
 
   it('an initial-load failure owns the route error state, translated', async () => {
     installMockServer({ notesList: () => FAILURE })
-    const { result } = renderHook(() => useKeysetQuery(noop))
+    const { result } = await renderHook(() => useKeysetQuery(noop))
     await waitFor(() => {
       expect(result.current.state.status).toBe('error')
     })
@@ -98,11 +98,11 @@ describe('useKeysetQuery', () => {
         return input.cursor === undefined ? page(['1'], SECOND_CURSOR) : page(['2'], null)
       },
     })
-    const { result } = renderHook(() => useKeysetQuery(noop))
+    const { result } = await renderHook(() => useKeysetQuery(noop))
     await waitFor(() => {
       expect(result.current.state.status).toBe('ready')
     })
-    act(() => {
+    await act(() => {
       result.current.loadMore()
     })
     await waitFor(() => {
@@ -120,11 +120,11 @@ describe('useKeysetQuery', () => {
     installMockServer({
       notesList: (input) => (input.cursor === undefined ? page(['1'], SECOND_CURSOR) : FAILURE),
     })
-    const { result } = renderHook(() => useKeysetQuery(onError))
+    const { result } = await renderHook(() => useKeysetQuery(onError))
     await waitFor(() => {
       expect(result.current.state.status).toBe('ready')
     })
-    act(() => {
+    await act(() => {
       result.current.loadMore()
     })
     await waitFor(() => {
@@ -149,15 +149,15 @@ describe('useKeysetQuery', () => {
         return calls === 1 ? first : page([], null)
       },
     })
-    const { result } = renderHook(() => useKeysetQuery(noop))
+    const { result } = await renderHook(() => useKeysetQuery(noop))
     expect(result.current.state.status).toBe('loading')
-    act(() => {
+    await act(() => {
       result.current.reload()
     })
     await waitFor(() => {
       expect(result.current.state.status).toBe('empty')
     })
-    act(() => {
+    await act(() => {
       resolveFirst(page(['1'], 'x'))
     })
     await act(async () => {

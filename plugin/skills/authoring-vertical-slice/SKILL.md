@@ -2,7 +2,7 @@
 name: authoring-vertical-slice
 description: >
   The migration -> RLS -> ./client read -> tRPC procedure -> web screen -> mobile screen ->
-  test recipe for shipping one whole feature slice through the Next 16 web + Expo 57 mobile
+  test recipe for shipping one whole feature slice through the Next 16 web + Expo 58 mobile
   + Supabase monorepo in a single turn. Use when asked to add a feature, procedure, or screen
   end-to-end.
 allowed-tools: Read, Grep, Glob

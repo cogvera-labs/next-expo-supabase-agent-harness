@@ -6,12 +6,6 @@
       "broken": ["8.73.0", "8.78.0", "8.79.0"],
       "hold": "8.77.0",
       "why": "8.73.0 crashes `lint` on apps/mobile's PressableScale.tsx, which 8.76.0 fixed; 8.78.0 adds no-unnecessary-type-annotations and no-unsafe-never to strictTypeChecked, and they red files the scaffold ships. 8.77.0 has the fix and not the two rules. Discharges when the template's own code passes both rules and the catalog pins a release that has them"
-    },
-    {
-      "name": "expo-sqlite",
-      "broken": ["57.0.5"],
-      "hold": "57.0.4",
-      "why": "57.0.5's prebuilt Android library carries libexpo-sqlite.so for arm64-v8a only (expo/expo#53673), so on an x86_64 emulator or a 32-bit device the kv store cannot load and every key reads as absent"
     }
   ]
 }

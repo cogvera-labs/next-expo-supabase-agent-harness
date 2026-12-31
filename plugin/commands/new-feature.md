@@ -6,7 +6,7 @@ model: opus
 ---
 
 Build the feature **$1** as a complete vertical slice — ONE shared Supabase backend,
-two surfaces (Next 16 web + Expo 57 mobile) — in a single turn.
+two surfaces (Next 16 web + Expo 58 mobile) — in a single turn.
 
 Drive the `authoring-vertical-slice` skill and follow its locked order EXACTLY:
 

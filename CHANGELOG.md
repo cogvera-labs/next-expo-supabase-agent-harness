@@ -47,6 +47,52 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.1.0] — 2026-12-31
+
+**The template moves to Expo SDK 58**, with React Native 0.88, React 19.3 and jest 30. An existing
+project stays on the SDK it has until you move it: `update` changes no pin, no app file and no
+test, and the runbook's 2.1.0 section has the steps.
+
+**Upgrade reds**, each with its remedy in docs/runbooks/harness-upgrade.md:
+- `reviewer-verdicts`, in the Stop chain, on a project whose `baseVersion` is below 1.1.0. The
+  three reviewer rules 1.1.0 introduced as notes are enforced from this release.
+
+`version-sync` prints a note until 2.2.0, and then fails, on a `tools/eol.json` that still holds an
+entry dated 2.1.0. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
+
+### Changed
+
+- **Expo SDK 58.** `expo` 58.1.5, `react-native` 0.88.2, `react` and `react-dom` 19.3.0 for both
+  apps, and every `expo-*` package on its 58 line. Android compiles against API 37 and still
+  targets 36. iOS needs 16.4 or later, and Xcode 26.4 or later to build.
+- **The mobile tests run on jest 30 and Testing Library 14.** `render`, `renderRouter`,
+  `renderHook`, `fireEvent` and `act` return promises there, so every mobile test awaits them, and
+  `test-renderer` replaces `react-test-renderer`. The `perf-budget` gate measures through whichever
+  of the two an app declares.
+- **`tools/eol.json` can say which tree an entry is for.** SDK 57 with jest 29 and SDK 58 with jest
+  30 resolve different deprecated packages, and the harness's copy of the register reaches projects
+  on both. A row or an exception may carry `appliesWhen: { package, majors }`, judged against the
+  lockfile. Where it does not apply it accepts nothing. A register without the field is judged as
+  before.
+- **React Native 0.86 and `fontfaceobserver` leave a new project.** React Native 0.88 is on a line
+  its vendor supports, and SDK 58's `expo-font` no longer depends on `fontfaceobserver`. For a
+  project still on SDK 57 the register keeps both entries, dated 2.2.0.
+
+### Fixed
+
+- **`pnpm install` exits 0 with jest 30.** Its file watcher brings `@parcel/watcher`, whose install
+  script pnpm skips and reports as an error unless the project says so. `allowBuilds` now records
+  the skip: the script only compiles from source, and the prebuilt binary arrives without it.
+- **One Metro in the tree.** `@react-native/metro-config` is a peer that nothing declares, so it
+  resolved to the newest React Native's and brought a second Metro. An override ties it to the
+  catalog's React Native.
+
+### What stays open
+
+- **The Supabase CLI stays at 2.118.0, and so the ask-the-CLI config check waits.** Supabase CLI
+  3.2.0 added `supabase config validate`, the subcommand that check needed. CLI 3 is a major with
+  breaking changes, so the move is its own change, and the deferral is re-dated to 2.2.0.
+
 ## [2.0.15] — 2026-12-31
 
 **A security patch.** The `next` floor moves to 16.5.2 for eight advisories. The dependencies this

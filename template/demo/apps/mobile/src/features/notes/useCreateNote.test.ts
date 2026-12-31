@@ -65,10 +65,10 @@ describe('useCreateNote', () => {
     const held = heldMutation()
     installMockServer({ notesCreate: held.handler })
     const onFailure = jest.fn()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     let outcome: Promise<SubmitOutcome> | undefined
-    act(() => {
+    await act(() => {
       outcome = result.current.submit({ title: 'Hello' })
     })
 
@@ -102,14 +102,14 @@ describe('useCreateNote', () => {
         return writes === 1 ? { ok: true, data: SERVER_NOTE } : held.handler()
       },
     })
-    const { result } = renderHook(() => useCreateNote(jest.fn()))
+    const { result } = await renderHook(() => useCreateNote(jest.fn()))
 
     await act(async () => {
       await expect(result.current.submit({ title: 'Hello' })).resolves.toBe('settled')
     })
 
     let outcome: Promise<SubmitOutcome> | undefined
-    act(() => {
+    await act(() => {
       outcome = result.current.submit({ title: 'Second' })
     })
     // Newest first: the pending temp row sits AHEAD of the reconciled row.
@@ -144,7 +144,7 @@ describe('useCreateNote', () => {
     // Typed mock: the toast inspection below reads mock.calls, and an untyped
     // jest.fn() would make that an any-chain the type-aware lint rejects.
     const onFailure = jest.fn<undefined, [string]>()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     await act(async () => {
       await expect(result.current.submit({ title: 'Hello' })).resolves.toBe('settled')
@@ -174,7 +174,7 @@ describe('useCreateNote', () => {
       notesCreate: () => Promise.reject(new Error('offline')),
     })
     const onFailure = jest.fn<undefined, [string]>()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     await act(async () => {
       await expect(result.current.submit({ title: 'Unlucky' })).resolves.toBe('failed')
@@ -189,7 +189,7 @@ describe('useCreateNote', () => {
     const writes = jest.fn(() => ({ ok: true as const, data: SERVER_NOTE }))
     installMockServer({ notesCreate: writes })
     const onFailure = jest.fn()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     await act(async () => {
       await expect(result.current.submit({ title: '' })).resolves.toBe('rejected')
@@ -204,14 +204,14 @@ describe('useCreateNote', () => {
   it('a corrected retry clears the field error as the optimistic insert starts', async () => {
     const held = heldMutation()
     installMockServer({ notesCreate: held.handler })
-    const { result } = renderHook(() => useCreateNote(jest.fn()))
+    const { result } = await renderHook(() => useCreateNote(jest.fn()))
 
     await act(async () => {
       await result.current.submit({ title: '' })
     })
     expect(result.current.state.fieldError).not.toBeNull()
 
-    act(() => {
+    await act(() => {
       void result.current.submit({ title: 'Fixed' })
     })
     expect(result.current.state.fieldError).toBeNull()
@@ -221,10 +221,10 @@ describe('useCreateNote', () => {
   it('is single-flight: a second submit while one is pending is rejected', async () => {
     const held = heldMutation()
     installMockServer({ notesCreate: held.handler })
-    const { result } = renderHook(() => useCreateNote(jest.fn()))
+    const { result } = await renderHook(() => useCreateNote(jest.fn()))
 
     let first: Promise<SubmitOutcome> | undefined
-    act(() => {
+    await act(() => {
       first = result.current.submit({ title: 'One' })
     })
     await act(async () => {

@@ -463,6 +463,70 @@ test('a support exception ARRIVES at its removalTarget and not before', () => {
   assert.match(at('2.1.0').join('\n'), /it has ARRIVED/)
 })
 
+// ---- entries for one SDK line: one register, two kinds of tree (2.1.0) ------------------
+// The harness's copy reaches projects on Expo SDK 57 and on 58, and jest 29 and jest 30 drag in
+// different deprecated packages. `appliesWhen` says which tree an entry describes. What these
+// hold is that the condition only ever takes an entry OUT: it must not excuse a package on a
+// tree it does not describe, and must not weaken either direction where it does apply.
+const conditional = (index, appliesWhen) => {
+  const reg = clone(REGISTER)
+  reg.deprecated[index].appliesWhen = appliesWhen
+  return reg
+}
+const lockVersions = parseLockVersions(LOCK)
+
+test('a row that applies to this tree judges exactly as an unconditional one', () => {
+  const reg = conditional(0, { package: 'dev-tool', majors: ['2'] })
+  assert.deepEqual(judge(reg, { resolved: lockVersions }).problems, [])
+  // Still both ways: with its subject gone from the lockfile it is stale.
+  const { problems } = judge(reg, { resolved: lockVersions, deprecated: new Map([['old-uuid@7.0.3', 'x']]) })
+  assert.match(problems.join('\n'), /deprecated\[0\] accepts old-glob@7\.x, which this lockfile does not resolve/)
+})
+
+test('a row for another tree accepts NOTHING — the package it names reds as unlisted', () => {
+  const reg = conditional(0, { package: 'dev-tool', majors: ['3'] })
+  const { problems } = judge(reg, { resolved: lockVersions })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /old-glob@7\.2\.3 is DEPRECATED BY ITS VENDOR and no row/)
+})
+
+test('a row for another tree is not stale, and a condition on an absent package never applies', () => {
+  const reg = clone(REGISTER)
+  const elsewhere = { package: 'other-runner', majors: ['1'] }
+  reg.deprecated.push({ package: 'gone', majors: ['1'], scope: 'development', reason: 'only the other runner brings it', appliesWhen: elsewhere })
+  assert.deepEqual(judge(reg, { resolved: lockVersions }).problems, [])
+  // The same row with no condition is stale here, so the silence above is the condition's.
+  delete reg.deprecated[2].appliesWhen
+  assert.match(judge(reg, { resolved: lockVersions }).problems.join('\n'), /deprecated\[2\] accepts gone@1\.x/)
+})
+
+test('a malformed condition reds rather than quietly dropping the row', () => {
+  for (const bad of [{}, { package: 'dev-tool' }, { package: 'dev-tool', majors: [] }, { package: '', majors: ['2'] }, { package: 'dev-tool', majors: ['2.x'] }, 'dev-tool@2', null]) {
+    assert.match(judge(conditional(0, bad), { resolved: lockVersions }).problems.join('\n'), /`appliesWhen` must be/, JSON.stringify(bad))
+  }
+  const reg = clone(RN)
+  reg.products[0].exceptions[0].appliesWhen = { package: 'expo' }
+  assert.match(support(reg, { 'react-native': '0.86.2' }).problems.join('\n'), /`appliesWhen` must be/)
+})
+
+test('a conditional exception carries the pin on its own SDK line, and nothing on another', () => {
+  const reg = clone(RN)
+  reg.products[0].exceptions[0].appliesWhen = { package: 'expo', majors: ['57'] }
+  // The catalog's pin decides before an install, the lockfile after one.
+  const on57 = support(reg, { expo: '57.0.9', 'react-native': '0.86.2' })
+  assert.deepEqual(on57.problems, [])
+  assert.equal(on57.carried.length, 1)
+  assert.deepEqual(support(reg, { expo: '58.1.5', 'react-native': '0.88.2' }).problems, [], 'not stale on the line it is not for')
+  assert.match(support(reg, { expo: '58.1.5', 'react-native': '0.86.2' }).problems.join('\n'), /is on the 0\.86 line, which/)
+})
+
+test('a date on an entry for another tree does not arrive on this one', () => {
+  const rows = conditional(1, { package: 'app-runtime', majors: ['1'] }).deprecated
+  const at = (resolved) => arrivedAcceptances({ rows, path: PATH, running: '0.10.0', cmp: cmpDotted, resolved })
+  assert.match(at(lockVersions).join('\n'), /it has ARRIVED/)
+  assert.deepEqual(at(new Map([['app-runtime', new Set(['2.0.0'])]])), [])
+})
+
 test('a product absent from both the catalog and the lockfile is silent, not red', () => {
   // A scaffold that dropped apps/mobile has no `expo`, and demanding one would be this gate
   // asserting a product shape the harness does not require. Absent from BOTH sources — an
@@ -538,7 +602,7 @@ test('the shipped support rows quote a real vendor policy at a real URL', () => 
   assert.deepEqual(problems, [])
 })
 
-test('the shipped support rows accept the catalog’s own pins, and say which are exceptions', () => {
+test('the shipped support rows accept the catalog’s own pins, with no exception', () => {
   const catalog = readFileSync(join(ROOT, 'template/base/pnpm-workspace.yaml'), 'utf8')
   const pin = (name) => new RegExp(`^  ${name}: (\\S+)`, 'm').exec(catalog)?.[1]
   const pins = new Map([
@@ -552,12 +616,33 @@ test('the shipped support rows accept the catalog’s own pins, and say which ar
     catalogPins: pins,
     resolved: new Map(),
   })
-  assert.deepEqual(problems, [], 'each shipped pin sits on a supported line or a dated exception')
+  assert.deepEqual(problems, [], 'each shipped pin sits on a line its vendor supports')
   assert.equal(judged, 2)
-  // EXACT, so that a second product cannot slide onto an exception without this line moving.
-  // React Native leaves the list when the catalog moves to Expo SDK 58.
-  assert.deepEqual(
-    carried.map((line) => line.split(' ')[0]),
-    [`react-native@${pins.get('react-native')}`],
-  )
+  assert.deepEqual(carried, [], 'a fresh scaffold carries no unsupported product')
+})
+
+test('the shipped register is also right for a project still on Expo SDK 57', () => {
+  // `update` plants this file, and `--refresh-seeded` delivers it, into trees whose SDK the
+  // project has not moved yet. Their pins are carried, by name, until the exception's date.
+  const { problems, carried } = judgeSupported({
+    register: shipped(),
+    path: PATH,
+    catalogPins: new Map([['expo', '57.0.9'], ['react-native', '0.86.2']]),
+    resolved: new Map(),
+  })
+  assert.deepEqual(problems, [])
+  assert.deepEqual(carried.map((line) => line.split(' ')[0]), ['react-native@0.86.2'])
+  // And the packages each line resolves are covered on that line, with no row left over.
+  const census = (jest, expo, deprecated, production) =>
+    judgeDeprecations({
+      register: shipped(), path: PATH, scanned: 1, haveLock: true, dependents: new Map(), production: new Set(production),
+      deprecated: new Map(deprecated.map((key) => [key, 'deprecated'])),
+      resolved: new Map([['jest', new Set([jest])], ['expo', new Set([expo])]]),
+    }).problems
+  const both = ['eslint@9.39.5', 'glob@7.2.3', 'inflight@1.0.6']
+  const on57 = [...both, 'abab@2.0.6', 'domexception@4.0.0', 'fontfaceobserver@2.3.0', 'whatwg-encoding@2.0.0']
+  const on58 = [...both, 'glob@10.5.0', 'glob@13.0.7', 'whatwg-encoding@3.1.1']
+  assert.deepEqual(census('29.7.0', '57.0.9', on57, ['fontfaceobserver@2.3.0']), [])
+  assert.deepEqual(census('30.5.2', '58.1.5', on58, []), [])
+  assert.equal(census('30.5.2', '58.1.5', on57, []).length > 0, true, 'the SDK 57 set is not accepted on SDK 58')
 })

@@ -39,7 +39,7 @@ afterEach(() => {
 
 describe('perf-harness screen (dev chrome)', () => {
   it('measures against generous budgets and surfaces the perf-pass leaf marker', async () => {
-    renderRouter('./app', {
+    await renderRouter('./app', {
       initialUrl:
         '/perf-harness?tabSwitchMs=100000&actionsOpenMs=100000&frameDropMax=100000&runs=2',
     })
@@ -62,7 +62,7 @@ describe('perf-harness screen (dev chrome)', () => {
         measured: { tabSwitchMs: 37.4, actionsOpenMs: 41.6, droppedFrames: 9 },
       },
     })
-    renderRouter('./app', { initialUrl: '/perf-harness' })
+    await renderRouter('./app', { initialUrl: '/perf-harness' })
     await screen.findByTestId('perf-harness-screen')
     expect(await screen.findByTestId('perf-pass')).toBeTruthy()
     // One catalog line per value, the machine metric id intact, the latencies rounded.
@@ -82,7 +82,7 @@ describe('perf-harness screen (dev chrome)', () => {
         measured: { tabSwitchMs: 812, actionsOpenMs: 12, droppedFrames: 0 },
       },
     })
-    renderRouter('./app', { initialUrl: '/perf-harness' })
+    await renderRouter('./app', { initialUrl: '/perf-harness' })
     await screen.findByTestId('perf-harness-screen')
     expect(await screen.findByTestId('perf-fail')).toBeTruthy()
     // The breach renders through the catalog with the machine metric id intact.

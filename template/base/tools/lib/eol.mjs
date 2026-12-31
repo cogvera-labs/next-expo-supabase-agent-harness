@@ -267,6 +267,49 @@ const covers = (row, key) =>
 const SCOPES = new Set(['development', 'production'])
 
 /**
+ * Whether a register row, or a support exception, applies to THIS tree.
+ *
+ * `appliesWhen` is `{ package, majors }`, and an entry without it always applies. The register
+ * is seeded and planted, so one copy reaches projects on two Expo SDK lines at once, and the
+ * packages each line drags in differ: jest 29 brings `abab`, jest 30 does not. A flat list is
+ * wrong on one of them in both directions, a missing row there and a stale one here. An entry
+ * that does not apply is out of the register for this tree: it accepts nothing, it is not
+ * stale, and its date does not arrive. So the condition cannot excuse a package on a tree it
+ * does not describe.
+ *
+ * @param {Record<string, any>} entry
+ * @param {(name: string) => Iterable<string>} versionsOf the versions this tree has of a package
+ * @returns {boolean}
+ */
+function applies(entry, versionsOf) {
+  const when = entry?.appliesWhen
+  if (when === undefined) return true
+  const majors = (Array.isArray(when?.majors) ? when.majors : []).map(String)
+  return [...versionsOf(String(when?.package))].some((v) => majors.includes(v.split('.')[0]))
+}
+
+/** Every version the lockfile resolves of a package, as the lookup `applies` takes. */
+const lockVersionsOf = (resolved) => (name) => resolved?.get(name) ?? []
+
+/**
+ * Validate an `appliesWhen`, when there is one. A malformed one would never match, which reads
+ * as "this row is for another tree" and hides the row from the review it needs.
+ * @param {Record<string, any>} entry
+ * @param {string} at
+ * @returns {string[]}
+ */
+function conditionProblems(entry, at) {
+  const when = entry?.appliesWhen
+  if (when === undefined) return []
+  const named = typeof when?.package === 'string' && when.package.trim() !== ''
+  const lines = Array.isArray(when?.majors) && when.majors.length > 0
+  if (named && lines && when.majors.every((m) => /^\d+$/.test(String(m)))) return []
+  return [
+    `${at}: \`appliesWhen\` must be { "package": <name>, "majors": [<major>, …] }, with each major a number such as "57"; got ${JSON.stringify(when)}. A condition that can never match would drop the entry without anyone deciding to.`,
+  ]
+}
+
+/**
  * Validate one register row's SHAPE, before it is asked to judge anything.
  *
  * Split out to stay under the cognitive-complexity ceiling this harness holds every
@@ -315,6 +358,7 @@ function rowShapeProblems(row, index, path) {
       `${at} (${String(row.package)}): \`removalTarget\` is set on a \`${String(row.scope)}\`-scope row. The expiry belongs to production acceptances; on a development row it reads as a commitment nothing will judge.`,
     )
   }
+  problems.push(...conditionProblems(row, `${at} (${String(row.package)})`))
   return problems
 }
 
@@ -331,14 +375,18 @@ function rowShapeProblems(row, index, path) {
  * than a second export because `update` parks a file an install has edited: a gate that
  * named a new export would fail to link against the older copy of this file.
  *
- * @param {{ rows: Record<string, unknown>[], path: string, running: string | null, cmp: (a: string, b: string) => number, products?: Record<string, unknown>[] }} input
+ * `resolved` is the lockfile's versions by package, for entries with an `appliesWhen`: a date on
+ * an entry that does not describe this tree is not this tree's date.
+ *
+ * @param {{ rows: Record<string, unknown>[], path: string, running: string | null, cmp: (a: string, b: string) => number, products?: Record<string, unknown>[], resolved?: Map<string, Set<string>> }} input
  * @returns {string[]}
  */
-export function arrivedAcceptances({ rows, path, running, cmp, products = [] }) {
+export function arrivedAcceptances({ rows, path, running, cmp, products = [], resolved }) {
   if (running === null) return []
+  const versionsOf = lockVersionsOf(resolved)
   const problems = []
   for (const product of products) {
-    for (const exception of exceptionsOf(product)) {
+    for (const exception of exceptionsOf(product).filter((e) => applies(e, versionsOf))) {
       const target = String(exception.removalTarget ?? '')
       if (!RELEASE.test(target) || cmp(running, target) < 0) continue
       problems.push(
@@ -346,7 +394,7 @@ export function arrivedAcceptances({ rows, path, running, cmp, products = [] }) 
       )
     }
   }
-  for (const row of rows) {
+  for (const row of rows.filter((r) => applies(r, versionsOf))) {
     const target = String(row.removalTarget ?? '')
     if (row.scope !== 'production' || !/^\d+\.\d+\.\d+$/.test(target)) continue
     if (cmp(running, target) < 0) continue
@@ -419,6 +467,7 @@ function judgeOneDeprecation({ key, message, row, path, production, dependents }
  *   production: Set<string>,
  *   dependents: Map<string, Set<string>>,
  *   haveLock: boolean,
+ *   resolved?: Map<string, Set<string>>,
  * }} input
  * @returns {{ problems: string[], judged: number, unsupportedInProduction: number }}
  */
@@ -430,10 +479,13 @@ export function judgeDeprecations({
   production,
   dependents,
   haveLock,
+  resolved,
 }) {
   const problems = []
-  const rows = Array.isArray(register.deprecated) ? register.deprecated : []
-  rows.forEach((row, i) => problems.push(...rowShapeProblems(row, i, path)))
+  const all = Array.isArray(register.deprecated) ? register.deprecated : []
+  all.forEach((row, i) => problems.push(...rowShapeProblems(row, i, path)))
+  // Every row's shape is judged; only the rows for this tree are asked to match it.
+  const rows = all.filter((row) => applies(row, lockVersionsOf(resolved)))
 
   // ANTI-VACUITY, checked GLOBALLY and for the SCANNER rather than per row. The failure to
   // guard against is `parseDeprecations` matching nothing after an upstream lockfile-format
@@ -456,10 +508,10 @@ export function judgeDeprecations({
     problems.push(...judgeOneDeprecation({ key, message, row, path, production, dependents }))
   }
 
-  for (const [i, row] of rows.entries()) {
+  for (const row of rows) {
     if (matched.has(row)) continue
     problems.push(
-      `${path} deprecated[${String(i)}] accepts ${String(row.package)}@${(Array.isArray(row.majors) ? row.majors : []).map(String).join('/')}.x, which this lockfile does not resolve as deprecated at all. Either the dependency is gone (delete the row) or the vendor un-deprecated it (delete the row) — an acceptance that has outlived its subject makes the register read as reviewed when it is merely old.`,
+      `${path} deprecated[${String(all.indexOf(row))}] accepts ${String(row.package)}@${(Array.isArray(row.majors) ? row.majors : []).map(String).join('/')}.x, which this lockfile does not resolve as deprecated at all. Either the dependency is gone (delete the row) or the vendor un-deprecated it (delete the row) — an acceptance that has outlived its subject makes the register read as reviewed when it is merely old.`,
     )
   }
 
@@ -568,6 +620,7 @@ function exceptionShapeProblems(exception, row, at) {
       `${where}: \`removalTarget\` is ${JSON.stringify(exception?.removalTarget)} — it must be a release (x.y.z). Without one the exception is permanent by default.`,
     )
   }
+  problems.push(...conditionProblems(exception, where))
   return problems
 }
 
@@ -610,14 +663,27 @@ export function judgeSupported({ register, path, catalogPins, resolved }) {
   rows.forEach((row, i) => problems.push(...productShapeProblems(row, i, path)))
   if (problems.length > 0) return { problems, judged: 0, carried: [] }
 
+  // What this tree has of a package: the lockfile's versions, and the catalog's exact pin,
+  // which is all there is before an install.
+  const versionsOf = (/** @type {string} */ name) => {
+    const candidates = new Set(resolved.get(name) ?? [])
+    const pin = catalogPins.get(name)
+    if (pin !== undefined && /^\d/.test(pin)) candidates.add(pin)
+    return candidates
+  }
+
   let judged = 0
   const carried = []
   for (const row of rows) {
     const name = String(row.package)
-    const candidates = new Set(resolved.get(name) ?? [])
-    const pin = catalogPins.get(name)
-    if (pin !== undefined && /^\d/.test(pin)) candidates.add(pin)
-    const verdict = judgeProduct({ row, name, versions: [...candidates].sort(), path })
+    const candidates = versionsOf(name)
+    const exceptions = exceptionsOf(row).filter((e) => applies(e, versionsOf))
+    const verdict = judgeProduct({
+      row: { ...row, exceptions },
+      name,
+      versions: [...candidates].sort(),
+      path,
+    })
     judged += candidates.size
     problems.push(...verdict.problems)
     carried.push(...verdict.carried)

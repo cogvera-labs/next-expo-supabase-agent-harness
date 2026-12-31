@@ -5486,6 +5486,129 @@ The Claude Code advisory snapshot was re-taken on 2026-12-31. The required versi
 and the recommended one 2.1.311. The file is harness-owned, so `update` refreshes it and your
 scheduled `floor-review` job stops reporting the lapsed one.
 
+## 2.1.0 — Expo SDK 58, and the reviewer rules in force
+
+**Who meets something that fails.** A project whose `baseVersion` is below 1.1.0 meets three rules
+of `reviewer-verdicts` as failures, in the Stop chain. 1.1.0 introduced them as notes with this
+deadline. A project at or above 1.1.0 has been held to them all along, and nothing in this release
+fails for it that passed before. The 1.1.0 and 2.0.0 sections above are still the sweep for a
+direct hop from below 1.1.0.
+
+**What `update` changes.** Owned files only: gates, hooks, agents, docs and workflows. It changes no
+version pin, no app file and no test, so your project stays on the Expo SDK it has. Moving to SDK
+58 is the section after next, whenever you choose.
+
+### `reviewer-verdicts` enforces the 1.1.0 rules, below `baseVersion` 1.1.0
+
+The step has printed these as notes since 1.1.0. `pnpm validate` does not show them, because the
+step runs in the Stop chain only.
+
+1. **The verdict ledger.** A reviewer's PASS counts only for the tree it was dispatched on, a BLOCK
+   stands until the same reviewer passes, and `torvalds-reviewer` and `citation-verifier` are owed
+   on every non-empty diff. If you have not done it yet, take steps 2 and 3 of the 1.1.0 section's
+   reviewer list: the `SubagentStart` block in a `.claude/settings.json` you have edited, and the
+   `wholeTurn` class in `tools/reviewer-triggers.json`. Then run each owed reviewer once.
+2. **The round budget.** A review loop still open after three rounds fails and says to hand the
+   findings to a person. There is nothing to edit; a new session starts a new count.
+3. **The model check.** A PASS from `security-reviewer`, `web-security-reviewer` or
+   `mobile-security-reviewer` counts only on the model its agent file pins, or on one its
+   `harnessFallbackModels` line names. If your setup forces another model, add that model to the
+   line in a reviewed diff.
+
+### `version-sync` prints a note on `tools/eol.json`
+
+The two entries 2.0.15 dated 2.1.0, `fontfaceobserver` and React Native 0.86, have arrived. You see
+a note until 2.2.0, and a failure from then on. Both entries are still true of a project on Expo SDK
+57, and neither is needed on SDK 58. The harness's own copy now holds the rows for both SDK lines
+and applies each to the tree it describes, so it is right before and after you move:
+
+```
+# if you have never edited tools/eol.json: take the harness's register
+# (overwrites when untouched, parks on drift)
+npx next-expo-supabase-agent-harness@latest update --refresh-seeded tools/eol.json
+
+# if you have your own rows: move removalTarget on the two entries to 2.2.0, or to a release you
+# mean, and record what you re-checked
+```
+
+Run `update` first. The new copy uses a field, `appliesWhen`, that an older `tools/lib/eol.mjs` does
+not know, so with the older reader every row would apply to every tree.
+
+**2.2.0 is the date to plan for.** React Native fixes nothing in 0.86 any more, and the harness
+carries SDK 57 for one more release.
+
+### Moving to Expo SDK 58
+
+Do this in its own pull request, with nothing else in it. It changes native code, so an
+over-the-air update cannot deliver it: it needs new builds, and a new `version`, because
+`runtimeVersion` follows it.
+
+**Before you start:** iOS 16.4 is the oldest version SDK 58 supports, and an iOS build needs Xcode
+26.4 or later. Read [Expo's SDK 58 release notes](https://expo.dev/changelog/sdk-58) for anything
+your own code uses.
+
+1. **The catalog.** In `pnpm-workspace.yaml`, set the versions below. `expo install` cannot do it:
+   it writes to `package.json`, and here the catalog holds every version.
+
+   ```yaml
+   # overrides:
+     react-native-reanimated: 4.7.1
+     react-native-worklets: 0.13.3
+     '@react-native/metro-config': 0.88.2
+   # allowBuilds:
+     '@parcel/watcher': false
+   # catalog:
+     react: 19.3.0
+     react-dom: 19.3.0
+     '@types/react': ^19.3.4
+     '@types/react-dom': ^19.3.0
+     expo: 58.1.5
+     expo-constants: ~58.0.16
+     expo-crypto: ~58.0.9
+     expo-haptics: ~58.0.8
+     expo-linking: ~58.0.18
+     expo-localization: ~58.0.5
+     expo-router: 58.1.2
+     expo-secure-store: ~58.0.4
+     expo-splash-screen: ~58.0.16
+     expo-sqlite: ~58.0.20
+     expo-status-bar: ~58.0.6
+     expo-system-ui: ~58.0.7
+     expo-web-browser: ~58.1.0
+     babel-preset-expo: 58.0.32
+     jest-expo: 58.0.18
+     react-native: 0.88.2
+     '@react-native/jest-preset': 0.88.2
+     react-native-safe-area-context: ~5.11.1
+     react-native-screens: ~4.31.0
+     react-native-svg: 15.16.0
+     jest: ~30.5.2
+     '@types/jest': 30.0.0
+     '@testing-library/react-native': ~14.2.0
+     test-renderer: ~1.3.4          # replaces the react-test-renderer line
+   ```
+
+   An Expo package you added yourself moves to its own 58 line. `pnpm --filter mobile exec expo
+   install --check` names every one that is off.
+2. **`apps/mobile/package.json`.** Replace `"react-test-renderer": "catalog:"` with
+   `"test-renderer": "catalog:"`. Then run `pnpm install`.
+3. **The mobile tests.** From Testing Library 14 on, `render`, `renderRouter`, `renderHook`,
+   `rerender`, `unmount`, `fireEvent` and `act` return promises. Make each test `async` and `await`
+   every one of those calls. `pnpm lint` names each call you missed. If you have never edited a
+   mobile test file, `update --refresh-seeded <file>` takes the harness's converted copy.
+4. **`tools/eol.json`.** Take the harness's copy, as above. With your own rows: delete `abab`,
+   `domexception` and `fontfaceobserver` and the React Native 0.86 exception, and set `glob` to
+   majors 7, 10 and 13 and `whatwg-encoding` to 3.
+5. **Check it.**
+
+   ```
+   pnpm validate
+   pnpm test:mobile
+   ```
+
+   Then make a development build for each platform and open the app. No gate in the chain compiles
+   native code.
+
 ## RECOVERY — when an `update` is interrupted or fails
 
 Every real `update` (0.9.0+) records the pre-update state of every path it

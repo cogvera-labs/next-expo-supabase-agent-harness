@@ -571,8 +571,9 @@ test('the GROWN list: the newest released tag is in VINTAGES, judged as the bump
     'v2.0.12',
     'v2.0.13',
     'v2.0.14',
+    'v2.0.15',
   ]
-  assert.deepEqual(checkVintages(tags, '2.0.15'), [])
+  assert.deepEqual(checkVintages(tags, '2.1.0'), [])
 
   // And the defect shape it guards: the list stopped at 0.9.0 — exactly the forgotten-entry
   // red the bump would otherwise be the first to surface. The comparison underneath is
@@ -1166,7 +1167,7 @@ const OPENED_110 = [
   EDGE_SCOPE, // mutation-scope.mjs
 ]
 
-test('0.11.1 → 1.0.0 → 1.1.0 → 2.0.0 — the eol ARRIVAL escape reaches the vintages it used to exclude, one release on each time', () => {
+test('0.11.1 → 1.0.0 → 1.1.0 → 2.0.0 → 2.1.0 — the eol ARRIVAL escape reaches the vintages it used to exclude, one release on each time', () => {
   const sites = shippedRampSites()
   const arrival = sites.filter((s) => s.detail?.includes(ARRIVAL))
   assert.equal(arrival.length, 1, `expected exactly one arrival site, got ${arrival.length}`)
@@ -1205,13 +1206,23 @@ test('0.11.1 → 1.0.0 → 1.1.0 → 2.0.0 — the eol ARRIVAL escape reaches th
     assert.equal(at.expired.length, 0)
   }
 
+  // 2.1.0 moved it to minVersion 2.1.0 by the same rule: 2.0.15 seeded two entries dated 2.1.0
+  // for the move to Expo SDK 58, which a project makes after the template does. An escape
+  // opened at 2.0.0 is inert for exactly those installs, so 2.0.15 must be ADVISORY at 2.1.0.
+  for (const base of ['0.10.0', '1.0.4', '1.1.0', '2.0.0', '2.0.15']) {
+    const at = classifyForInstall(base, '2.1.0', arrival)
+    assert.equal(at.noting.length, 1, `the ${base} vintage is not covered by the arrival ramp`)
+    assert.equal(at.inert.length, 0)
+    assert.equal(at.expired.length, 0)
+  }
+
   // A FRESH install of this harness is judged immediately — the escape is for installs
   // seeded before the demand, never for trees that ship with the re-dated register.
-  assert.equal(classifyForInstall('2.0.0', '2.0.0', arrival).inert.length, 1)
+  assert.equal(classifyForInstall('2.1.0', '2.1.0', arrival).inert.length, 1)
 
   // And it is still an escape with an expiry, not an open-ended one.
-  assert.equal(arrival[0].minVersion, '2.0.0')
-  assert.equal(arrival[0].until, '2.1.0')
+  assert.equal(arrival[0].minVersion, '2.1.0')
+  assert.equal(arrival[0].until, '2.2.0')
 })
 
 test('0.11.1 — the extension is RECORDED, and matches the site byte-for-byte', () => {
@@ -1388,8 +1399,8 @@ test('1.0.0 — TWO extensions are RECORDED, and each matches its site byte-for-
   // And both moved sites opened at 1.0.0 — ABOVE the population they protected. Both have
   // moved on since, to (1.1.0, 1.2.0), and the 1.1.0 record carries both moves (the 1.1.0
   // test below): the arrival by its standing rule, and the gate list because 1.1.0 injects
-  // web-compile (#77). The arrival moved on again at 2.0.0, to (2.0.0, 2.1.0), by the same
-  // rule (the 2.0.0 test below); the gate list expired there.
+  // web-compile (#77). The arrival moved on again at 2.0.0, to (2.0.0, 2.1.0), and at 2.1.0, to
+  // (2.1.0, 2.2.0), by the same rule (their own tests below); the gate list expired at 2.0.0.
   const sites = shippedRampSites()
   const gateListSite = sites.find((s) =>
     s.detail?.includes('AGENTS.md gate-list lockstep after an injected chain step'),
@@ -1399,8 +1410,8 @@ test('1.0.0 — TWO extensions are RECORDED, and each matches its site byte-for-
   assert.equal(gateListSite.until, '1.2.0')
   const arrivalSite = sites.find((s) => s.detail?.includes(ARRIVAL))
   assert.ok(arrivalSite, 'the arrival site is still shipped')
-  assert.equal(arrivalSite.minVersion, '2.0.0')
-  assert.equal(arrivalSite.until, '2.1.0')
+  assert.equal(arrivalSite.minVersion, '2.1.0')
+  assert.equal(arrivalSite.until, '2.2.0')
 })
 
 // ── 1.1.0: the six-gate 1.0.0 fleet falls due, and its eighth site re-opens ─────────
@@ -1450,14 +1461,14 @@ test('the SHIPPED 1.1.0 rampExpiry record equals what the shipped call sites com
   // bound (#74), #77's two, the Edge Function surface's four (#78) and gate-integrity's
   // planted-list provenance (#84) — the inverse proof that the wave is dated, not blanket.
   // Filtered by the minVersion that names them first, so a site opened at any other version
-  // fails here on its own line: 1.1.0, or 2.0.0 for the one eol arrival site the 2.0.0 cut
+  // fails here on its own line: 1.1.0, or 2.1.0 for the one eol arrival site the 2.1.0 cut
   // re-opened there, which reads as advisory for these bases at 1.1.0 as it did before.
   for (const base of ['1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4']) {
     const at = classifyForInstall(base, '1.1.0', sites)
     assert.equal(at.expired.length, 0, `${base} must meet no expiry at 1.1.0`)
     assert.ok(
       at.noting.every(
-        (s) => s.minVersion === '1.1.0' || (s.minVersion === '2.0.0' && s.detail === `"${ARRIVAL}"`),
+        (s) => s.minVersion === '1.1.0' || (s.minVersion === '2.1.0' && s.detail === `"${ARRIVAL}"`),
       ),
       `${base} meets only 1.1.0-opened sites and the re-opened arrival`,
     )
@@ -1580,8 +1591,8 @@ test('2.0.0 — TWO extensions are RECORDED, the arrival re-open and the round b
   assert.equal(arrival.to, '2.1.0')
   const arrivalSite = sites.find((s) => s.detail === arrival.detail)
   assert.ok(arrivalSite, 'the extension names a shipped site, byte for byte')
-  assert.equal(arrivalSite.minVersion, '2.0.0')
-  assert.equal(arrivalSite.until, '2.1.0')
+  assert.equal(arrivalSite.minVersion, '2.1.0')
+  assert.equal(arrivalSite.until, '2.2.0')
   // The round budget: 1.2.0 -> 2.1.0 at its old minVersion, beside the ledger v2 it judges by.
   const budget = exts.find((e) => e.file === 'check-reviewer-verdicts.mjs')
   assert.ok(budget, 'the round-budget move is recorded')
@@ -1602,6 +1613,62 @@ test('2.0.0 — TWO extensions are RECORDED, the arrival re-open and the round b
       (p) => p.path === 'tools/eol.json' && p.brokenWhen?.contains === '"removalTarget": "1.2.0"',
     ),
     'the 2.0.0 record must park the re-date for installs still holding "1.2.0"',
+  )
+})
+
+// ── 2.1.0: the three reviewer escapes fall due, and the arrival re-opens ─────────────
+test('the SHIPPED 2.1.0 rampExpiry record equals what the shipped call sites compute', () => {
+  const migrations = JSON.parse(
+    readFileSync(new URL('../../template/migrations.json', import.meta.url), 'utf8'),
+  )
+  const record = migrations['2.1.0']?.rampExpiry
+  assert.ok(record, 'the release that reds twenty vintages must say which, in data')
+  const sites = shippedRampSites()
+  const computed = VINTAGES.filter((v) => cmpDotted(v, '2.1.0') < 0).filter(
+    (base) => classifyForInstall(base, '2.1.0', sites).expired.length > 0,
+  )
+  assert.deepEqual(record.affects, computed)
+  assert.equal(record.affects.at(-1), '1.0.4')
+
+  // What is NEW at 2.1.0 is the three reviewer sites and nothing else: a 1.0.4 install met
+  // the rest of what expires here already, at 2.0.0.
+  const REVIEWER = [`'${MODEL_CHECK}'`, `'${ROUND_BUDGET}'`, `'${LEDGER_V2}'`].sort()
+  const at200 = new Set(classifyForInstall('1.0.4', '2.0.0', sites).expired.map((s) => s.detail))
+  const fresh = classifyForInstall('1.0.4', '2.1.0', sites).expired.filter((s) => !at200.has(s.detail))
+  assert.deepEqual(fresh.map((s) => s.detail).sort(), REVIEWER)
+  assert.ok(fresh.every((s) => s.gate === 'reviewer-verdicts' && s.minVersion === '1.1.0'))
+  // An install at or above 1.1.0 meets no expiry, and the arrival as a NOTE.
+  for (const base of ['1.1.0', '2.0.0', '2.0.15']) {
+    const at = classifyForInstall(base, '2.1.0', sites)
+    assert.equal(at.expired.length, 0, `${base} must meet no expiry at 2.1.0`)
+    assert.ok(at.noting.some((s) => s.detail === `"${ARRIVAL}"`), base)
+  }
+  assert.match(record.why, /ramp-expectations\.mjs/)
+})
+
+test('2.1.0 — the arrival extension is RECORDED, and matches its site byte-for-byte', () => {
+  const migrations = JSON.parse(
+    readFileSync(new URL('../../template/migrations.json', import.meta.url), 'utf8'),
+  )
+  const exts = migrations['2.1.0'].rampExtensions
+  assert.equal(exts.length, 1, 'one move, one record')
+  const [arrival] = exts
+  assert.equal(arrival.file, 'check-version-sync.mjs')
+  assert.equal(arrival.detail, `"${ARRIVAL}"`)
+  assert.equal(arrival.from, '2.1.0')
+  assert.equal(arrival.to, '2.2.0')
+  assert.ok(arrival.why.length > 200, `thin why (${String(arrival.why.length)} chars)`)
+  const site = shippedRampSites().find((s) => s.detail === arrival.detail)
+  assert.ok(site, 'the extension names a shipped site, byte for byte')
+  assert.equal(site.minVersion, '2.1.0')
+  assert.equal(site.until, '2.2.0')
+  // The standing rule's other debt, in the same record: the parked fix on the OLD literal.
+  const probes = (migrations['2.1.0'].seededSourceFixes ?? []).flatMap((f) => f.probes ?? [])
+  assert.ok(
+    probes.some(
+      (p) => p.path === 'tools/eol.json' && p.brokenWhen?.contains === '"removalTarget": "2.1.0"',
+    ),
+    'the 2.1.0 record must park the re-date for installs still holding "2.1.0"',
   )
 })
 

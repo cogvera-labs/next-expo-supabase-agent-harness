@@ -702,7 +702,8 @@ a matched major BELOW the floor reds naming both numbers, the in-force date and 
 source; and a `store-policy.json` carrying no `iosToolchain` record while `eas.json`
 exists reds, because a floor nobody reviewed is not a floor (the file is harness-owned —
 `update` restores it). The template pins the CONCRETE image `macos-tahoe-26.5-xcode-26.6`
-(the `sdk-57` alias's resolution on 2026-08-08), never the alias. Ramped for pre-0.7.0
+(the `sdk-57` alias's resolution on 2026-08-08), never the alias; its Xcode is above the 26.4
+Expo SDK 58 needs. Ramped for pre-0.7.0
 installs (their seeded `eas.json` predates the pin; the `seededSourceFixes` channel
 carries it) with dated NOTEs until 0.8.0. Honest limit: no lane runs an EAS build, so an
 image RETIRED upstream is invisible here — the pin's freshness rides the consumer's next
@@ -732,7 +733,7 @@ judged against the installed harness version, never a calendar.
 **The trap that nearly shipped, recorded because the fix is not obvious.** pnpm records a
 RESOLVED PEER as an ordinary snapshot edge, with no marker separating *I depend on this* from
 *my consumer must supply this*. `expo-router` peer-depends on `@testing-library/react-native`,
-so a naive walk dragged jest 29 — and the deprecated `glob@7` and `inflight` inside it — into
+so a naive walk dragged jest — and the deprecated `glob` and `inflight` inside it — into
 the "production" closure of a tree where the testing library is a devDependency. A control
 that reds a correct tree is a control somebody deletes. The correction is narrow on purpose:
 a peer edge is skipped only when the peer is satisfied by a **dev-declared** package, because
@@ -752,7 +753,8 @@ strongest row in the file: it publishes a numbered commitment — *"we're commit
 the latest 3 minor series"* — and a dated table naming a support tier per minor series.
 **A dated exception carries a pin on an unsupported line (2.0.15).** Two vendors can disagree:
 Expo SDK 57 requires `react-native` 0.86 and Expo still supports it, while React Native stopped
-supporting 0.86 when 0.89 shipped. Leaving 0.86 in `supported` would make the register say
+supporting 0.86 when 0.89 shipped. The template left both at 2.1.0, so a fresh scaffold is on
+supported lines, and a project still on SDK 57 needs the exception. Leaving 0.86 in `supported` would make the register say
 something false about the vendor, so a `products[]` row may carry `exceptions[]` instead, each
 one `{line, removalTarget, reason}`. The step then prints
 `UNSUPPORTED BY ITS VENDOR, carried by exception` on every run. An exception covers one line. It
@@ -761,6 +763,15 @@ vendor does support the line, and when the reason or the target is missing. The 
 release and not a calendar date, because the chain reads no clock; the 31-day review window is
 the calendar bound. An exception changes what the gate accepts and nothing about the risk: a
 fault in the unsupported version still gets no fix from its vendor.
+**An entry can say which tree it is for (2.1.0).** The harness's own copy of the register reaches
+projects on Expo SDK 57 with jest 29 and on SDK 58 with jest 30, and the two resolve different
+deprecated packages. A `deprecated[]` row or an `exceptions[]` entry may therefore carry
+`appliesWhen: {package, majors}`, judged against the lockfile (and, for a `products[]` pin, the
+catalog). Where it applies, the entry is judged as any other. Where it does not, it accepts
+nothing, is never stale and has no date, so the register stays strict on both kinds of tree.
+**Anti-vacuity:** a package whose only row is for another tree reds as unlisted; a row that
+applies and names nothing the lockfile resolves reds as stale; a condition without a package name
+or with an empty `majors` reds as malformed.
 **The upgrade cost, paid in the same diff.** `tools/eol.json` is seeded and **deliberately
 planted**, so an existing install receives the harness's own rows on its next `update` — and a
 consumer's lockfile is a *superset* of the harness's, so those rows will not cover everything
@@ -1351,7 +1362,7 @@ project's posture lives in its `[remotes]` blocks or the Dashboard, and neither 
 here. `auth.email.enable_confirmations` is where that gap is loudest — `false` is correct
 locally and wrong in production — and `tools/auth-posture.json` says so in writing.
 
-**Deferred to 2.1.0: asking the CLI directly** (deferral ledger: `auth-posture-cli-census`).
+**Deferred to 2.2.0: asking the CLI directly** (deferral ledger: `auth-posture-cli-census`).
 A check that read the CLI's own deprecation
 warnings was built, worked, and found a real defect — the harness shipped `[inbucket]` against a
 CLI that renamed it to `[local_smtp]` and warns on every command, with nothing reading the
@@ -1360,38 +1371,13 @@ effects: `config push` needs a project ref, `functions list` needs an access tok
 `status` — the one that works — binds to whatever stack holds the default ports (it reported
 *another project's* containers during the spike) and prints `SECRET_KEY` and `JWT_SECRET` into
 output the gate would then handle. A control that reads a neighbour's stack and handles their
-credentials is not a control. The `[inbucket]` defect itself is fixed; the standing check waits
-on an UPSTREAM condition — a side-effect-free `config lint`-shaped subcommand, re-checked at
-every CLI pin bump — and the date is no longer decoration: this sentence, the twin notes in
-`tools/auth-posture.json` and `tools/check-auth-posture.mjs`, and the `tools/deferrals.json`
-entry are closed both ways by the `docs-sync` deferral scan, which reds the release the target
-arrives. The first deferral of this check rolled past its own date with nothing reading it;
-this one cannot — and the mechanism has now fired THREE times as designed: at 0.8.0 the arrival
-forced the re-check (CLI 2.113.0, config group still push-only, the ask open as
-supabase/cli#5894) and a reviewed four-site move to 0.9.0; at 0.9.0 it fired again against an
-unchanged upstream (latest still 2.113.0, the v2.114.0 betas' only config-adjacent change a
-docker image bump, #5894 still open with no milestone and no linked PR) and moved to 0.10.0;
-at 0.10.0 (2026-08-13) it fired against a REAL pin bump for the first time — latest moved to
-2.114.0 (GA 2026-08-12), the CLI became a pnpm/nx monorepo and the Go CLI moved to
-`apps/cli-go`, and `apps/cli-go/cmd/config.go` at tag v2.114.0 STILL registers `push` alone
-(read at the tag, not inferred from the release notes, whose config-adjacent entries are
-`--project-ref`, skip-vault-sync and stack persistence); #5894 remains open with no milestone,
-no linked PR and zero comments, so the date moved to 0.11.0. Re-checked again at the 0.11.0
-arrival (2026-08-15) against the issue itself: still open, still no milestone, still no
-linked PR, so the standing rule moved it to 0.12.0 — a release that was never cut, so the date
-arrived at the 1.0.0 cut and was re-checked there (2026-08-16): #5894 still open, still zero
-comments, still no milestone, npm latest still 2.114.0, so it moved to 1.1.0. At the 1.1.0
-cut (2026-09-29) it arrived again: #5894 still open with no milestone, no linked PR and zero
-comments, the CLI reference still documenting `config push` as the only `config` subcommand,
-and npm latest at 2.118.0, the version the catalog pins exactly, so it moved to 1.2.0.
-1.2.0 was never cut, so the date arrived at the 2.0.0 cut (2026-09-30): #5894 still open with
-no milestone, no linked PR and no comments, the reference still listing `config push` alone,
-and npm latest at 2.119.0 while the catalog pin stayed at 2.118.0, so it moved to 2.1.0.
-The 0.8.0 move licensed itself "once"; the second firing proved the shape recurs, so the rule
-is now standing: each arrival with the upstream condition unmet forces the re-check and a
-one-release move in a reviewed diff — the discharge happens only when the side-effect-free
-subcommand actually ships. The third firing is the one that tested the rule's own premise: the
-re-check clause says "at every CLI pin bump", and this is the first bump it has actually met.
+credentials is not a control. The `[inbucket]` defect itself is fixed. The subcommand the check
+needs now exists: Supabase CLI 3.2.0 added `supabase config validate`, which modifies nothing
+and does not contact the Supabase API. No 2.x release has it and the catalog pins 2.118.0, so
+the check waits for the template's own move to CLI 3, a major with breaking changes. This
+sentence, the twin notes in `tools/auth-posture.json` and `tools/check-auth-posture.mjs`, and
+the `tools/deferrals.json` entry are closed both ways by the `docs-sync` deferral scan, which
+reds the release the target arrives.
 
 Static, <100ms, no Docker, no install: a hand-written TOML reader
 (`tools/lib/toml.mjs`) over the committed file, for the same reason every other gate hand-parses
@@ -2081,7 +2067,7 @@ home file → FAIL naming the base; name a non-existent token in `accentTokens` 
 
 Source: [`tools/check-perf-budget.mjs`](../../tools/check-perf-budget.mjs)
 
-Median-of-N full react-test-renderer mount time over REAL feature subjects,
+Median-of-N full test-renderer mount time over REAL feature subjects,
 asserted against `tools/perf-budget.json` (write-guard-protected; raising a budget
 is a reviewed human decision). A red requires TWO independent over-budget medians
 (one automatic re-measure), so scheduler noise cannot fail a turn while a genuine

@@ -22,7 +22,8 @@ and Server Actions, whose suites live in `apps/web/__tests__/` — never colocat
 beside the module. react-native components/screens run under the second runner,
 **jest-expo** in `apps/mobile` (tests in `apps/mobile/__tests__/`, React Native
 Testing Library, `renderRouter` from `expo-router/testing-library` for
-router-aware screens — keep test files OUT of `app/`). A suite runs under exactly
+router-aware screens; from Testing Library 14 on, `await` every `render`,
+`renderRouter`, `renderHook`, `fireEvent` and `act` — keep test files OUT of `app/`). A suite runs under exactly
 ONE runner: a pure mobile suite is listed in the vitest `unit-node` include AND
 the jest `testPathIgnorePatterns` in LOCKSTEP. NEVER create a `vitest.workspace`
 file or call `defineWorkspace` — the write-guard denies it (single gate surface).

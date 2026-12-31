@@ -31,10 +31,10 @@ afterEach(() => {
 })
 
 async function signIn(): Promise<void> {
-  renderRouter('./app', { initialUrl: '/sign-in' })
-  fireEvent.changeText(await screen.findByTestId('sign-in-email'), EMAIL)
-  fireEvent.changeText(screen.getByTestId('sign-in-password'), PASSWORD)
-  fireEvent.press(screen.getByTestId('sign-in-submit'))
+  await renderRouter('./app', { initialUrl: '/sign-in' })
+  await fireEvent.changeText(await screen.findByTestId('sign-in-email'), EMAIL)
+  await fireEvent.changeText(screen.getByTestId('sign-in-password'), PASSWORD)
+  await fireEvent.press(screen.getByTestId('sign-in-submit'))
 }
 
 describe('the AAL branch after sign-in', () => {
@@ -70,8 +70,8 @@ describe('the challenge screen', () => {
     installMockServer(HOME_API)
 
     await signIn()
-    fireEvent.changeText(await screen.findByTestId('mfa-challenge-code'), '123456')
-    fireEvent.press(screen.getByTestId('mfa-challenge-verify'))
+    await fireEvent.changeText(await screen.findByTestId('mfa-challenge-code'), '123456')
+    await fireEvent.press(screen.getByTestId('mfa-challenge-verify'))
 
     expect(await screen.findByTestId('home-empty')).toBeTruthy()
     expect(mockSupabaseCalls.challenges).toEqual(['factor-1'])
@@ -89,8 +89,8 @@ describe('the challenge screen', () => {
     installMockServer(HOME_API)
 
     await signIn()
-    fireEvent.changeText(await screen.findByTestId('mfa-challenge-code'), '000000')
-    fireEvent.press(screen.getByTestId('mfa-challenge-verify'))
+    await fireEvent.changeText(await screen.findByTestId('mfa-challenge-code'), '000000')
+    await fireEvent.press(screen.getByTestId('mfa-challenge-verify'))
 
     const failed = await screen.findByTestId('mfa-challenge-failed')
     expect(failed).toHaveTextContent(en['mfa.code.failed'])
@@ -107,8 +107,8 @@ describe('the challenge screen', () => {
     installMockServer(HOME_API)
 
     await signIn()
-    fireEvent.changeText(await screen.findByTestId('mfa-challenge-code'), 'abc')
-    fireEvent.press(screen.getByTestId('mfa-challenge-verify'))
+    await fireEvent.changeText(await screen.findByTestId('mfa-challenge-code'), 'abc')
+    await fireEvent.press(screen.getByTestId('mfa-challenge-verify'))
 
     expect(await screen.findByText(en['mfa.code.invalid'])).toBeTruthy()
     expect(mockSupabaseCalls.challenges).toHaveLength(0)
@@ -118,10 +118,10 @@ describe('the challenge screen', () => {
     installMockSupabase({ listFactorsFailure: 'network down' })
     installMockServer(HOME_API)
 
-    renderRouter('./app', { initialUrl: '/mfa-challenge' })
+    await renderRouter('./app', { initialUrl: '/mfa-challenge' })
 
     expect(await screen.findByTestId('mfa-challenge-unavailable')).toBeTruthy()
-    fireEvent.press(screen.getByTestId('mfa-challenge-back'))
+    await fireEvent.press(screen.getByTestId('mfa-challenge-back'))
     expect(await screen.findByTestId('sign-in-screen')).toBeTruthy()
   })
 })

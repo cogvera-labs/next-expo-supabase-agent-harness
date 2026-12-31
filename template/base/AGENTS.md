@@ -13,7 +13,7 @@ SOURCE: docs/harness/README.md.
   `getUser()`/`getClaims()`, NEVER `getSession()`; the request-scoped client is
   built per request, never at module scope. `proxy.ts` refreshes the session
   cookie and is NOT an authorization boundary (CVE-2025-29927).
-- **apps/mobile** — Expo SDK 57 (React Native 0.86 + React 19, Hermes, New
+- **apps/mobile** — Expo SDK 58 (React Native 0.88 + React 19, Hermes, New
   Architecture, React Compiler on) with expo-router file routes under `app/`.
   CNG: `android/`/`ios/` are prebuild OUTPUT — generated, never committed; native
   change = config plugin from the reviewed allowlist (`tools/expo-plugins.json`).
