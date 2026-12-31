@@ -116,14 +116,20 @@ const FIXED_CANDIDATES = [
 
 /**
  * Record the pre-update state of every path this sweep could touch. Called by
- * `update` after the plan is rendered and BEFORE the first disk mutation.
+ * `update` after the plan is rendered and BEFORE the first disk mutation. `entries` are the
+ * migration records this update applies: a path one of them retires can be on disk with no
+ * manifest record, and is deleted all the same when a release shipped its bytes.
  * @param {{ targetDir: string, manifest: { files?: Record<string, unknown> },
- *           plan: Array<{ installPath: string }>, from: string, to: string }} args
+ *           plan: Array<{ installPath: string }>, from: string, to: string,
+ *           entries?: Array<{ removed?: string[], renamed?: Record<string, string> }> }} args
  * @returns {string} the blob path
  */
-export function writeRollbackSnapshot({ targetDir, manifest, plan, from, to }) {
+export function writeRollbackSnapshot({ targetDir, manifest, plan, from, to, entries = [] }) {
   const candidates = new Set(FIXED_CANDIDATES)
   for (const ip of Object.keys(manifest.files ?? {})) candidates.add(ip)
+  for (const { removed = [], renamed = {} } of entries) {
+    for (const ip of [...removed, ...Object.keys(renamed)]) candidates.add(ip)
+  }
   for (const e of plan) {
     candidates.add(e.installPath)
     // Drift parks land beside the plan path under .harness/pending/.

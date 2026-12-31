@@ -74,6 +74,28 @@ function refusalOf(manifest) {
 }
 
 /**
+ * The registers eject edits row by row that are not valid JSON, each with its parse error.
+ * Asked before the first deletion: a run that stopped at one of them had already deleted
+ * files and recorded nothing, and a second run could not finish the job.
+ *
+ * @param {string} targetDir @param {Ctx['rows']} rows
+ * @returns {string[]}
+ */
+function unreadableRegisters(targetDir, rows) {
+  const registers = new Set(rows.filter((r) => r.jsonPointer !== undefined).map((r) => r.file))
+  return [...registers].flatMap((ip) => {
+    const dest = join(targetDir, ip)
+    if (!existsSync(dest)) return []
+    try {
+      JSON.parse(readFileSync(dest, 'utf8'))
+      return []
+    } catch (e) {
+      return [`${ip}: ${/** @type {Error} */ (e).message}`]
+    }
+  })
+}
+
+/**
  * Is the file on disk still the demo's? 'demo' when it is; otherwise why not.
  *
  * @param {Ctx} ctx @param {string} ip @param {Buffer} current @param {Buffer} shipped
@@ -268,6 +290,11 @@ export async function eject(opts, { releasedShas = readReleasedShas(), releasedD
   const refusal = refusalOf(manifest)
   if (refusal !== null) {
     console.error(`error: ${refusal}`)
+    return 1
+  }
+  const unreadable = unreadableRegisters(targetDir, index.rows)
+  if (unreadable.length > 0) {
+    console.error(`error: eject takes the demo's rows out of these files, and they are not valid JSON. Nothing was changed: correct them and run it again.\n  ${unreadable.join('\n  ')}`)
     return 1
   }
   const answers = { DESIGN_TOKENS: 'default', ...(manifest.answers ?? {}) }

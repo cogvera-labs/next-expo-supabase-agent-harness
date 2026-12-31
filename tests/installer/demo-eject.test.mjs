@@ -267,6 +267,33 @@ test('eject deletes only the indexed rows a project left as shipped, in a regist
   assert.match(r.out, /row/)
 })
 
+test('eject refuses a register that is not valid JSON before it deletes anything', () => {
+  // It used to delete the files that sort before the register, stop at it with no record of
+  // that, and leave a second run unable to finish.
+  const dir = tmp('badjson')
+  assert.equal(run(['init', '--dir', dir, '--tier', 'core', '--yes', '--with-demo', ...SETS]).code, 0)
+  const index = JSON.parse(readFileSync(INDEX, 'utf8'))
+  const register = index.rows.find((r) => r.jsonPointer !== undefined).file
+  const valid = readFileSync(join(dir, register), 'utf8')
+  writeFileSync(join(dir, register), `<<<<<<< HEAD\n${valid}`)
+  const before = tree(dir)
+  const manifestBefore = readFileSync(join(dir, '.harness/manifest.json'), 'utf8')
+
+  const r = run(['eject', '--dir', dir])
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes(register), r.out)
+  assert.match(r.out, /not valid JSON\. Nothing was changed/)
+  const after = tree(dir)
+  assert.deepEqual([...after.keys()], [...before.keys()])
+  for (const [k, v] of before) assert.ok(after.get(k)?.equals(v), `the refused run changed ${k}`)
+  assert.equal(readFileSync(join(dir, '.harness/manifest.json'), 'utf8'), manifestBefore)
+
+  // Corrected, the same command goes through.
+  writeFileSync(join(dir, register), valid)
+  const again = run(['eject', '--dir', dir])
+  assert.equal(again.code, 0, again.out)
+})
+
 test('eject on an install without the demo exits non-zero and changes nothing', () => {
   const dir = tmp('nodemo')
   assert.equal(run(['init', '--dir', dir, '--tier', 'core', '--yes', ...SETS]).code, 0)

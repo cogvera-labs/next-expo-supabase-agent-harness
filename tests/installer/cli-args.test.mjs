@@ -37,7 +37,8 @@ test('an argument the CLI cannot read is one error line and a pointer to --help,
     assert.equal(r.status, 1, `${args.join(' ')}\n${r.stderr}`)
     assert.match(r.stderr, says)
     assert.match(r.stderr, /--help/)
-    assert.doesNotMatch(r.stderr, /^\s+at |ERR_PARSE_ARGS|node:internal/m, r.stderr)
+    assert.doesNotMatch(r.stderr, /^\s+at /m, r.stderr)
+    assert.doesNotMatch(r.stderr, /ERR_PARSE_ARGS|node:internal/, r.stderr)
     assert.equal(r.stdout, '')
   }
 })
