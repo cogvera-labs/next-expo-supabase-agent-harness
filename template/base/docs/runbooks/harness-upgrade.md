@@ -5749,6 +5749,9 @@ native header on iOS 26 is transparent unless you say otherwise.
    `rerender`, `unmount`, `fireEvent` and `act` return promises. Make each test `async` and `await`
    every one of those calls. `pnpm lint` names each call you missed. If you have never edited a
    mobile test file, `update --refresh-seeded <file>` takes the harness's converted copy.
+   With the worked example, the converted `notes-flow.test.tsx` and `useCreateNote.test.ts` also
+   test the fix in "If you kept the worked example: a title of only spaces" below, and fail until
+   you make it.
 4. **`tools/eol.json`.** Take the harness's copy, as above. With your own rows: delete `abab`,
    `domexception` and `fontfaceobserver` and the React Native 0.86 exception, and set `glob` to
    majors 7, 10 and 13 and `whatwg-encoding` to 3.
