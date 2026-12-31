@@ -57,9 +57,10 @@ test, and the runbook's 2.1.0 section has the steps.
 - `reviewer-verdicts`, in the Stop chain, on a project whose `baseVersion` is below 1.1.0. The
   three reviewer rules 1.1.0 introduced as notes are enforced from this release.
 
-Two gates print a note until 2.2.0, and then fail: `version-sync` on a `tools/eol.json` that still
-holds an entry dated 2.1.0, and `contracts` on a `tsconfig.json` that does not reference a
-`packages/*/*` package it depends on. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
+Three gates print a note until 2.2.0, and then fail: `version-sync` on a `tools/eol.json` that
+still holds an entry dated 2.1.0, `contracts` on a `tsconfig.json` that does not reference a
+`packages/*/*` package it depends on, and `boundaries` on an export of your own `packages/shared/*`
+that fewer than two workspaces import. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
 
 ### Changed
 
@@ -105,6 +106,11 @@ holds an entry dated 2.1.0, and `contracts` on a `tsconfig.json` that does not r
   ranges that changed. It covers the files the `reviewer-verdicts` step judges by. It is a list and
   not the diff, so removed lines are counted and not shown. The hook never blocks a dispatch: with
   no list, the reviewer says so and reviews the files its prompt names.
+- **`boundaries` holds shared code to the rule of two** (#176). Every export of a `packages/shared/*`
+  package needs at least two importing workspaces, tests excluded. With one, the gate says to inline
+  it into its consumer, and with none, to delete it. There is no allow list. The template ships no
+  `packages/shared`, so a new project has nothing to judge. On a project from before 2.1.0 the
+  findings are the note above.
 - **CI enables every opt-in module** (`modules` in `selftest.yml`), on a default scaffold and on one
   with the example. It commits through the hooks with gitleaks installed, runs the whole chain and
   the unit tests, breaks the accessibility sweep on purpose, and disables everything again. No lane

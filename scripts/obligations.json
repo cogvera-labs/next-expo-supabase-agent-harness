@@ -299,6 +299,19 @@
       "reason": "Published advisories cover every minimatch below 11.0.25: GHSA-g3hv-75wg-m249 (CVE-2026-118764, 2026-10-30, fixed in 11.0.1) and the later ones up to GHSA-p9q2-3w37-w9wr (fixed in 11.0.25). The machinery's eslint 9.39.5, @eslint/config-array 0.21.2 and @eslint/eslintrc 3.3.6 ask for ^3.1.5, and no 3.x release carries a fix, so pnpm-workspace.yaml overrides every minimatch below 11.0.25 to 11.0.28. RE-REVIEWED 2026-12-31, at 2.0.15: the override moved from 11.0.8 to 11.0.28 for the advisories published since, and two of its four reasons are gone. eslint-plugin-sonarjs 4.2.3 asks for ^11.0.9 itself, and eslint 10.17.0 and @eslint/config-array 0.23.7 accept ^11.0.5, so only the packages eslint 9 brings still need it, and the move to eslint 10 (tools/eol.json's eslint row says what blocks it) is what discharges this row. All of them load here as CommonJS and only construct Minimatch, and 11.x still exports it. Only @eslint/eslintrc and @eslint/config-array have ES-module builds; those default-import minimatch, and 11.x has no default export, so importing either from an ES module fails while the override stands. Discharge = once every package that resolves minimatch here accepts a fixed release (a fixed 3.x, or a range that admits 11.0.25 or later), delete the override, re-resolve, confirm that OSV reports no minimatch advisory against pnpm-lock.yaml, and delete this row in the same diff.",
       "reviewedOn": "2026-12-31",
       "evidence": "https://github.com/advisories/GHSA-p9q2-3w37-w9wr"
+    },
+    {
+      "id": "boundaries-rule-of-two-ramp-expiry",
+      "kind": "release",
+      "target": "2.2.0",
+      "sites": [
+        {
+          "file": "template/base/tools/check-workspace-deps.mjs",
+          "mustContain": "the rule of two over packages/shared/* exports"
+        }
+      ],
+      "reason": "Opened at 2.1.0 (minVersion 2.1.0, until 2.2.0) for #176. boundaries gains law 6: every export of a packages/shared/* package needs at least two importing workspaces, tests excluded, counted by tools/lib/importers.mjs. No packages/shared exists in the template, so a fresh scaffold is green; the population the ramp protects is an install that made its own packages/shared/* before the law existed, which meets the findings as NOTEs while its baseVersion is below 2.1.0. One minor is the span the two anatomy ramps of the same step ran. Discharge = the 2.2.0 record's rampExpiry naming this site's population (every vintage below 2.1.0), with its sweep in that release's runbook section (inline each single-consumer shared export into its consumer, delete each unimported one), and this row is deleted in the same diff; OR a reviewed rampExtensions entry re-targets it.",
+      "reviewedOn": "2026-12-31"
     }
   ]
 }

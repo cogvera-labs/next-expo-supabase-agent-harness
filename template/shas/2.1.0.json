@@ -844,6 +844,19 @@
         ]
       },
       {
+        "sha256": "aa84515e69cd59cc0a9421ea1551bd6dba11aaec72c800f76e44ab4f28abc54d",
+        "sites": [
+          [
+            29511,
+            "SECURITY_OWNERS"
+          ],
+          [
+            167441,
+            "SECURITY_TXT_EXPIRES"
+          ]
+        ]
+      },
+      {
         "sha256": "b091e56dd8d0bf55a6cad0ebe4e5ac7d5a10098bb8d21497b4b4f0eaaf6ab4b8",
         "sites": [
           [
@@ -1070,6 +1083,15 @@
       },
       {
         "sha256": "41e80414e19583282da24ee0711af40bdaddea4943e54f244fab952747bbedcc",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
+        "sha256": "59ce5511571c0ce35137020db532d3b8939fa4310fe76d6f1d156a03211b4544",
         "sites": [
           [
             14122,
@@ -1676,6 +1698,9 @@
       }
     ],
     "tools/check-workspace-deps.mjs": [
+      {
+        "sha256": "236fe33a6668e6ad1db2ac6ee6d28ab87d0b92a29b063215a485669414a5c8fd"
+      },
       {
         "sha256": "afbf6678e331cdc7a234590cf2d93199e5077cf772d662bcc8097fb6ca8f08ed"
       }

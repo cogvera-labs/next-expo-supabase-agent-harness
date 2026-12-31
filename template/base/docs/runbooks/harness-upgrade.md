@@ -5555,6 +5555,13 @@ as well: `{ "path": "../../platform/supabase" }`. The note names any other refer
 missing, from a package of your own or from the root `tsconfig.json`. `update` keeps a line you add
 to the root file and parks its own copy of it, as it does for any harness file you have edited.
 
+### `boundaries` prints a note on your own `packages/shared/*`
+
+Only if you made a shared package: the template has none. Every export of one now needs at least two
+importing workspaces, tests excluded. The note becomes a failure at 2.2.0, and there is no allow
+file. Move an export with one importing workspace into that workspace, and delete an export with
+none.
+
 ### A vertical can import the error table instead of copying it
 
 **Optional: nothing prints or fails if you skip it.** `@app/supabase` owns the table that turns a

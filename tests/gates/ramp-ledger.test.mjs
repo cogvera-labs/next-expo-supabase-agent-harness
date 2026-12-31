@@ -786,12 +786,13 @@ test('the SHIPPED 0.7.0 rampExpiry record equals what the shipped call sites com
   // file:line site entry they carried (the first release at or past their 1.2.0 deadline), which
   // NARROWS the set again: i18n carries no ramp now. 2.0.0's two extensions (version-sync's eol
   // arrival re-opened at minVersion 2.0.0 and reviewer-verdicts' round budget moved to 2.1.0)
-  // stay noting here, as they were, and move no count. FORTY-FIVE since 2.1.0 added contracts'
-  // project references to and from packages/*/* (#158, minVersion 2.1.0, due 2.2.0), which
-  // WIDENS it: contracts carried no ramp before.
+  // stay noting here, as they were, and move no count. FORTY-SIX since 2.1.0 added two sites due
+  // 2.2.0: contracts' project references to and from packages/*/* (#158), which WIDENS the set,
+  // because contracts carried no ramp before, and the rule of two (#176), which widens no gate
+  // set, because boundaries already carries ramps that note here.
   const fresh = classifyForInstall('0.6.0', '0.7.0', sites)
   assert.equal(fresh.expired.length, 0)
-  assert.equal(fresh.noting.length, 45)
+  assert.equal(fresh.noting.length, 46)
   assert.deepEqual(
     [...new Set(fresh.noting.map((s) => s.gate))].sort(),
     [
@@ -1175,6 +1176,13 @@ const OPENED_110 = [
   `'${WORKFLOW_HARDENING}'`,
   EDGE_SCOPE, // mutation-scope.mjs
 ]
+// The rule of two (#176, for 2.1.0): one boundaries site opened at minVersion 2.1.0 and due
+// 2.2.0, so it reads as advisory for every vintage below 2.1.0 at every version below 2.2.0,
+// and every NOTE list below that release carries it. check-workspace-deps.mjs sorts after
+// check-workflow-hardening.mjs and before mutation-scope.mjs.
+const RULE_OF_TWO = 'the rule of two over packages/shared/* exports'
+/** What a 1.0.x base meets as NOTEs: OPENED_110 and the two sites 2.1.0 opened, in scanner order. */
+const NOTING_10X = [`'${NESTED_REFERENCES}'`, ...OPENED_110.slice(0, -1), `'${RULE_OF_TWO}'`, EDGE_SCOPE]
 
 test('0.11.1 → 1.0.0 → 1.1.0 → 2.0.0 → 2.1.0 — the eol ARRIVAL escape reaches the vintages it used to exclude, one release on each time', () => {
   const sites = shippedRampSites()
@@ -1384,8 +1392,8 @@ test('the SHIPPED 1.0.1 rampExpiry record equals what the shipped call sites com
   // it advisory for this base. contracts' packages/*/* references (#158), opened at 2.1.0, join.
   assert.deepEqual(
     at100.noting.map((s) => s.detail),
-    [`'${NESTED_REFERENCES}'`, ...OPENED_110],
-    '1.0.0 meets only the twenty-two sites and the one 2.1.0 opened, under the current fleet',
+    NOTING_10X,
+    '1.0.0 meets only the twenty-two sites and the two 2.1.0 opened, under the current fleet',
   )
   assert.match(record.why, /ramp-expectations\.mjs/)
 })
@@ -1462,7 +1470,7 @@ test('the SHIPPED 1.1.0 rampExpiry record equals what the shipped call sites com
     // deleted at 2.0.0).
     assert.deepEqual(
       at.noting.map((s) => s.detail),
-      [`'${NESTED_REFERENCES}'`, ...OPENED_110],
+      NOTING_10X,
     )
   }
   // Every 1.0.x vintage meets NOTHING expired and exactly the twenty-two NOTEs of OPENED_110,
@@ -1483,14 +1491,14 @@ test('the SHIPPED 1.1.0 rampExpiry record equals what the shipped call sites com
         (s) =>
           s.minVersion === '1.1.0' ||
           (s.minVersion === '2.1.0' &&
-            [`"${ARRIVAL}"`, `'${NESTED_REFERENCES}'`].includes(s.detail)),
+            [`"${ARRIVAL}"`, `'${NESTED_REFERENCES}'`, `'${RULE_OF_TWO}'`].includes(s.detail)),
       ),
-      `${base} meets only 1.1.0-opened sites, the re-opened arrival and the one 2.1.0 opened`,
+      `${base} meets only 1.1.0-opened sites, the re-opened arrival and the two 2.1.0 opened`,
     )
     assert.deepEqual(
       at.noting.map((s) => s.detail),
-      [`'${NESTED_REFERENCES}'`, ...OPENED_110],
-      `${base} meets only the twenty-two sites of OPENED_110 and the one 2.1.0 opened`,
+      NOTING_10X,
+      `${base} meets only the twenty-two sites of OPENED_110 and the two 2.1.0 opened`,
     )
   }
   assert.match(record.why, /SWEEPS\['1\.0\.0'\]/)
@@ -1553,10 +1561,10 @@ test('the SHIPPED 2.0.0 rampExpiry record equals what the shipped call sites com
   assert.ok(!record.affects.includes('1.1.0'))
 
   // The 1.0.x vintages meet exactly EIGHTEEN 1.1.0-opened sites across FIFTEEN gates, and
-  // nothing older; the five that stay NOTEs are the three reviewer-verdicts sites dated 2.1.0
+  // nothing older; the six that stay NOTEs are the three reviewer-verdicts sites dated 2.1.0
   // (the ledger v2, the model check, and the round budget this record extends), the eol
-  // arrival this record re-opens at minVersion 2.0.0, and, under the current fleet, the
-  // contracts site 2.1.0 opened (#158).
+  // arrival this record re-opens at minVersion 2.0.0, and, under the current fleet, the two
+  // 2.1.0 opened: the contracts site (#158) and the rule of two (#176).
   const FIFTEEN = [
     'data-flow',
     'db-limits',
@@ -1580,6 +1588,7 @@ test('the SHIPPED 2.0.0 rampExpiry record equals what the shipped call sites com
     `'${ROUND_BUDGET}'`,
     `'${LEDGER_V2}'`,
     `"${ARRIVAL}"`,
+    `'${RULE_OF_TWO}'`,
   ]
   for (const base of ['1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4']) {
     const at = classifyForInstall(base, '2.0.0', sites)
@@ -1593,7 +1602,10 @@ test('the SHIPPED 2.0.0 rampExpiry record equals what the shipped call sites com
   // that the wave is dated, not blanket, and the reason no lane leg on v1.1.0 may red.
   const at110 = classifyForInstall('1.1.0', '2.0.0', sites)
   assert.equal(at110.expired.length, 0)
-  assert.deepEqual(at110.noting.map((s) => s.detail), [`'${NESTED_REFERENCES}'`, `"${ARRIVAL}"`])
+  assert.deepEqual(
+    at110.noting.map((s) => s.detail),
+    [`'${NESTED_REFERENCES}'`, `"${ARRIVAL}"`, `'${RULE_OF_TWO}'`],
+  )
   assert.match(record.why, /SWEEPS\['1\.1\.0'\]/)
   assert.match(record.why, /ramp-expectations\.mjs/)
 })
@@ -1660,15 +1672,15 @@ test('the SHIPPED 2.1.0 rampExpiry record equals what the shipped call sites com
   const fresh = classifyForInstall('1.0.4', '2.1.0', sites).expired.filter((s) => !at200.has(s.detail))
   assert.deepEqual(fresh.map((s) => s.detail).sort(), REVIEWER)
   assert.ok(fresh.every((s) => s.gate === 'reviewer-verdicts' && s.minVersion === '1.1.0'))
-  // An install at or above 1.1.0 meets no expiry, and two NOTEs: the site this release opens
-  // (contracts over packages/*/*, #158) and the arrival it re-opens. Both are inert for a
-  // project 2.1.0 scaffolds, and both expire at 2.2.0.
-  const TWO = [`'${NESTED_REFERENCES}'`, `"${ARRIVAL}"`]
+  // An install at or above 1.1.0 meets no expiry, and three NOTEs: the two sites this release
+  // opens (contracts over packages/*/*, #158, and the rule of two, #176) and the arrival it
+  // re-opens. All are inert for a project 2.1.0 scaffolds, and all expire at 2.2.0.
+  const THREE = [`'${NESTED_REFERENCES}'`, `"${ARRIVAL}"`, `'${RULE_OF_TWO}'`]
   for (const base of ['1.1.0', '2.0.0', '2.0.15']) {
     const at = classifyForInstall(base, '2.1.0', sites)
     assert.equal(at.expired.length, 0, `${base} must meet no expiry at 2.1.0`)
-    assert.deepEqual(at.noting.map((s) => s.detail), TWO, base)
-    assert.deepEqual(classifyForInstall(base, '2.2.0', sites).expired.map((s) => s.detail), TWO, base)
+    assert.deepEqual(at.noting.map((s) => s.detail), THREE, base)
+    assert.deepEqual(classifyForInstall(base, '2.2.0', sites).expired.map((s) => s.detail), THREE, base)
   }
   assert.equal(classifyForInstall('2.1.0', '2.1.0', sites).noting.length, 0)
   assert.match(record.why, /ramp-expectations\.mjs/)
