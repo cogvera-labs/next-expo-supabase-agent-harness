@@ -61,6 +61,18 @@ const WORKSPACE_PACKAGES = [
 const nextConfig: NextConfig = {
   transpilePackages: WORKSPACE_PACKAGES,
 
+  // NEXT WRITES NO AGENTS.md HERE. This project's agent instructions are the root AGENTS.md,
+  // which the harness ships and checks. `next dev` adds up to two blocks of its own to an
+  // apps/web/AGENTS.md on every start, so a second instruction file turns up untracked after
+  // the dev server has run once. Each block has its own switch and both default to on.
+  // `agentUpgrade` also makes the first `next dev` or `next build` an agent runs stop with an
+  // upgrade reminder, which would red the web-compile gate on a tree nobody changed. Version
+  // advisories reach this project through Renovate and the CI dependency scan instead.
+  // SOURCE: https://nextjs.org/docs/app/api-reference/config/next-config-js/agentRules (disable agent rules)
+  // SOURCE: https://nextjs.org/docs/app/api-reference/config/next-config-js/agentUpgrade (`false` disables the reminders)
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+
   // The WEB ANALOG of apps/mobile/metro.config.js's resolver shim. The @app/* packages above
   // are `moduleResolution: NodeNext` (they type-check under `tsc -b` and their emitted dist is
   // valid Node ESM), so their relative imports carry explicit `.js` extensions that map to a

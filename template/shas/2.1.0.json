@@ -1168,6 +1168,9 @@
     ],
     "eslint.config.mjs": [
       {
+        "sha256": "310afcf7704261dc5ea30c8e43654f70e1031cbc8eca56ce16747f7b30c600b6"
+      },
+      {
         "sha256": "3d6f1c541d395f9db1f5482ba50568883fc8ee24fc2e8aaa40165fce1598e06b"
       }
     ],
@@ -2822,6 +2825,9 @@
       }
     ],
     "apps/web/next.config.ts": [
+      {
+        "sha256": "37303492fb62ad6715b3902b479eea180a0f2412dccdcac4f285e1395deecd94"
+      },
       {
         "sha256": "5f86a6d0f39e61f216b7b2b805b5f7e045ef020184210320fd040adf99160353"
       }

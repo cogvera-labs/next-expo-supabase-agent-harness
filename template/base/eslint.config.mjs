@@ -84,6 +84,10 @@ export default tseslint.config(
       '**/coverage/**',
       '**/*.tsbuildinfo',
       '**/.expo/**',
+      // Where `enable` and `update` park an incoming file that yours has diverged from. It is
+      // gitignored and in no tsconfig, so a parked .ts or .tsx kept `pnpm lint` red until it
+      // was merged. ESLint reads no .gitignore; Biome and knip do.
+      '.harness/pending/**',
       'apps/mobile/android/**', // CNG prebuild output — generated, never committed
       'apps/mobile/ios/**', // CNG prebuild output — generated, never committed
       'packages/platform/supabase/src/database.types.ts', // `supabase gen types` output; types-drift-gated
