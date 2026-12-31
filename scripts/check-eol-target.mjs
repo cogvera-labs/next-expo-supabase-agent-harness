@@ -54,11 +54,28 @@ const RELEASE_RE = /^\d+\.\d+\.\d+$/
 const version = JSON.parse(read('package.json')).version
 const problems = []
 
-/** Every production-scope row carrying a parseable removalTarget, as {package, target}. */
-const datedRows = (register) =>
-  (Array.isArray(register?.deprecated) ? register.deprecated : [])
+/**
+ * Every support exception carrying a parseable removalTarget, as {package, target}. A
+ * products[] row may keep a pin on a line its vendor has dropped until a release (2.0.15),
+ * and `arrivedAcceptances` judges that release exactly as it judges a deprecated row's.
+ */
+const datedExceptions = (register) =>
+  (Array.isArray(register?.products) ? register.products : []).flatMap((p) =>
+    (Array.isArray(p?.exceptions) ? p.exceptions : [])
+      .filter((e) => RELEASE_RE.test(String(e?.removalTarget ?? '')))
+      .map((e) => ({
+        package: `${String(p.package)} ${String(e.line)} (vendor-support exception)`,
+        target: String(e.removalTarget),
+      })),
+  )
+
+/** Every production-scope row and support exception with a target, as {package, target}. */
+const datedRows = (register) => [
+  ...(Array.isArray(register?.deprecated) ? register.deprecated : [])
     .filter((r) => r?.scope === 'production' && RELEASE_RE.test(String(r?.removalTarget ?? '')))
-    .map((r) => ({ package: String(r.package), target: String(r.removalTarget) }))
+    .map((r) => ({ package: String(r.package), target: String(r.removalTarget) })),
+  ...datedExceptions(register),
+]
 
 let register
 try {
@@ -153,7 +170,9 @@ if (problems.length > 0) {
   process.exit(1)
 }
 
+const exceptionCount = datedExceptions(register).length
 console.log(
-  `EOL TARGET: CLEAN (${String(dated.length)} production-scope removalTarget(s) at v${version}, none arrived` +
-    `${reachSummary === undefined ? '' : `; ${reachSummary}`})`,
+  `EOL TARGET: CLEAN (${String(dated.length - exceptionCount)} production-scope removalTarget(s) at v${version}, none arrived` +
+    `${reachSummary === undefined ? '' : `; ${reachSummary}`}` +
+    `${exceptionCount === 0 ? '' : `; ${String(exceptionCount)} vendor-support exception(s), none arrived`})`,
 )

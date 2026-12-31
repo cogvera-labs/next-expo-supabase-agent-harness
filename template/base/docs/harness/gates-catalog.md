@@ -112,7 +112,9 @@ Source: no script of its own; the step runs `pnpm exec biome ci .` with
 Formatting, import organization, read-only (CI-grade `ci`, not `check --write`).
 Fix with `pnpm format`. Generated-but-committed artifacts (the design-tokens adapters,
 the Supabase type mirror, the committed contract inventories) are excluded —
-byte-stability there belongs to their regen-diff gates.
+byte-stability there belongs to their regen-diff gates. So is `apps/web/next-env.d.ts`,
+which Next rewrites on every `next dev` and `next build` in its own style: the project
+gitignores it, and the exclusion covers a project that still tracks it.
 **Anti-vacuity:** mis-indent any `.ts` file → FAIL naming the file.
 
 ### 2. gate-integrity — `node tools/check-gate-integrity.mjs`
@@ -748,6 +750,17 @@ file's arithmetic behind a vendor's commitment, so the register carries the set 
 quote and refuses the date. React Native is the exception that proves the rule and the
 strongest row in the file: it publishes a numbered commitment — *"we're committed to maintain
 the latest 3 minor series"* — and a dated table naming a support tier per minor series.
+**A dated exception carries a pin on an unsupported line (2.0.15).** Two vendors can disagree:
+Expo SDK 57 requires `react-native` 0.86 and Expo still supports it, while React Native stopped
+supporting 0.86 when 0.89 shipped. Leaving 0.86 in `supported` would make the register say
+something false about the vendor, so a `products[]` row may carry `exceptions[]` instead, each
+one `{line, removalTarget, reason}`. The step then prints
+`UNSUPPORTED BY ITS VENDOR, carried by exception` on every run. An exception covers one line. It
+reds when the installed harness reaches its `removalTarget`, when no pin is on its line, when the
+vendor does support the line, and when the reason or the target is missing. The date is a harness
+release and not a calendar date, because the chain reads no clock; the 31-day review window is
+the calendar bound. An exception changes what the gate accepts and nothing about the risk: a
+fault in the unsupported version still gets no fix from its vendor.
 **The upgrade cost, paid in the same diff.** `tools/eol.json` is seeded and **deliberately
 planted**, so an existing install receives the harness's own rows on its next `update` — and a
 consumer's lockfile is a *superset* of the harness's, so those rows will not cover everything
@@ -785,6 +798,8 @@ a production-closure deprecation as `development` (or a dev-only one as `product
 FAIL, because `scope` is recomputed from the lockfile rather than believed; drop a
 production row's `removalTarget`, or reach it → FAIL; empty a row's `reason` → FAIL; pin a
 product onto a line its vendor no longer supports → FAIL quoting the vendor and the URL;
+delete the exception that carries such a pin, reach its `removalTarget`, move the pin off its
+line, or empty its `reason` → FAIL;
 strip a `products[]` row's policy quote or source → FAIL; and delete `tools/eol.json`
 outright on an installed tree → FAIL, because absence must never read as nothing-to-check.
 
@@ -1995,17 +2010,22 @@ lane ran `next build`. It compiles only: the client-bundle purity scan stays in 
 (`build-check.mjs --web`), which reads a real build's `.next/static`.
 
 Stamped, which is what makes a full Next build affordable in a chain every turn ends on.
-The inputs are `apps/web`, `packages`, `tsconfig.base.json`, `pnpm-workspace.yaml` and
-`pnpm-lock.yaml` plus the machinery; `.next` and `dist` are never hashed; CI never honours
+The inputs are `apps/web`, `packages`, `tsconfig.base.json`, `pnpm-workspace.yaml`,
+`pnpm-lock.yaml` and the project root's `.env` (hashed as missing where there is none) plus
+the machinery; `.next` and `dist` are never hashed; CI never honours
 a stamp, so `static` builds on every pull request. The binary runs through `exec`, never a
 `package.json` script an agent could redefine, and `--webpack` matches the seeded script.
 It runs after `types`, whose `tsc -b` emits the declarations Next's own type check reads:
 run alone on a fresh clone it reds with TS6305 and names that command. For each Supabase key
 the build needs that neither the caller nor an `apps/web/.env*` file sets, it supplies the
 `web-build` job's placeholder, byte for byte, and prints which keys it filled (the stamp
-hashes files, not the environment). The build rewrites the committed
-`apps/web/next-env.d.ts`, and the step restores it, so the tree stays clean and a second run
-stamp-hits. Skips loudly without `apps/web` or `node_modules`; fails closed in CI.
+hashes files, not the environment). A placeholder outranks the root `.env` that
+`apps/web/next.config.ts` loads, so a copy of `.env.example` that is not filled in yet cannot
+red the step; a name that file sets beyond the placeholder keys does reach the build. The
+build writes `apps/web/next-env.d.ts`, which Next manages and the project gitignores, and
+the step puts it back as it found it: removed where there was none, restored where there
+was one (a project that still tracks the file would otherwise be left with it modified). So
+a second run stamp-hits. Skips loudly without `apps/web` or `node_modules`; fails closed in CI.
 
 Shipped **ramped** (`minVersion 1.1.0`, `until 1.2.0`): `update` injects the step into an
 existing chain, so below that baseVersion a failed build was a NOTE carrying the output,

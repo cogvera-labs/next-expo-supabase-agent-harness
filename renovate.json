@@ -244,22 +244,22 @@
       "allowedVersions": "!/^57\\.0\\.5$/"
     },
     {
-      "description": "typescript-eslint 8.73.0 adds no-unsafe-class-instance-assignment to strictTypeChecked, and the rule overflows the stack on a recursive conditional type, so `lint` crashes in a fresh scaffold. The catalog holds 8.72.2 and this skips that one release; the hold is a row in scripts/ci/catalog-holds.json, kept with the pin and this rule by tests/gates/catalog-held-releases.test.mjs. A later release still reaches a pull request, where `bootstrap-linux` lints a scaffold with it.",
+      "description": "typescript-eslint 8.73.0 crashes `lint` on a file the scaffold ships, and 8.78.0 adds no-unnecessary-type-annotations and no-unsafe-never to strictTypeChecked, which red more of them. The catalog holds 8.77.0 and this skips the releases that fail; the hold is a row in scripts/ci/catalog-holds.json, kept with the pin and this rule by tests/gates/catalog-held-releases.test.mjs. A later release still reaches a pull request, where `bootstrap-linux` lints a scaffold with it.",
       "matchFileNames": ["template/base/pnpm-workspace.yaml"],
       "matchPackageNames": ["typescript-eslint"],
-      "allowedVersions": "!/^8\\.73\\.0$/"
+      "allowedVersions": "!/^8\\.(73|78|79)\\.0$/"
     },
     {
-      "description": "react-native-reanimated 4.8.0 supports React Native 0.87 to 0.89, and the scaffold is on 0.86, so its Android build stops at reanimated's assertMinimalReactNativeVersionTask. No workspace package declares it: it arrives as a peer of react-native-css-interop, so the template holds 4.7.2 with an override, and this skips that one release. tests/gates/override-held-releases.test.mjs fails if either half goes.",
+      "description": "react-native-reanimated 4.8 and later support React Native 0.87 and up, and the scaffold is on 0.86, so its Android build stops at reanimated's assertMinimalReactNativeVersionTask. No workspace package declares it: it arrives as a peer of react-native-css-interop, so the template holds 4.7.2 with an override, and this skips every later 4.x minor until the scaffold moves off 0.86. tests/gates/override-held-releases.test.mjs fails if either half goes.",
       "matchFileNames": ["template/base/pnpm-workspace.yaml"],
       "matchPackageNames": ["react-native-reanimated"],
-      "allowedVersions": "!/^4\\.8\\.0$/"
+      "allowedVersions": "!/^4\\.([89]|[1-9]\\d+)\\./"
     },
     {
-      "description": "react-native-worklets 0.14.0 supports React Native 0.87 to 0.89 and is the release react-native-reanimated 4.8.0 needs; 4.7.2 needs 0.13.x. The template holds 0.13.1 with an override, and this skips that one release. tests/gates/override-held-releases.test.mjs fails if either half goes.",
+      "description": "react-native-worklets 0.14 and later support React Native 0.87 and up, and react-native-reanimated 4.7.2 needs 0.13.x. The template holds 0.13.1 with an override, and this skips every later 0.x minor until the scaffold moves off 0.86. tests/gates/override-held-releases.test.mjs fails if either half goes.",
       "matchFileNames": ["template/base/pnpm-workspace.yaml"],
       "matchPackageNames": ["react-native-worklets"],
-      "allowedVersions": "!/^0\\.14\\.0$/"
+      "allowedVersions": "!/^0\\.(1[4-9]|[2-9]\\d)\\./"
     },
     {
       "description": "next minors move the App Router contract. Patches, which carry the security floor, still flow.",

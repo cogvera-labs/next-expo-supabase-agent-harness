@@ -42,7 +42,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         # harden-runner egress blocking is unsupported on Windows (audit-only);
         # declaring audit everywhere keeps the two legs honest and identical.
         with:
@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,7 +137,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         # harden-runner egress blocking is Linux-only; audit keeps the step identical.
         with:
           egress-policy: audit
@@ -191,7 +191,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -459,7 +459,7 @@ jobs:
           fi
           git checkout -q -- apps/web/app/providers.tsx
           [ -z "$(git status --porcelain apps/web)" ] \
-            || { git status --porcelain apps/web; echo '::error::CANARY: a failed web build left apps/web dirty — the committed next-env.d.ts must be restored'; exit 1; }
+            || { git status --porcelain apps/web; echo '::error::CANARY: a failed web build left apps/web dirty — the step must leave apps/web as it found it'; exit 1; }
           echo 'canary OK: web-compile went red on a server-only import types could not see'
       - name: 'Canary 36: every orgs state test id removed from apps/web/e2e → route-manifest must FAIL naming orgs'
         working-directory: ${{ runner.temp }}/canary
@@ -761,7 +761,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -961,7 +961,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1103,7 +1103,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Supabase's local ports (54320-54329) sit inside Linux's ephemeral range (32768-60999).
@@ -1243,8 +1243,9 @@ jobs:
         working-directory: .selftest/boot
         # 1.1.0 (#77): the cold --min-floor run above ran a real `next build` and recorded the
         # web-compile stamp, so the warm run must ride it instead of building again. `next build`
-        # rewrites the committed apps/web/next-env.d.ts and the step restores it; a dirty
-        # apps/web would be a defect of its own and would also miss this stamp on every run.
+        # writes apps/web/next-env.d.ts, which the scaffold gitignores, and the step puts it back
+        # as it found it: a copy left behind would miss this stamp on every run, and a dirty
+        # apps/web would be a defect of its own.
         run: |
           if grep -E '^web-compile: STAMPED.*inputs unchanged' warm-validate.log; then
             echo 'web-compile stamp engaged on the warm run: OK'
@@ -1255,7 +1256,7 @@ jobs:
           dirty="$(git status --porcelain apps/web)"
           if [ -n "$dirty" ]; then
             echo "$dirty"
-            echo '::error::two validate runs left apps/web dirty — the web build must restore the committed next-env.d.ts'
+            echo '::error::two validate runs left apps/web dirty — the web build step must leave apps/web as it found it'
             exit 1
           fi
           echo 'apps/web is clean after two validate runs: OK'
@@ -1600,7 +1601,8 @@ jobs:
             echo '::error::web-e2e: a spec was skipped or did not run (log above)'
             exit 1
           fi
-          git checkout -q -- apps/web/next-env.d.ts
+          # The build wrote it. The scaffold ignores it (2.0.15), so there is no copy to restore.
+          rm -f apps/web/next-env.d.ts
       - name: 'Canary 39: zod switched back to its eval probe → the CSP spec must report the blocked eval'
         working-directory: .selftest/boot
         run: |
@@ -1624,7 +1626,8 @@ jobs:
           fi
           grep -q 'script-src blocked eval' csp-canary.log \
             || { cat csp-canary.log; echo '::error::CSP CANARY: the spec went red, but not on the blocked eval (log above)'; exit 1; }
-          git checkout -q -- packages/platform/env/src/client.ts apps/web/next-env.d.ts
+          git checkout -q -- packages/platform/env/src/client.ts
+          rm -f apps/web/next-env.d.ts
           echo 'canary OK: without the jitless switch the CSP spec reports the blocked eval'
 
   # ---------------------------------------------------------------------------
@@ -1644,7 +1647,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Supabase's local ports (54320-54329) sit inside Linux's ephemeral range (32768-60999).
@@ -1913,7 +1916,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2298,7 +2301,7 @@ jobs:
             why: the vintage leg A vacated at 2.0.0 — the eighteen 1.1.0-opened expiries and nothing older
     name: "upgrade (leg ${{ matrix.leg }} — ${{ matrix.baseline || 'previous release' }})"
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2398,7 +2401,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2451,7 +2454,7 @@ jobs:
     # started by its own CLI below (see bootstrap-linux: a bare postgres container
     # would have no auth schema, no auth.uid(), no GoTrue JWTs).
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Supabase's local ports (54320-54329) sit inside Linux's ephemeral range (32768-60999).
@@ -2590,7 +2593,7 @@ jobs:
     # started by its own CLI below (see bootstrap-linux for why a bare postgres
     # service container would be the wrong engine).
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Supabase's local ports (54320-54329) sit inside Linux's ephemeral range (32768-60999).
@@ -2615,7 +2618,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Install Maestro CLI (pinned zip, sha256-verified — the install script verifies nothing)
         run: |
           curl -fsSL -o maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.6.1/maestro.zip

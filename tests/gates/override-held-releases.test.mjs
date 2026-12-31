@@ -55,17 +55,20 @@ const read = (/** @type {string} */ rel) => readFileSync(join(ROOT, rel), 'utf8'
 const HELD = [
   {
     name: 'react-native-reanimated',
-    broken: ['4.8.0'],
+    // 4.10.0 is not published. It stands for the next minor: the first rule skipped 4.8.0
+    // alone, so Renovate proposed 4.9.0, which drops 0.86 as well.
+    broken: ['4.8.0', '4.8.1', '4.9.0', '4.10.0'],
     hold: '4.7.2',
     reactNative: ['0.86', '0.87', '0.88'],
-    why: "4.8.0 supports React Native 0.87 to 0.89, so on 0.86 the Android build stops at reanimated's assertMinimalReactNativeVersionTask",
+    why: "4.8 and later support React Native 0.87 and up, so on 0.86 the Android build stops at reanimated's assertMinimalReactNativeVersionTask",
   },
   {
     name: 'react-native-worklets',
-    broken: ['0.14.0'],
+    // 0.16.0 is not published, and stands for the next minor as above.
+    broken: ['0.14.0', '0.14.3', '0.15.0', '0.16.0'],
     hold: '0.13.1',
     reactNative: ['0.86', '0.87', '0.88'],
-    why: '0.14.0 supports React Native 0.87 to 0.89 and is the release react-native-reanimated 4.8.0 needs; 4.7.2 needs 0.13.x',
+    why: '0.14 and later support React Native 0.87 and up, and react-native-reanimated 4.7.2 needs 0.13.x',
   },
 ]
 

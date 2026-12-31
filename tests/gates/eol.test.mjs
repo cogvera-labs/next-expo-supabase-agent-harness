@@ -374,6 +374,95 @@ test('minor-series matching is a distinct mode — a 0.x vendor policy needs it'
   assert.match(support(reg, { 'react-native': '0.83.1' }).problems.join('\n'), /on the 0\.83 line/)
 })
 
+// ---- support exceptions: a pin kept on a line the vendor has dropped (2.0.15) -----------
+// The register is reviewed data, so before exceptions existed the cheapest way past a red
+// here was to leave a dropped line in `supported`, which makes the file say something false
+// about the vendor. These prove the honest record works, is printed, and cannot go stale.
+const RN = {
+  products: [
+    {
+      id: 'rn',
+      package: 'react-native',
+      match: 'minor',
+      supported: ['0.89', '0.88', '0.87'],
+      policy: 'We are committed to maintaining the latest three minor series of this library.',
+      source: 'https://example.invalid/releases',
+      exceptions: [
+        {
+          line: '0.86',
+          removalTarget: '2.1.0',
+          reason: 'The SDK this scaffold is on pins this line, and the next SDK moves it off.',
+        },
+      ],
+    },
+  ],
+}
+
+test('an exception carries an unsupported pin, and the caller is told so it can print it', () => {
+  const { problems, judged, carried } = support(RN, { 'react-native': '0.86.2' })
+  assert.deepEqual(problems, [])
+  assert.equal(judged, 1)
+  assert.equal(carried.length, 1)
+  assert.match(carried[0], /react-native@0\.86\.2 is on the 0\.86 line, which its VENDOR no longer supports/)
+  assert.match(carried[0], /as an exception until harness 2\.1\.0: The SDK this scaffold is on/)
+})
+
+test('the same pin with the exception removed reds — the exception is what carries it', () => {
+  const reg = clone(RN)
+  delete reg.products[0].exceptions
+  const { problems, carried } = support(reg, { 'react-native': '0.86.2' })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /is on the 0\.86 line, which tools\/eol\.json does not list/)
+  assert.deepEqual(carried, [])
+})
+
+test('an exception covers ONE line — another unsupported line beside it still reds', () => {
+  const { problems } = support(RN, { 'react-native': '0.85.3' })
+  assert.match(problems.join('\n'), /react-native@0\.85\.3 is on the 0\.85 line/)
+})
+
+test('an exception whose pin has moved reds — it cannot outlive its subject', () => {
+  const { problems, carried } = support(RN, { 'react-native': '0.88.2' })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /the exception for react-native 0\.86 matches no version this tree pins or resolves \(0\.88\.2\)/)
+  assert.deepEqual(carried, [])
+})
+
+test('an exception for a product the tree does not have is silent, like the product', () => {
+  const { problems, judged } = support(RN, {})
+  assert.deepEqual(problems, [])
+  assert.equal(judged, 0)
+})
+
+test('a malformed exception reds: no target, no reason, a range for a line, or a supported line', () => {
+  const withException = (over) => {
+    const reg = clone(RN)
+    Object.assign(reg.products[0].exceptions[0], over)
+    return support(reg, { 'react-native': '0.86.2' }).problems.join('\n')
+  }
+  assert.match(withException({ removalTarget: undefined }), /`removalTarget` is undefined — it must be a release/)
+  assert.match(withException({ removalTarget: '2027-03-31' }), /`removalTarget` is "2027-03-31" — it must be a release/)
+  assert.match(withException({ reason: 'later' }), /`reason` must say why/)
+  assert.match(withException({ line: '0.x' }), /`line` must name ONE version line/)
+  assert.match(withException({ line: '0' }), /`line` must name ONE version line/)
+  assert.match(withException({ line: '0.87' }), /the same line is in `supported`/)
+  const notAList = clone(RN)
+  notAList.products[0].exceptions = notAList.products[0].exceptions[0]
+  assert.match(
+    support(notAList, { 'react-native': '0.86.2' }).problems.join('\n'),
+    /`exceptions` must be an array/,
+  )
+})
+
+test('a support exception ARRIVES at its removalTarget and not before', () => {
+  const at = (running) =>
+    arrivedAcceptances({ rows: [], products: RN.products, path: PATH, running, cmp: cmpDotted })
+  assert.deepEqual(at('2.0.15'), [])
+  assert.deepEqual(at(null), [], 'no installed release means nothing to compare against')
+  assert.match(at('2.1.0').join('\n'), /keeps react-native on 0\.86, a line its VENDOR no longer supports/)
+  assert.match(at('2.1.0').join('\n'), /it has ARRIVED/)
+})
+
 test('a product absent from both the catalog and the lockfile is silent, not red', () => {
   // A scaffold that dropped apps/mobile has no `expo`, and demanding one would be this gate
   // asserting a product shape the harness does not require. Absent from BOTH sources — an
@@ -449,7 +538,7 @@ test('the shipped support rows quote a real vendor policy at a real URL', () => 
   assert.deepEqual(problems, [])
 })
 
-test('the shipped support rows accept the catalog’s own expo and react-native pins', () => {
+test('the shipped support rows accept the catalog’s own pins, and say which are exceptions', () => {
   const catalog = readFileSync(join(ROOT, 'template/base/pnpm-workspace.yaml'), 'utf8')
   const pin = (name) => new RegExp(`^  ${name}: (\\S+)`, 'm').exec(catalog)?.[1]
   const pins = new Map([
@@ -457,12 +546,18 @@ test('the shipped support rows accept the catalog’s own expo and react-native 
     ['react-native', pin('react-native')],
   ])
   assert.ok(pins.get('expo') !== undefined && pins.get('react-native') !== undefined)
-  const { problems, judged } = judgeSupported({
+  const { problems, judged, carried } = judgeSupported({
     register: shipped(),
     path: PATH,
     catalogPins: pins,
     resolved: new Map(),
   })
-  assert.deepEqual(problems, [], 'the shipped catalog must sit on lines its vendors still support')
+  assert.deepEqual(problems, [], 'each shipped pin sits on a supported line or a dated exception')
   assert.equal(judged, 2)
+  // EXACT, so that a second product cannot slide onto an exception without this line moving.
+  // React Native leaves the list when the catalog moves to Expo SDK 58.
+  assert.deepEqual(
+    carried.map((line) => line.split(' ')[0]),
+    [`react-native@${pins.get('react-native')}`],
+  )
 })

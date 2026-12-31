@@ -15,7 +15,7 @@ when they fall due.
 
 ## How to read this roadmap
 
-- **What is open today:** "Now: overdue", "Open findings", the 2.1.0 deadlines
+- **What is open today:** "Now: overdue", "Next: Expo SDK 58", "Open findings", the 2.1.0 deadlines
   in "2.0.0, and the deadlines it moved to 2.1.0", "Through mid-2027: dated
   external changes", "When something outside this project changes", "Project
   health" and "What this project will not do".
@@ -62,7 +62,11 @@ when they fall due.
   catalog now pins 8.72.2, the release before it, while the upgrade lanes
   install an older release's catalog and stay red); on two `astro` advisories
   in the documentation site's lockfile (Renovate's #300 fixes them); and on
-  intermittent fetch failures in `corpus-fidelity`.
+  intermittent fetch failures in `corpus-fidelity`. The scheduled `selftest` was
+  green again on most nights from 2026-12-08 to 2026-12-17. From 2026-12-18 it is
+  red every night, because upstream deprecated `fontfaceobserver`, which a fresh
+  scaffold resolves through `expo-font`; 2.0.15 records the acceptance, and the
+  security updates that turned the advisory jobs red.
 - **Find why the scheduled device lane's perf-harness phase goes red.** The
   mutation journey of issue #10 has passed since 1.0.0 fixed it, but
   `maestro-smoke` still failed on seven of the fourteen scheduled runs from
@@ -74,6 +78,15 @@ when they fall due.
   commit passed on other nights. 2.0.4 prints the measured values on a pass
   too, so the caps can be re-baselined from the lane's printed values; that
   re-baseline is the maintainer's decision (the 2.0.4 CHANGELOG).
+
+## Next: Expo SDK 58
+
+The scaffold is on Expo SDK 57, which Expo still supports, and so on React Native
+0.86, which React Native stopped supporting when 0.89 shipped on 2026-12-09.
+2.0.15 carries that as an exception in `tools/eol.json` that expires at 2.1.0.
+SDK 58 is on React Native 0.88. It also removes the `fontfaceobserver`
+acceptance, which expires at the same release, and lets the holds on
+`react-native-reanimated` and `react-native-worklets` move.
 
 ## Open findings
 
@@ -493,9 +506,8 @@ proposed again.
 
 | Date | What changes | Row |
 |---|---|---|
-| 2026-12-20 | Supabase announced that new tables stop getting Data API privileges automatically, on new projects from 2026-05-30 and on every project from 2026-10-30. On 2026-11-01 neither had landed: a hosted project created after 2026-05-30 still granted them by default. On 2026-11-20 no public source said either had landed: Supabase's last statement, on 2026-10-27, was that the cloud default had not changed and that a revised timeline would follow. The scaffold's migrations grant explicitly, so they are right either way; this is the date to check again. | `conformance-supabase-grants-arrival` |
-| 2026-12-31 | The EU AI Act's transitional period for Article 50(2) ends on 2026-12-02. The recorded disposition is a confirmed negative: the marking duty binds the provider of a generative AI system, not the author of software written with one. It was re-read on 2026-11-20, before the period ended, and held; this is the re-read after it ends. | `conformance-ai-act-transitional` |
-| 2026-12-31 | Re-check whether a harmonised standard for the Cyber Resilience Act has been cited. The CRA rows of the conformance map have a shelf life tied to this. | `conformance-cra-hens-citation` |
+| 2027-01-31 | Supabase announced that new tables stop getting Data API privileges automatically, on new projects from 2026-05-30 and on every project from 2026-10-30. On 2026-11-01 neither had landed: a hosted project created after 2026-05-30 still granted them by default. On 2026-12-31 no public source said either had landed: Supabase's last statement, on 2026-10-27, was that the cloud default had not changed and that a revised timeline would follow. The scaffold's migrations grant explicitly, so they are right either way; this is the date to check again. | `conformance-supabase-grants-arrival` |
+| 2027-03-31 | Re-check whether a harmonised standard for the Cyber Resilience Act has been cited. None was on 2026-12-31, and the Commission had given most of the standards three more months. The CRA rows of the conformance map have a shelf life tied to this. | `conformance-cra-hens-citation` |
 | 2027-05-31 | Google Play has raised the target API level it requires on 31 August in each of the last two years, and no 2027 level is published yet. This date is three months before the next 31 August. A level above 36 would raise the scaffold's floor, which needs a ramp in a minor release, so the question is asked early. | `conformance-play-target-api-window` |
 | 2027-06-11 | Six months before 2027-12-11, when the EU Cyber Resilience Act's reporting duties reach open-source software stewards (Article 24(3)). The maintainer decided on 2026-10-02 that Cogvera Labs is this project's open-source software steward, so its cybersecurity policy and its reporting route have to be ready by 2027-12-11. | `conformance-cra-art14-application` |
 | 2027-06-15 | ASD is consulting on replacing the Essential Eight. The Essential Eight register gets re-based or retired depending on the outcome. | `conformance-e8-retirement` |

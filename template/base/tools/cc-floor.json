@@ -1,14 +1,14 @@
 {
   "comment": "THE CLAUDE CODE VERSION FLOOR — the harness's enforcement layer IS `.claude/settings.json` plus hooks, which makes Claude Code its most load-bearing dependency and the only one whose own security history it never consulted. Through 0.5.0 this file did not exist: the harness held every framework it ships to a cited floor (tools/framework-floor.json) and held the tool it RUNS INSIDE to nothing. THE CITATIONS ARE THE POINT, not the number. A bare `\"floor\": \"2.1.163\"` is a number the next maintainer lowers when a teammate's CLI is old, because nothing in the file says what it costs; a floor whose every digit is attached to a published advisory is a number nobody lowers by accident. `advisories` is a SNAPSHOT of `gh api /advisories?ecosystem=npm&affects=@anthropic-ai/claude-code` and of the vendor's own advisory page (`vendorAdvisorySource`), taken on `checkedOn`, reduced to the advisories that set the floor plus every one that lands on this harness's own surface — it is evidence, not a vulnerability database, and the gate re-derives the floor FROM it rather than trusting the scalar. TWO GATES READ THIS FILE, SPLIT ON THE CLOCK, and no third one exists: the CLOCKLESS arithmetic (does the scalar equal the evidence beside it?) rides `version-sync` in the chain, because `pnpm validate` must give the same verdict on the same tree forever; the CLOCKFUL question (has anyone re-queried lately?) rides the scheduled `floor-review` job, where a lapsed review blocks a maintainer rather than a contributor. SOURCE: design/CONTROL-PLANE-FACTS.md (Fact 10)",
 
-  "checkedOn": "2026-11-08",
-  "advisoryCount": 29,
+  "checkedOn": "2026-12-31",
+  "advisoryCount": 30,
   "advisorySource": "gh api \"/advisories?ecosystem=npm&affects=@anthropic-ai/claude-code&per_page=100\"",
   "vendorAdvisorySource": "gh api \"/repos/anthropics/claude-code/security-advisories?per_page=100\"",
 
   "required": {
     "version": "2.1.260",
-    "why": "The earliest release outside EVERY published vulnerable range: the maximum patched version across the 29 npm-scoped advisories `advisorySource` returns and the three that, on `checkedOn`, only `vendorAdvisorySource` listed (the rows whose `url` is the vendor's). Derived, not chosen — `version-sync` recomputes it from `surfaceAdvisories` below and reds if this scalar drifts from the evidence in either direction.",
+    "why": "The earliest release outside EVERY published vulnerable range: the maximum patched version across the 30 npm-scoped advisories `advisorySource` returns and the two that, on `checkedOn`, only `vendorAdvisorySource` listed (the rows whose `url` is the vendor's). Derived, not chosen — `version-sync` recomputes it from `surfaceAdvisories` below and reds if this scalar drifts from the evidence in either direction.",
     "setBy": ["CVE-2026-103012"]
   },
 
@@ -181,7 +181,7 @@
       "published": "2026-10-26",
       "patched": "2.1.251",
       "summary": "TOCTOU race in the Edit tool allows file writes outside the workspace",
-      "url": "https://github.com/anthropics/claude-code/security/advisories/GHSA-5xjx-9qx6-jcrv",
+      "url": "https://github.com/advisories/GHSA-5xjx-9qx6-jcrv",
       "whyItMattersHere": "On macOS, code inside the Bash sandbox could swap a workspace directory for a symlink after Edit's path check, and the unsandboxed Edit then wrote outside the workspace: the sandbox that docs/security/sandbox-and-supply-chain.md recommends for sensitive code, escaped through a tool pretool-write-guard.mjs had let through. It is also the newest advisory here and does not set the floor: 'newest' and 'sets the floor' are different properties, and conflating them is how a floor gets lowered."
     }
   ],
@@ -248,7 +248,11 @@
       "what": "PowerShell hooks did not block on exit code 2 when the command began with a type cast, `param`, `using` or an attribute."
     },
     {
-      "note": "None of these carries a CVE, so no advisory query finds them. All but 2.1.311 are hook-versus-permission fixes, which is this harness's enforcement model. The first five sit below the required floor, which covers them. Above it, three reach the shipped guards, which set no shell and fail closed through exit 2: 2.1.288, and on Windows without Git for Windows the 2.1.299 shell fix and 2.1.309's exit-code-2 fix. The other permission fixes need what the shipped guards never do: return allow, ask or `updatedInput`, run a command that is only quoted strings (2.1.310) or that begins with a type cast, `param`, `using` or an attribute (2.1.316), or match Bash without Monitor (2.1.314). Above the floor they are every such fix in the changelog up to 2.1.319, read on 2026-11-08, except those that concern only mods, prompt, agent, http or mcp_tool hooks, hook events the harness does not use, or cloud and Desktop sessions. 2.1.311 is here because it reaches .claude/hooks/subagent-verdict.mjs, as its `featureFloors` entry says. `recommended` covers it and the three guard fixes. They are recorded because the next person to compute a floor should know that the advisory database alone would have missed them."
+      "version": "2.1.353",
+      "what": "`SubagentStop` hooks could not block a subagent that reports through `SubagentHandback`, and `last_assistant_message` did not hold that report."
+    },
+    {
+      "note": "None of these carries a CVE, so no advisory query finds them. All but 2.1.311 and 2.1.353 are hook-versus-permission fixes, which is this harness's enforcement model. The first five sit below the required floor, which covers them. Above it, three reach the shipped guards, which set no shell and fail closed through exit 2: 2.1.288, and on Windows without Git for Windows the 2.1.299 shell fix and 2.1.309's exit-code-2 fix. The other permission fixes need what the shipped guards never do: return allow, ask or `updatedInput`, run a command that is only quoted strings (2.1.310) or that begins with a type cast, `param`, `using` or an attribute (2.1.316), or match Bash without Monitor (2.1.314). Above the floor they are every such fix in the changelog up to 2.1.319, read on 2026-11-08, except those that concern only mods, prompt, agent, http or mcp_tool hooks, hook events the harness does not use, or cloud and Desktop sessions. 2.1.311 is here because it reaches .claude/hooks/subagent-verdict.mjs, as its `featureFloors` entry says. `recommended` covers it and the three guard fixes. The changelog from 2.1.320 to 2.1.358 was read on 2026-12-31 for changes that reach the shipped hooks, and it adds one row, 2.1.353, which touches the field .claude/hooks/subagent-verdict.mjs reads. `recommended` does not move for it: the changelog names `SubagentHandback` nowhere else, so nothing read says when a reviewer would report that way. The hook-versus-permission changes in that range add no row: they need what the shipped guards never do (return allow, ask or `updatedInput`) or come from managed settings, and from 2.1.329 a PreToolUse hook that errors no longer refuses a script's tool call in Code Mode, which is how it already was outside Code Mode; the shipped guards refuse through exit 2, not by erroring. They are recorded because the next person to compute a floor should know that the advisory database alone would have missed them."
     }
   ],
 

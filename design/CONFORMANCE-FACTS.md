@@ -137,6 +137,28 @@ is re-dated again, not deleted, pending the maintainer's acceptance as in §2: i
 re-check is **2026-12-20**, one month on, as on 2026-11-01, because the change it watches has
 still not arrived and Supabase has said a revised timeline will follow.
 
+**Supabase grants row re-verified 2026-12-31**, eleven days after the 2026-12-20 re-check the
+`conformance-supabase-grants-arrival` row owed. Public sources only, as on 2026-11-20: no
+hosted project was read. What they say:
+
+- **The announcement has not changed.**
+  [Discussion 45329](https://github.com/orgs/supabase/discussions/45329) was last edited on
+  2026-11-18, still gives both dates, and carries no revised timeline. A search of the
+  organisation's discussions for anything newer on this change found questions from users and
+  no announcement. One comment there, of 2026-11-02 and not from a Supabase member, says the
+  change is live; nothing read confirms it.
+- **Supabase's last statement still stands.** The maintainer's comment of 2026-10-27 on
+  [supabase/cli#7286](https://github.com/supabase/cli/issues/7286), quoted above, is the last
+  word there.
+- **The CLI still treats auto-exposing as the cloud default.** At v3.8.0 (2026-12-22) the
+  schema, now at `packages/config/src/core/lib/cli-config/api.ts`, says of the flag: "When
+  unset, new entities are auto-exposed, matching the cloud default."
+- **The guide still describes the change as under way**, with no date.
+
+**Verdict: unchanged from 2026-11-20.** No source read says that either date has landed, and
+the shipped closure is right either way. The row is re-dated, not deleted, pending the
+maintainer's acceptance: its next re-check is **2027-01-31**, one month on as before.
+
 ---
 
 ## 2. Google Play target API level — **CUT (already satisfied, and not derivable)**
@@ -510,6 +532,31 @@ next re-read is **2026-12-31**, twenty-nine days after the period ends, in one s
 the `conformance-cra-hens-citation` row, which is read from the same two sites, the
 Commission's and EUR-Lex.
 
+**AI Act Article 50 row re-verified 2026-12-31**, twenty-nine days after the transitional
+period ended, which is the re-read the paragraph above owed. The same pages were read:
+
+- **The Regulation's text is unchanged.** The Service Desk still shows the consolidated
+  version as at 27 July 2026. Art. 50(2) still binds "Providers of AI systems, including
+  general-purpose AI systems, generating synthetic audio, image, video or text content", and
+  Art. 111(4) still gives 2 December 2026, which has passed.
+- **The guidelines are now in the Official Journal.** They were published there on 12 November
+  2026 as [C/2026/6005](https://eur-lex.europa.eu/eli/C/2026/6005/oj), which EUR-Lex served
+  this time. They still put source code outside Art. 50(2), with its comments, SQL, YAML, JSON,
+  configuration schemas and scripts.
+- **Nothing new on who is bound.** The questions and answers were last updated on 24 July 2026
+  and the guidelines' library page on 5 November 2026. The Code of Practice page (25 November
+  2026) now names two signatory task forces and changes no duty.
+
+EUR-Lex answered the requests for the Regulation's own pages with an empty HTTP 202, so
+whether a later consolidated version exists there was not read.
+
+**Verdict: the negative holds after the window closed, and the row is discharged.** It existed
+to re-read the negative once the transitional period ended, and that is done, so
+`conformance-ai-act-transitional` is deleted from `scripts/obligations.json` rather than
+re-dated. What would re-open this section is an amendment of Art. 50(2) itself. The two limits
+recorded on 2026-11-20 still apply to a consumer whose own product is or contains a generative
+AI system.
+
 ---
 
 ## 6. European Accessibility Act — **CUT as a regime; the a11y limits recorded**
@@ -855,6 +902,24 @@ source at tag **v5.0.0 has 345** requirements across 17 chapters; the register's
 The CRA rows are mapped against Annex I directly, as this paragraph required, and carry a shelf
 life: no harmonised standard had been cited in the Official Journal as of the verified date
 (2026-08-16), tracked as the calendar row `conformance-cra-hens-citation`.
+
+**CRA harmonised-standards row re-verified 2026-12-31: still none cited.**
+
+- The Commission's list of
+  [harmonised standards](https://single-market-economy.ec.europa.eu/single-market/goods/european-standards/harmonised-standards_en)
+  cited in the Official Journal has no heading for Regulation (EU) 2024/2847.
+- The Commission's [CRA standardisation page](https://digital-strategy.ec.europa.eu/en/policies/cra-standardisation)
+  (last update 23 November 2026) says that standardisation request M/606 covers 41 standards,
+  and that it was amended on 10 November 2026 to give all the vertical standards and some of
+  the horizontal ones three more months.
+- Not a primary source: [a tracker](https://www.cyberresilienceact.eu/state-of-play.html)
+  reports EN 40000-1-1 and EN 40000-1-2 published on 18 November 2026 and not cited.
+- EUR-Lex answered a request for the Regulation's own page with an empty HTTP 202, so its list
+  of related acts was not read.
+
+So the map's CRA rows still describe the operative text, and there is still no presumption of
+conformity to borrow. The next re-read is **2027-03-31**, after the extended deliveries are due,
+pending the maintainer's acceptance.
 
 **What was resolved is the MAP, not a LEVEL — and the distinction this section drew stays
 sharp.** The 0.9.9 Essential Eight register could not claim a maturity level because ASD's model

@@ -5318,6 +5318,174 @@ change it. Of its three catalog entries:
 The last two can stay or go; neither turns anything red. An entry you added for a catalog-tail
 clone can go too, once `node tools/check-duplication.mjs` is green without it.
 
+## 2.0.15 — a security patch: the `next` floor moves to 16.5.2
+
+**No ramp here applies to any install.** 2.0.15 opens no ramp and moves no deadline. The
+population 2.0.0 reds is restated in this release's record, and the 1.1.0 and 2.0.0 sections
+above are still the sweep for an install below 1.1.0.
+
+**What `update` plants.** Owned files, re-planted when your copy still matches a released sha:
+`tools/framework-floor.json`, `tools/cc-floor.json`, `tools/check-version-sync.mjs`,
+`tools/lib/eol.mjs`, `tools/check-web-build.mjs`, `tools/lib/stamp-inputs.mjs`,
+`tools/conformance-map.json`, `tools/lib/planted-shas.json`, `biome.jsonc`, the workflows under
+`.github/workflows/` (newer action pins), the docs, this runbook, and the hooks under
+`.claude/hooks/` (their version stamps). Six seeded files are named and not changed; the
+sections below cover each.
+
+**If you installed before 2.0.0 and still have `packages/verticals/notes`, do not use
+`--refresh-seeded` on `apps/web/next.config.ts`, `apps/web/tsconfig.json` or
+`packages/contracts/src/index.ts`.** Your install carries the notes example, but a manifest that
+old does not record it, so the command delivers the copies without the example's wiring and the
+build breaks. Make those edits by hand, as each section shows.
+
+### Expect `version-sync` to red on the `next` floor, whatever your `baseVersion`
+
+This one is not a ramp, and no `baseVersion` is exempt from it. The `next` floor moves from
+16.4.5 to **16.5.2** on the 16 line, and from 15.5.29 to **15.5.31** on the 15 line, for eight
+advisories upstream published on 2026-12-15. All eight apply to both lines. Five are rated High:
+
+- [GHSA-7v27-pfr2-q832](https://github.com/vercel/next.js/security/advisories/GHSA-7v27-pfr2-q832)
+  and [GHSA-8887-pcm3-cj28](https://github.com/vercel/next.js/security/advisories/GHSA-8887-pcm3-cj28):
+  on a self-hosted deployment, one request to `/_next/image` for a crafted PNG or TIFF kills the
+  server process. The PNG has to come from a remote host you allow, and the TIFF from your own
+  origin, such as an upload route.
+- [GHSA-88fg-wmqf-r2vf](https://github.com/vercel/next.js/security/advisories/GHSA-88fg-wmqf-r2vf):
+  on a self-hosted deployment, `HEAD` requests to a route handler that streams and exports no
+  `HEAD` exhaust the server's memory.
+- [GHSA-rq6j-fh97-5944](https://github.com/vercel/next.js/security/advisories/GHSA-rq6j-fh97-5944):
+  a self-hosted app whose `distDir` is inside a public folder serves its private build files.
+- [GHSA-4f2j-f7g9-g3gf](https://github.com/vercel/next.js/security/advisories/GHSA-4f2j-f7g9-g3gf):
+  on Vercel, a Server Action that redirects to a route that redirects off-site sends platform
+  credentials with it.
+
+Three are rated Medium:
+
+- [GHSA-ccxq-p9j9-rxm5](https://github.com/vercel/next.js/security/advisories/GHSA-ccxq-p9j9-rxm5):
+  a Turbopack build that uses `next/font/google` can be given a tampered font or stylesheet.
+- [GHSA-v3w4-h9c5-whmh](https://github.com/vercel/next.js/security/advisories/GHSA-v3w4-h9c5-whmh):
+  a `proxy.ts` matcher with a query condition can be bypassed.
+- [GHSA-v7pf-f7p7-pj9g](https://github.com/vercel/next.js/security/advisories/GHSA-v7pf-f7p7-pj9g):
+  a `Link` whose `href` an attacker can influence can run script in your origin. On the 15 line
+  this needs `experimental.clientSegmentCache`.
+
+As shipped, the scaffold does none of these things, so none of the eight reaches a tree that
+added none of them. If yours allows remote images, serves uploads, streams a response or
+redirects from a Server Action, that advisory applies to it.
+
+`tools/framework-floor.json` is harness-owned, so `update` refreshes it, and with it the review
+window, which now runs to 2027-01-31. `pnpm-workspace.yaml` is seeded, so `update` does not
+touch your pins, and the first `pnpm validate` after the upgrade reds `version-sync` on a `next`
+pin below the floor, naming the pin, the floor and the advisories. Raise the pin yourself:
+
+```
+# in the pnpm-workspace.yaml catalog: next: 16.5.3   (on the 15 line: 15.5.31)
+pnpm install && git add pnpm-lock.yaml pnpm-workspace.yaml
+pnpm validate
+```
+
+**On the 16 line this crosses a minor**, because upstream fixed 16.5 and released no fixed 16.4.
+Read Next's 16.5 release notes and run your web tests. No flag lowers the floor. Do not use
+`update --refresh-seeded pnpm-workspace.yaml` to take the pin: it replaces your whole catalog
+with the template's.
+
+### `version-sync` reds on `fontfaceobserver`, whichever release you run
+
+Upstream deprecated `fontfaceobserver` in December 2026. `expo` brings it in through `expo-font`,
+which uses it to wait for a font in a web build of the mobile app. The first `pnpm install` that
+records the flag in your lockfile turns `version-sync` red, with or without this release. No
+version of `expo-font` for SDK 57 is without it.
+
+`tools/eol.json` is seeded, so `update` does not deliver the row that accepts it. The template's
+register is re-reviewed to 2027-01-31, with that row and one other change: React Native stopped
+supporting 0.86 when 0.89 shipped on 2026-12-09, and Expo SDK 57, which requires 0.86, is still
+supported. The register now says both, and carries 0.86 as a dated exception, which
+`version-sync` prints on every run. Both entries expire at harness 2.1.0, and the move to Expo
+SDK 58 removes both.
+
+**Run `update` first.** The exception needs this release's `tools/lib/eol.mjs`, and an older copy
+reds on the new register. Then:
+
+```
+# if you have never edited tools/eol.json: take the harness's register
+# (overwrites when untouched, parks on drift)
+npx next-expo-supabase-agent-harness@latest update --refresh-seeded tools/eol.json
+
+# if you have your own rows: run pnpm install, re-read them against what it resolves, copy the
+# fontfaceobserver row and the react-native row, and move reviewedOn and reviewedUntil yourself
+```
+
+From 2.0.7 or earlier, read the 2.0.8 section's `tools/eol.json` re-reviewed first, and from
+2.0.3 or earlier the 2.0.4 section's as well.
+
+### `lint` reds on one line of the notes example
+
+Only a tree with the notes example has this line. zod 4 deprecates the `message` parameter, and
+`packages/contracts/src/index.ts` passes it once. typescript-eslint 8.77.0 reports it, and 8.72.2
+did not, so the red arrives with the newer version. In that file:
+
+```
+{ message: 'an update must change at least one field' }     # before
+{ error: 'an update must change at least one field' }       # after
+```
+
+**The hold on typescript-eslint moves to 8.77.0.** The 2.0.9 section pinned 8.72.2 because 8.73.0
+crashed on a file the scaffold ships. 8.76.0 fixed that. 8.78.0, published on 2026-12-28, adds
+`no-unnecessary-type-annotations` and `no-unsafe-never` to its strict set, and both report files
+the scaffold ships. So pin exactly 8.77.0, the version the template now uses, and make the edit
+above in the same change. If your catalog still has the `^8.63.0` range that every release through
+2.0.8 seeded, replace it with that pin: the range admits 8.78.0 and later. A project that pins
+8.72.2 can stay there; nothing reds.
+
+```
+# in the pnpm-workspace.yaml catalog: typescript-eslint: 8.77.0
+pnpm install && git add pnpm-lock.yaml pnpm-workspace.yaml
+pnpm validate
+```
+
+**The hold on `react-native-reanimated` and `react-native-worklets` stays** at 4.7.2 and 0.13.1.
+4.9.0 does not support React Native 0.86 either.
+
+### The root `.env` reaches both apps, and `next-env.d.ts` leaves git
+
+Through 2.0.14 the env file the docs tell you to create at the project root reached neither app:
+`next dev` and the Expo CLI read env files from the app's own folder only. If you worked around
+that with a file in `apps/web` or `apps/mobile`, it still works, and it still outranks the root
+file.
+
+`update` gives you the owned half. `biome.jsonc` leaves `apps/web/next-env.d.ts` out, so `format`
+no longer fails after `pnpm dev:web`, and `web-compile` puts that file back as it found it. The
+rest is in seeded files, which are yours. To take it:
+
+1. **First**, in your own `.env` and in `.env.example`, comment out `UPSTASH_REDIS_REST_URL=` and
+   `UPSTASH_REDIS_REST_TOKEN=` unless both have values. Present and empty, they make the tRPC API
+   answer 500 and `web-compile` fail once the root file is read.
+2. Take the seeded files. **On an install made before 2.0.0 that still has
+   `packages/verticals/notes`, leave the two `apps/web` files out of this command** and edit them
+   by hand. On a file you have not changed since `init`:
+
+   ```
+   npx next-expo-supabase-agent-harness@latest update \
+     --refresh-seeded apps/web/next.config.ts --refresh-seeded apps/web/tsconfig.json \
+     --refresh-seeded apps/mobile/metro.config.js --refresh-seeded .gitignore \
+     --refresh-seeded .env.example
+   ```
+
+   A file you have changed is kept, and the incoming one is parked under `.harness/pending/`.
+   By hand, the edits are: the `ROOT_ENV_FILE` block at the top of `next.config.ts` and of
+   `metro.config.js`; `"types": ["node", "next", "next/image-types/global"]` in
+   `apps/web/tsconfig.json`; a `next-env.d.ts` line in `.gitignore`.
+3. `git rm --cached apps/web/next-env.d.ts`, and commit.
+4. `pnpm validate`.
+
+Nothing reds if you stop after `update`: your apps then read env files from their own folders as
+before, and `next dev` goes on modifying the tracked `next-env.d.ts`.
+
+### `tools/cc-floor.json` re-snapshotted
+
+The Claude Code advisory snapshot was re-taken on 2026-12-31. The required version stays 2.1.260
+and the recommended one 2.1.311. The file is harness-owned, so `update` refreshes it and your
+scheduled `floor-review` job stops reporting the lapsed one.
+
 ## RECOVERY — when an `update` is interrupted or fails
 
 Every real `update` (0.9.0+) records the pre-update state of every path it

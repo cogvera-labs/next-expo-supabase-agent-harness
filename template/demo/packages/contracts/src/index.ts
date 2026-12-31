@@ -325,7 +325,7 @@ export const NoteUpdateInput = z
   .refine(
     (patch) =>
       patch.body !== undefined || patch.isArchived !== undefined || patch.title !== undefined,
-    { message: 'an update must change at least one field' },
+    { error: 'an update must change at least one field' },
   )
 export type NoteUpdateInput = z.infer<typeof NoteUpdateInput>
 

@@ -326,12 +326,26 @@ function rowShapeProblems(row, index, path) {
  * template's own dev tree has no manifest, and that is exactly where stale dates get
  * written.
  *
- * @param {{ rows: Record<string, unknown>[], path: string, running: string | null, cmp: (a: string, b: string) => number }} input
+ * `products` carries the other kind of dated acceptance: a support EXCEPTION, which keeps a
+ * pin on a line its vendor has dropped (see judgeSupported). It is a parameter here rather
+ * than a second export because `update` parks a file an install has edited: a gate that
+ * named a new export would fail to link against the older copy of this file.
+ *
+ * @param {{ rows: Record<string, unknown>[], path: string, running: string | null, cmp: (a: string, b: string) => number, products?: Record<string, unknown>[] }} input
  * @returns {string[]}
  */
-export function arrivedAcceptances({ rows, path, running, cmp }) {
+export function arrivedAcceptances({ rows, path, running, cmp, products = [] }) {
   if (running === null) return []
   const problems = []
+  for (const product of products) {
+    for (const exception of exceptionsOf(product)) {
+      const target = String(exception.removalTarget ?? '')
+      if (!RELEASE.test(target) || cmp(running, target) < 0) continue
+      problems.push(
+        `${path}: the exception that keeps ${String(product.package)} on ${String(exception.line)}, a line its VENDOR no longer supports, committed to a re-review at ${target}, and this install runs harness ${running} — it has ARRIVED. Move the pin to a supported line and delete the exception, or re-affirm it and move removalTarget to a release you mean, in a reviewed diff.`,
+      )
+    }
+  }
   for (const row of rows) {
     const target = String(row.removalTarget ?? '')
     if (row.scope !== 'production' || !/^\d+\.\d+\.\d+$/.test(target)) continue
@@ -498,6 +512,62 @@ function productShapeProblems(row, index, path) {
       `${at} (${String(row.package)}): \`source\` must be the URL the policy was read from, so the next reviewer can check the reading rather than repeat the research.`,
     )
   }
+  if (row.exceptions !== undefined && !Array.isArray(row.exceptions)) {
+    problems.push(
+      `${at} (${String(row.package)}): \`exceptions\` must be an array when it is present; got ${JSON.stringify(row.exceptions)}.`,
+    )
+  }
+  for (const exception of exceptionsOf(row)) {
+    problems.push(...exceptionShapeProblems(exception, row, at))
+  }
+  return problems
+}
+
+/** A `removalTarget`: a release, never a calendar date, because the chain reads no clock. */
+const RELEASE = /^\d+\.\d+\.\d+$/
+
+/** The support exceptions a `products[]` row carries; a row without any is the normal case. */
+const exceptionsOf = (row) => (Array.isArray(row.exceptions) ? row.exceptions : [])
+
+/**
+ * Validate one support exception's shape.
+ *
+ * `supported` must stay the vendor's list. Without this record, the only way to keep a pin on
+ * a line the vendor has dropped was to leave that line in `supported`, which makes the
+ * register say something false about the vendor. An exception says the true thing instead:
+ * the line is unsupported, this project carries it anyway, for this reason, until this
+ * release.
+ *
+ * @param {Record<string, unknown>} exception
+ * @param {Record<string, unknown>} row
+ * @param {string} at
+ * @returns {string[]}
+ */
+function exceptionShapeProblems(exception, row, at) {
+  const line = String(exception?.line ?? '')
+  const where = `${at} (${String(row.package)}) exception ${JSON.stringify(exception?.line)}`
+  const problems = []
+  const shape = row.match === 'minor' ? /^\d+\.\d+$/ : /^\d+$/
+  if (!shape.test(line)) {
+    problems.push(
+      `${where}: \`line\` must name ONE version line in this row's \`match\` mode (${String(row.match)}), written as a string. An exception that names no line, or a range of them, accepts more than anyone reviewed.`,
+    )
+  }
+  if ((Array.isArray(row.supported) ? row.supported : []).map(String).includes(line)) {
+    problems.push(
+      `${where}: the same line is in \`supported\`. It is one or the other: if the vendor supports it, delete the exception, and if not, take it out of \`supported\`.`,
+    )
+  }
+  if (typeof exception?.reason !== 'string' || exception.reason.trim().length < 40) {
+    problems.push(
+      `${where}: \`reason\` must say why the pin stays on an unsupported line and what moves it (40+ characters).`,
+    )
+  }
+  if (!RELEASE.test(String(exception?.removalTarget))) {
+    problems.push(
+      `${where}: \`removalTarget\` is ${JSON.stringify(exception?.removalTarget)} — it must be a release (x.y.z). Without one the exception is permanent by default.`,
+    )
+  }
   return problems
 }
 
@@ -523,37 +593,77 @@ function productShapeProblems(row, index, path) {
  * product shape the harness does not require. `judged` is returned so the caller can report
  * how much was actually looked at rather than implying it was everything.
  *
+ * `carried` holds one line per version that only an exception keeps, for the caller to print
+ * on every run: a tree on an unsupported line must never read as a tree on a supported one.
+ *
  * @param {{
  *   register: { products?: Record<string, unknown>[] },
  *   path: string,
  *   catalogPins: Map<string, string>,
  *   resolved: Map<string, Set<string>>,
  * }} input
- * @returns {{ problems: string[], judged: number }}
+ * @returns {{ problems: string[], judged: number, carried: string[] }}
  */
 export function judgeSupported({ register, path, catalogPins, resolved }) {
   const rows = Array.isArray(register.products) ? register.products : []
   const problems = []
   rows.forEach((row, i) => problems.push(...productShapeProblems(row, i, path)))
-  if (problems.length > 0) return { problems, judged: 0 }
+  if (problems.length > 0) return { problems, judged: 0, carried: [] }
 
   let judged = 0
+  const carried = []
   for (const row of rows) {
-    const line = LINES.get(String(row.match))
-    const supported = (Array.isArray(row.supported) ? row.supported : []).map(String)
     const name = String(row.package)
     const candidates = new Set(resolved.get(name) ?? [])
     const pin = catalogPins.get(name)
     if (pin !== undefined && /^\d/.test(pin)) candidates.add(pin)
-    for (const version of [...candidates].sort()) {
-      judged += 1
-      if (supported.includes(line(version))) continue
+    const verdict = judgeProduct({ row, name, versions: [...candidates].sort(), path })
+    judged += candidates.size
+    problems.push(...verdict.problems)
+    carried.push(...verdict.carried)
+  }
+  return { problems, judged, carried }
+}
+
+/**
+ * Judge one product's versions against its row: supported, carried by an exception, or red.
+ *
+ * An exception that matches no version reds, for the reason a stale `deprecated` row does. A
+ * product with no version at all is silent, exceptions included: that is the scaffold that
+ * dropped the app, not an exception that outlived its subject.
+ *
+ * @param {{ row: Record<string, unknown>, name: string, versions: string[], path: string }} input
+ * @returns {{ problems: string[], carried: string[] }}
+ */
+function judgeProduct({ row, name, versions, path }) {
+  const line = LINES.get(String(row.match))
+  const supported = (Array.isArray(row.supported) ? row.supported : []).map(String)
+  const problems = []
+  const carried = []
+  const used = new Set()
+  for (const version of versions) {
+    if (supported.includes(line(version))) continue
+    const exception = exceptionsOf(row).find((e) => String(e.line) === line(version))
+    if (exception !== undefined) {
+      used.add(exception)
+      carried.push(
+        `${name}@${version} is on the ${line(version)} line, which its VENDOR no longer supports (supported: ${supported.join(', ')}). ${path} carries it as an exception until harness ${String(exception.removalTarget)}: ${String(exception.reason).slice(0, MESSAGE_CLIP)}`,
+      )
+      continue
+    }
+    problems.push(
+      `${name}@${version} is on the ${line(version)} line, which ${path} does not list among the lines its VENDOR still supports (${supported.join(', ')}). An unsupported product receives no fixes of any kind, security or otherwise — Essential Eight PA-13/POS-16 say such products are removed. The vendor's own words: "${String(row.policy).slice(0, MESSAGE_CLIP)}" — ${String(row.source)}. Upgrade; or, if the page now lists this line, move the supported set in a reviewed commit that re-reads it and moves reviewedOn/reviewedUntil; or, if the pin cannot move yet, record an \`exceptions\` entry on this row (line, reason, removalTarget).`,
+    )
+  }
+  if (versions.length > 0) {
+    for (const exception of exceptionsOf(row)) {
+      if (used.has(exception)) continue
       problems.push(
-        `${name}@${version} is on the ${line(version)} line, which ${path} does not list among the lines its VENDOR still supports (${supported.join(', ')}). An unsupported product receives no fixes of any kind, security or otherwise — Essential Eight PA-13/POS-16 say such products are removed. The vendor's own words: "${String(row.policy).slice(0, MESSAGE_CLIP)}" — ${String(row.source)}. Upgrade, or move the supported set in a reviewed commit that re-reads that page and moves reviewedOn/reviewedUntil with it.`,
+        `${path}: the exception for ${name} ${String(exception.line)} matches no version this tree pins or resolves (${versions.join(', ')}). The pin has moved, so delete the exception.`,
       )
     }
   }
-  return { problems, judged }
+  return { problems, carried }
 }
 
 /**

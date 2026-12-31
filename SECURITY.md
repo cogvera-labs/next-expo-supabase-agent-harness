@@ -127,12 +127,12 @@ it; npm 12 also requires `--allow-git=root` for it.
 
 This repository runs OpenSSF Scorecard on a schedule and publishes the results
 on the [Scorecard viewer](https://scorecard.dev/viewer/?uri=github.com/cogvera-labs/next-expo-supabase-agent-harness).
-The run of 2026-11-16, against commit `3902a3b` (the v2.0.8 release), scored
-8.4 out of 10. Thirteen of its checks scored 10. These five did not:
+The run of 2026-12-28, against commit `cb4477b` (the v2.0.14 release), scored
+7.9 out of 10. Thirteen of its checks scored 10. These five did not:
 
 - **Code-Review: 0.** Scorecard counts a change as reviewed when someone other
   than its author approves or merges it, and it does not count reviews by bots
-  or AI tools. It found no such review in the 11 recent changes it read. AI
+  or AI tools. It found no such review in the 6 recent changes it read. AI
   agents write most changes here, and the maintainer, who is the author of
   record, reviews and merges them; no second person approves changes today
   ([GOVERNANCE.md](GOVERNANCE.md)). Every change still goes through a pull
@@ -149,13 +149,12 @@ The run of 2026-11-16, against commit `3902a3b` (the v2.0.8 release), scored
   in progress for the "passing" level. This check scores only that series
   (passing, silver and gold); the OSPS Baseline series on the same site does
   not count toward it.
-- **Vulnerabilities: 8.** Two advisories, GHSA-mh32-jxcr-mh9f and
-  GHSA-r3h5-4585-7x3w, against `astro` 7.4.1 in `docs-site/pnpm-lock.yaml`, the
-  lockfile of the documentation site's build. `astro` is not in the npm package
-  or in a scaffolded project. At the time of that run, Renovate's pull request
-  [#300](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/pull/300),
-  opened on 2026-11-13, was open; it moves `astro` to 7.4.7, which fixes both.
-  Until it merges, the nightly OSV scan in `hygiene.yml` reports the same two.
+- **Vulnerabilities: 0.** It counted 13 advisories against development
+  dependencies in this repository's two lockfiles: the root toolchain's
+  `pnpm-lock.yaml` and `docs-site/pnpm-lock.yaml`, the documentation site's
+  build. Neither lockfile is in the npm package or in a scaffolded project.
+  2.0.15 updates both. On 2026-12-31 OSV listed no advisory against either
+  updated lockfile. The score follows at the next scheduled run after the merge.
 - **Contributors: 6.** Scorecard found recent contributors from two
   organizations, and gives full marks at three. A project with one maintainer
   gains here only as other people contribute.

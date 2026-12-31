@@ -171,9 +171,9 @@ export function buildAad(
 
 /** The roles whose AAD binds BYTE-shaped identity fields, not a row's KeyContext. */
 export type ByteAadRole =
-  | typeof AAD_ROLE_RECIPIENT_WRAP
-  | typeof AAD_ROLE_RECOVERY
-  | typeof AAD_ROLE_DEVICE_SYNC
+  | typeof AAD_ROLE_RECIPIENT_WRAP // binds curve points
+  | typeof AAD_ROLE_RECOVERY // binds a user id
+  | typeof AAD_ROLE_DEVICE_SYNC // binds a user id
 
 // A SECOND builder beside buildAad, not an overload of it — deliberately. The
 // string builder's four-field KeyContext IS its contract: role 0x00/0x01 binds

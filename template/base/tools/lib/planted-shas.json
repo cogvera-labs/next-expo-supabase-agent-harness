@@ -129,6 +129,9 @@
       },
       {
         "sha256": "ecdc0521a559ea206e298492e217f705e96c11ae3a4ea1efb52660e02b853535"
+      },
+      {
+        "sha256": "eecd6502b86ae9ab688042bdae83ea15785ca09492c96c2916f63f927ab8c1fc"
       }
     ],
     "tools/expo-permissions.json": [

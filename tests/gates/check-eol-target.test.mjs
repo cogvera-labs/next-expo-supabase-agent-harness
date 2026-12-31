@@ -148,6 +148,41 @@ test('GREEN: a DEV-scope row is not judged — the scope filter is real, not dec
   assert.match(out, /0 production-scope removalTarget\(s\)/)
 })
 
+// 2.0.15: a products[] row may carry a support EXCEPTION, which keeps a pin on a line its
+// vendor has dropped until a release. The harness writes that release into the same seeded
+// file, so both closures have to see it.
+const withException = (target) =>
+  JSON.stringify({
+    reviewedOn: '2026-01-01',
+    deprecated: [uuidRow('0.9.0')],
+    products: [{ package: 'react-native', exceptions: [{ line: '0.86', removalTarget: target }] }],
+  })
+
+test('RED: a support exception that arrives in the release being cut', () => {
+  const dir = makeRepo({ before: withException('0.2.0'), after: withException('0.2.0') })
+  const { code, out } = run(dir)
+  assert.equal(code, 1, `an arrived exception must red:\n${out}`)
+  assert.match(out, /react-native 0\.86 \(vendor-support exception\) acceptance carries removalTarget 0\.2\.0/)
+})
+
+test('RED: a support exception that MOVED with no channel to existing installs', () => {
+  const dir = makeRepo({
+    before: withException('0.2.0'),
+    after: withException('0.9.0'),
+    migrations: UNPROBED,
+  })
+  const { code, out } = run(dir)
+  assert.equal(code, 1, `a moved exception with no channel must red:\n${out}`)
+  assert.match(out, /removalTarget moved for react-native 0\.86 \(vendor-support exception\) -> 0\.9\.0/)
+})
+
+test('GREEN: a support exception still ahead is counted apart from the production rows', () => {
+  const dir = makeRepo({ before: withException('0.9.0'), after: withException('0.9.0') })
+  const { code, out } = run(dir)
+  assert.equal(code, 0, out)
+  assert.match(out, /CLEAN \(1 production-scope removalTarget\(s\) at v0\.2\.0.*; 1 vendor-support exception\(s\), none arrived\)/)
+})
+
 test('RED: an emptied or renamed `deprecated` array — anti-vacuity, because every check here filters it', () => {
   const empty = JSON.stringify({ reviewedOn: '2026-01-01', deprecated: [] })
   const dir = makeRepo({ before: empty, after: empty })

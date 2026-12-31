@@ -265,7 +265,7 @@ re-loaded after a compaction. **Which** file classes emit it is not documented, 
 that watched for it and concluded "my scoped rule came back" would be resting on undocumented
 behaviour.
 
-## Fact 10 — the published advisory surface, queried 2026-08-07, re-queried 2026-08-15 and 2026-11-08
+## Fact 10 — the published advisory surface, queried 2026-08-07, re-queried 2026-08-15, 2026-11-08 and 2026-12-31
 
 `gh api "/advisories?ecosystem=npm&affects=@anthropic-ai/claude-code"` returned **28**
 advisories on 2026-08-07, and the SAME 28 on 2026-08-15: none had published since 2026-07-24
@@ -294,6 +294,11 @@ outside the workspace, and CVE-2026-103012 (2.1.260), server-managed settings no
 when a stored API key was preferred over an Enterprise or Team sign-in. Each is a published
 vulnerable range of the npm package, so the floor counts them and is now **2.1.260**; all
 four are rows in the file.
+
+The 2026-12-31 re-query (harness 2.0.15) returned **30**. The one more is CVE-2026-88968
+(2.1.251), which GitHub's reviewed database now holds, so its row cites that database.
+CVE-2026-103435 and CVE-2026-103012 are still on the vendor's page alone. No advisory names a
+fix above 2.1.260, so the floor does not move.
 
 Four advisories on the `anthropics/claude-code` repository advisory page, two of them since
 2026-08-15, are scoped to **Claude Desktop** (ecosystem `anthropic` or `other`), not npm, and
@@ -327,6 +332,12 @@ If it lives anywhere from 2.1.293 to 2.1.310, `subagent-verdict.mjs` runs there 
 subagent still at work after about 30 s, finds no verdict yet, exits 2 and records a block in
 `.harness/turn-outcomes.jsonl`. Neither this fix nor the three guard fixes carry an
 advisory, so they set no required floor, and `recommended` is **2.1.311** for all four.
+
+The changelog from 2.1.320 to 2.1.358 was read on 2026-12-31 and adds one entry, 2.1.353:
+`SubagentStop` hooks could not block a subagent that reports through `SubagentHandback`, and
+`last_assistant_message` did not hold that report. `subagent-verdict.mjs` reads that field. The
+changelog names `SubagentHandback` nowhere else, so when a reviewer would report that way is
+not known, and `recommended` stays where it is.
 
 ## Fact 11 — only MANAGED hooks survive `disableAllHooks`
 
