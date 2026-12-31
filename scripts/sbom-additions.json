@@ -678,6 +678,450 @@
       "reason": "Transitive of eslint 9.39.5 (its range is ^7.0.6). Replaces 7.0.6, which carries GHSA-ghv9-86vm-4v8m (CVE-2026-137199, command injection on Windows when spawning batch files; first patched in 7.1.0), the finding hygiene's osv-scan reports on this lockfile. A minor inside eslint's declared range, re-resolved with `pnpm update cross-spawn --depth Infinity` and no override left behind; published by the package's long-standing maintainer, with no install script. No advisory is recorded against 7.1.2 in OSV on the review date.",
       "release": "2.0.11",
       "reviewedOn": "2026-12-03"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/biome@2.6.12",
+      "reason": "Direct bump of the root devDependency from 2.6.7 to 2.6.12 (Renovate dev-dependencies group), patches inside the 2.6 line. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-android-arm64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-android-x64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-darwin-arm64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-darwin-x64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-linux-arm64-musl@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-linux-arm64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-linux-x64-musl@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-linux-x64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-win32-arm64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40biomejs/cli-win32-x64@2.6.12",
+      "reason": "Platform binary of @biomejs/biome 2.6.12, moving in lockstep with the direct bump from 2.6.7; only the host platform's binary installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40emnapi/core@2.0.0-beta.3",
+      "reason": "Peer of @napi-rs/wasm-runtime 1.2.7, which only the WebAssembly fallback binding of oxc-resolver 11.25.0 uses, under knip 6.58.0; it is optional and does not install on a host with a native binding. A pre-release its parent asks for. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40emnapi/runtime@2.0.0-beta.3",
+      "reason": "Peer of @napi-rs/wasm-runtime 1.2.7, which only the WebAssembly fallback binding of oxc-resolver 11.25.0 uses, under knip 6.58.0; it is optional and does not install on a host with a native binding. A pre-release its parent asks for. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40emnapi/wasi-threads@2.2.0",
+      "reason": "Transitive of @emnapi/core 2.0.0-beta.3, so it is part of the same optional WebAssembly fallback of oxc-resolver under knip 6.58.0. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40eslint-community/regexpp@4.12.4",
+      "reason": "Transitive of eslint-plugin-sonarjs 4.2.3 (the direct bump from 4.2.2); a patch inside the 4.12 line, used to parse regular expressions in lint rules. eslint 9.39.5 and sonarjs's other dependencies stay on 4.12.2. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.13",
+      "reason": "Transitive of minimatch 11.0.28 (the override in pnpm-workspace.yaml): patches inside the 1.1 line of the one-path-portion matcher minimatch 11 delegates to, from minimatch's own maintainer. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40napi-rs/wasm-runtime@1.2.7",
+      "reason": "Transitive of the WebAssembly fallback binding of oxc-resolver 11.25.0 under knip 6.58.0; it is optional and does not install on a host with a native binding. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-android-arm-eabi@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-android-arm64@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-darwin-arm64@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-darwin-x64@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-freebsd-x64@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-arm-gnueabihf@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-arm-musleabihf@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-arm64-gnu@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-arm64-musl@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-ppc64-gnu@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-riscv64-gnu@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-riscv64-musl@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-s390x-gnu@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-x64-gnu@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-linux-x64-musl@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-openharmony-arm64@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-win32-arm64-msvc@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-win32-ia32-msvc@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-parser/binding-win32-x64-msvc@0.162.0",
+      "reason": "Platform binding of oxc-parser 0.162.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-project/types@0.162.0",
+      "reason": "Transitive of knip 6.58.0 (the direct bump from 6.45.1) via oxc-parser 0.162.0, moving in lockstep with it; type declarations only. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-android-arm-eabi@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-android-arm64@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-darwin-arm64@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-darwin-x64@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-freebsd-x64@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-arm-gnueabihf@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-arm-musleabihf@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-arm64-gnu@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-arm64-musl@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-ppc64-gnu@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-riscv64-gnu@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-riscv64-musl@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-s390x-gnu@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-x64-gnu@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-linux-x64-musl@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-openharmony-arm64@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-wasm32-wasi@11.25.0",
+      "reason": "WebAssembly fallback binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); it is optional and does not install on a host with a native binding. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-win32-arm64-msvc@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40oxc-resolver/binding-win32-x64-msvc@11.25.0",
+      "reason": "Platform binding of oxc-resolver 11.25.0, moving in lockstep with it under knip 6.58.0 (the direct bump from 6.45.1); per-platform bindings are optional and only the host one installs. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40standard-schema/spec@1.1.0",
+      "reason": "Transitive of parse-standard-args 0.6.0, under formatly 0.14.1 and knip 6.58.0: the shared validator interface that zod and others implement, type declarations only. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/%40types/node@26.6.12",
+      "reason": "Direct bump of the root devDependency from 26.6.6 to 26.6.12 (Renovate dev-dependencies group); type declarations only, nothing executes. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/aria-query@5.3.2",
+      "reason": "New dependency of eslint-plugin-sonarjs 4.2.3 (the direct bump from 4.2.2), which reads ARIA role data from it in its accessibility rules; the same package eslint-plugin-jsx-a11y uses. Published by its long-standing maintainer, with no install script and no npm provenance attestation. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/brace-expansion@5.1.6",
+      "reason": "Transitive of minimatch 11.0.28 (the override in pnpm-workspace.yaml); replaces 5.0.12, a minor inside the 5.x line. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/eslint-plugin-sonarjs@4.2.3",
+      "reason": "Direct bump of the root devDependency from 4.2.2 to 4.2.3 (Renovate dev-dependencies group), a patch inside the 4.2 line. Its minimatch range now admits 11.x (^11.0.9), so it no longer needs the override. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/formatly@0.14.1",
+      "reason": "Transitive of knip 6.58.0 (the direct bump from 6.45.1); replaces 0.11.4. knip uses it to find a project's formatter when it rewrites files, which this repository does not ask it to do. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/get-tsconfig@4.14.8",
+      "reason": "Transitive of knip 6.58.0 (the direct bump from 6.45.1); replaces 4.14.3, patches inside the 4.14 line. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/globals@17.15.1",
+      "reason": "Direct bump of the root devDependency from 17.14.0 to 17.15.1 (Renovate dev-dependencies group), a minor inside the 17.x line; a data-only package. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/globster@1.0.2",
+      "reason": "New dependency of knip 6.58.0 (the direct bump from 6.45.1), published by knip's own maintainer. No install script, and no npm provenance attestation. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/js-yaml@4.3.3",
+      "reason": "Transitive of eslint via @eslint/eslintrc, moved by the override 'js-yaml@>=4.0.0 <4.3.3': 4.3.3 in pnpm-workspace.yaml. Replaces 4.3.2, which carries GHSA-2xrw-5p2q-h55j / CVE-2026-162278 (High, uncontrolled resource consumption; first patched in 4.3.3). A patch inside the declared range from the package's long-standing maintainer; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/knip@6.58.0",
+      "reason": "Direct bump of the root devDependency from 6.45.1 to 6.58.0 (Renovate dev-dependencies group), minors inside the 6.x line. No install script, and no npm provenance attestation. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/minimatch@11.0.28",
+      "reason": "Arrives through the override 'minimatch@<11.0.25': 11.0.28 in pnpm-workspace.yaml: patches inside the 11.0 line from the same maintainer. Replaces 11.0.8, which carries six advisories published in December 2026, the last of them fixed in 11.0.25 (GHSA-p9q2-3w37-w9wr). Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/oxc-parser@0.162.0",
+      "reason": "Transitive of knip 6.58.0 (the direct bump from 6.45.1); replaces 0.156.0. knip uses it to parse sources. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/oxc-resolver@11.25.0",
+      "reason": "Transitive of knip 6.58.0 (the direct bump from 6.45.1); replaces 11.24.2, a minor inside the 11.x line. knip uses it to resolve imports. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/parse-standard-args@0.6.0",
+      "reason": "New dependency of formatly 0.14.1, under knip 6.58.0: it parses the arguments of formatly's own command line, which knip does not run. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/semver@7.8.6",
+      "reason": "Transitive of eslint-plugin-sonarjs 4.2.3. Replaces 7.8.5, which carries GHSA-rfgr-cjwv-66j6 / CVE-2026-137201 (a slow regular expression in range parsing; first patched in 7.8.6). A patch inside the declared range, with no override. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/tinyexec@1.6.0",
+      "reason": "New dependency of formatly 0.14.1, under knip 6.58.0: a small child-process wrapper formatly starts a formatter with, which happens only when knip rewrites files. Published with an npm provenance attestation; no install script. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
+    },
+    {
+      "purl": "pkg:npm/unbash@6.0.6",
+      "reason": "Transitive of knip 6.58.0 (the direct bump from 6.45.1); replaces 6.0.4, patches inside the 6.0 line of a package published by knip's own maintainer. No install script, and no npm provenance attestation. No advisory is recorded against it in OSV on the review date.",
+      "release": "2.0.15",
+      "reviewedOn": "2026-12-31"
     }
   ]
 }
