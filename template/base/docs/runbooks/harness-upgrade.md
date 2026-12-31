@@ -5687,8 +5687,9 @@ with an error the user could not act on. In `apps/mobile`:
 2. Add `"@app/notes": "workspace:*"` to `package.json` and
    `{ "path": "../../packages/verticals/notes" }` to `tsconfig.json`, and run `pnpm install`.
 
-If you never edited those three files, `update --refresh-seeded <file>` does it. Do not take
-`package.json` that way while you are still on SDK 57: the harness's copy is SDK 58's.
+If you never edited `useCreateNote.ts` and `tsconfig.json`, `update --refresh-seeded <file>` does
+those two. Add the `package.json` line by hand: the harness's copy is SDK 58's, and once you have
+moved to SDK 58 your own copy is an edited one, which `update` keeps.
 
 ### Moving to Expo SDK 58
 
