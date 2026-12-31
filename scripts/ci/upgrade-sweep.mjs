@@ -525,7 +525,15 @@ const SWEEPS = {
   // else of the SDK 58 move reaches a leg: `update` changes no pin, app file or test. The three
   // reviewer escapes that expire here run in the Stop chain, which no leg executes
   // (stop-side-expiries.json names the unit proofs).
-  '2.1.0': {},
+  //   - adoptBelow '0.7.0': packages/platform/supabase/package.json. 0.7.0's derived pass copies
+  //     the example's data/errors.ts, and from 2.1.0 that copy imports @app/supabase/errors
+  //     (#147), a path no earlier release exports. The template's manifest differs from
+  //     v0.3.0's by that one line, which is the step the 2.1.0 runbook gives anyone who takes
+  //     the file. Leg E (v0.3.0) went red on boundaries, contracts, lint, types and web-compile
+  //     without it. An install made at 0.7.0 or later keeps its own mapper and takes nothing.
+  '2.1.0': {
+    adoptBelow: { '0.7.0': ['packages/platform/supabase/package.json'] },
+  },
 }
 
 /**

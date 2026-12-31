@@ -7,8 +7,8 @@
 // measurement while both sides stayed individually green.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
@@ -106,7 +106,8 @@ function fixture(behavior) {
   return dir
 }
 
-function run(dir, { ci = false } = {}) {
+/** @param {string} dir @param {{ ci?: boolean, script?: string }} [opts] */
+function run(dir, { ci = false, script = SCRIPT } = {}) {
   const env = { ...process.env }
   delete env.CI
   delete env.HARNESS_REQUIRE_TOOLCHAINS
@@ -114,7 +115,7 @@ function run(dir, { ci = false } = {}) {
   env.HARNESS_SETTLE_MS = '1'
   const pathKey = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH'
   env[pathKey] = `${join(dir, 'fakebin')}${delimiter}${env[pathKey] ?? ''}`
-  const res = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: 'utf8', env })
+  const res = spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8', env })
   return { code: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}` }
 }
 
@@ -143,6 +144,20 @@ test('GREEN: 3 cold starts (median) + 1 warm start per route, writes the perf-re
     },
   })
   assert.ok(r.out.includes('2 route(s) cold-started ×3 (median) + 1 warm start each'), r.out)
+})
+
+test('it measures in a folder whose name a URL spells differently', () => {
+  // The script asks whether it was started or imported. It compared a path with the text of a
+  // URL, which spells a space as %20, so here it did nothing and exited 0.
+  const dir = fixture({ amOutput: AM_OUTPUT })
+  const tools = join(dir, 'My Project #1', 'tools')
+  mkdirSync(tools, { recursive: true })
+  const script = join(tools, 'measure-startup.mjs')
+  cpSync(SCRIPT, script)
+  cpSync(join(dirname(SCRIPT), 'lib'), join(tools, 'lib'), { recursive: true })
+  const r = run(dir, { script })
+  assert.equal(r.code, 0, r.out)
+  assert.ok(existsSync(join(dir, 'artifacts/perf-results.json')), `nothing was measured: ${r.out}`)
 })
 
 const amOut = (ms) =>

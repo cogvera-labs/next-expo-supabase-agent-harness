@@ -478,7 +478,8 @@ with no importer at all. The count is `tools/lib/importers.mjs`, the importer in
 duplication sweep reads: a named or default import counts for each name it binds (`import
 type` included, so a type two workspaces import is shared), a namespace import or a literal
 `import()`/`require()` uses every export, a pure re-export is followed to the importer behind
-it, and a test file never counts. The importing workspace is the deepest `package.json`
+it, and a test file never counts. Only TypeScript files are read, so an import in a `.js`,
+`.jsx`, `.mjs` or `.cjs` file does not count. The importing workspace is the deepest `package.json`
 directory above the file; the shared package's own files are not one. One importing
 workspace reds "`<pkg>` export `<name>` is imported only by `<workspace>`: inline it into its
 one consumer"; none reds "… is imported by no workspace: delete it". There is no exemption

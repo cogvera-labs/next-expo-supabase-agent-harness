@@ -27,6 +27,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const spec = JSON.parse(readFileSync(join(here, 'behavior.json'), 'utf8'))
 const tool = process.argv[2]
 const args = process.argv.slice(3)
+// A wedged device: the call does not answer for a minute, longer than the runner may wait.
+if ((spec.wedged ?? []).includes(args[0])) await new Promise((done) => setTimeout(done, 60_000))
 if (tool === 'maestro') {
   if (args.includes('--version')) { console.log('stub 0.0.0'); process.exit(0) }
   if (args[0] === 'hierarchy') { console.log(spec.hierarchy ?? ''); process.exit(0) }
@@ -110,8 +112,10 @@ function fixture({ behavior = {}, flows = ['home', 'matrix'], files = {} } = {})
   return dir
 }
 
-function run(dir, args, { ci = false, shims = true } = {}) {
-  const env = { ...process.env }
+/** @param {string} dir @param {string[]} args @param {{ ci?: boolean, shims?: boolean, extra?: Record<string, string> }} [opts] */
+function run(dir, args, { ci = false, shims = true, extra = {} } = {}) {
+  /** @type {NodeJS.ProcessEnv} */
+  const env = { ...process.env, ...extra }
   delete env.CI
   delete env.GITHUB_ACTIONS
   delete env.HARNESS_REQUIRE_TOOLCHAINS
@@ -166,6 +170,15 @@ test('RED: a failing flow propagates AND leaves evidence (logcat tail artifact)'
   const logcat = join(dir, 'artifacts/maestro/matrix-logcat.txt')
   assert.ok(existsSync(logcat), r.out)
   assert.ok(readFileSync(logcat, 'utf8').includes('FATAL EXCEPTION'), r.out)
+})
+
+test('RED: a device that stops answering while the evidence is taken cannot hold up the verdict', () => {
+  const dir = fixture({ behavior: { failFlows: ['matrix.yaml'], wedged: ['logcat', 'hierarchy'] } })
+  const started = Date.now()
+  const r = run(dir, ['--phase', 'flows'], { extra: { HARNESS_FLOW_TIMEOUT_MS: '4000' } })
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('maestro/flows/matrix.yaml FAILED'), r.out)
+  assert.ok(Date.now() - started < 50_000, 'the runner waited for the wedged calls to end by themselves')
 })
 
 test('RED: a failed flow prints what was on screen, so the log alone names the state it failed in', () => {

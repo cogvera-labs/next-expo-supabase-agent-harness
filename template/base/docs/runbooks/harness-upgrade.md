@@ -5613,6 +5613,10 @@ of yours carries its own copy, as the worked example did, replace the copy:
    }
    ```
 
+**If you take the harness's copy of that file,** with `update --refresh-seeded` or because the
+0.7.0 export surface names it, steps 1 and 2 come with it: from 2.1.0 the copy imports the table.
+Without them `boundaries` names the missing line.
+
 **What changes for a caller.** The example's copy answered `unknown` for four codes the platform
 knows: `23502` and `22P02` become `validation`, and `40001` and `40P01` become `conflict`. The
 messages are the platform's too, so a test that pins one needs the new text. If you ran the

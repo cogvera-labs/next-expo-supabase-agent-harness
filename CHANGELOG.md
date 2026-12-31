@@ -133,6 +133,8 @@ that fewer than two workspaces import. `scripts/lib/ramp-sites.mjs` `VINTAGES` g
   the platform's, and the copies had drifted. Both now wrap `mapPostgresError` and keep two answers
   of their own: `23503` and `23514` are a `conflict`. Four codes that notes reported as `unknown`
   now say what happened: `23502` and `22P02` are `validation`, `40001` and `40P01` are `conflict`.
+  If you take the harness's copy of the example's error file, add the export it imports: the runbook
+  has the line.
   The developer-facing messages are the platform's, and `23505` carries the code
   `unique_violation`.
 - **`pnpm install` exits 0 with jest 30.** Its file watcher brings `@parcel/watcher`, whose install
@@ -141,12 +143,11 @@ that fewer than two workspaces import. `scripts/lib/ramp-sites.mjs` `VINTAGES` g
 - **One Metro in the tree.** `@react-native/metro-config` is a peer that nothing declares, so it
   resolved to the newest React Native's and brought a second Metro. An override ties it to the
   catalog's React Native.
-
 - **`enable` and `disable` keep the root `tsconfig.json` in step** (#343). Only `init` and `update`
   wrote a module's package there, so until the next `update` one enabled later was not type-checked
-  by `tsc -b`, and a disabled one left a reference to a folder that was gone. A file you have changed is left alone and the line is
-  printed. `enable eval-live` also says which `resilience` row a person has to add, and its README
-  shows it.
+  by `tsc -b`, and a disabled one left a reference to a folder that was gone. A file you have changed
+  is left alone and the line is printed. `enable eval-live` also says which `resilience` row a person
+  has to add, and its README shows it.
 - **The first commit after `enable e2ee` is no longer refused** (#344). The module's test holds the
   published key of two AES-GCM test cases, and gitleaks read it as a credential. `.gitleaks.toml`
   exempts that value, not the file: a different key beside it is still reported.
@@ -164,20 +165,30 @@ that fewer than two workspaces import. `scripts/lib/ramp-sites.mjs` `VINTAGES` g
   a value holding `$(…)` ran as a command. They now start `adb` and Maestro with an argument list, and
   quote what `adb shell` hands to the device's own shell. `rate-limits` also matches an action whose
   name holds a `$`.
+- **A device that stops answering no longer hides the verdict.** `check-e2e-device` kills a flow that
+  hangs, and then asked the same device for a screenshot, a log and the screen's contents with no
+  time limit. Each call to the device has one now.
+- **`measure-startup` measures in a folder whose name holds a space.** It did nothing there and
+  exited 0.
 - **A mobile note title of only spaces is refused inline** (#145). The composer checked the wire
   bounds alone, so it showed the note, and the server's refusal then removed it. It parses with the
   router's own schema now, and the web composer uses the same rule. `eject` leaves the two files this
   adds to the example alone in a project that never had them.
+- **`eject` checks every register before it deletes anything.** One that was not valid JSON, for
+  example with a merge marker left in it, stopped the command after it had already deleted files. It
+  recorded nothing, so a second run could not finish. It now names the file and changes nothing.
 - **An unknown option is an error message, not a stack trace** (#341), and `--help` shows commands that
   run as printed (#273).
 - **`update --rollback` restores `tools/agents.lock.json`** (#271). `update` rewrites it with the
-  reviewers, and a rollback left the new one beside the old bodies, which reds `prompts`.
+  reviewers, and a rollback left the new one beside the old bodies, which reds `prompts`. It also
+  restores a file a release retired that was on disk with no manifest record.
 - **`check-plugin-manifest` reads more of what a shipped prompt can grant** (#289). It now refuses a
   broad grant in a file spelled `.MD` or `skill.md`; a `hooks` key, and in an agent `permissionMode`
   or `mcpServers`; a `plugin.json` field that runs a command; a `:*` rule on anything but a script
-  the scaffold ships or a fixed subcommand; and a path that starts at the disk's root or the home
-  directory. Nothing shipped used any of them. The check guards against a mistake: it is not a
-  sandbox.
+  the scaffold ships or a fixed subcommand; a write rule on a folder; and a path that starts at the
+  disk's root or the home directory. It also reads an agent in a sub-folder, the marketplace's entry
+  for the plugin, and commands written inside `plugin.json`. Nothing shipped used any of them. The
+  check guards against a mistake: it is not a sandbox.
 
 ### What stays open
 

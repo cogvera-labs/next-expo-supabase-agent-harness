@@ -916,6 +916,19 @@
         ]
       },
       {
+        "sha256": "c79b1b5410332a5e65233e104146c2705ee91f7f7b8141ea19043c4a182d5eac",
+        "sites": [
+          [
+            29511,
+            "SECURITY_OWNERS"
+          ],
+          [
+            168738,
+            "SECURITY_TXT_EXPIRES"
+          ]
+        ]
+      },
+      {
         "sha256": "f422bfba2ffc095e87e56af87983bde8e5b2f77ff4d6f9dbd72f1ac390c6b023",
         "sites": [
           [
@@ -1187,6 +1200,15 @@
       },
       {
         "sha256": "95cf084d47392e2b76dddff28f1eaef6abcd59e47d19206f6dd5a379c7ed43f2",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
+        "sha256": "ab5d62d8cc86678bc206d74e36cf2176aeed4cc064eff5a48072eb0a822c30e9",
         "sites": [
           [
             14122,
@@ -1545,6 +1567,9 @@
       },
       {
         "sha256": "35337f6e8d1f75ada13673a12f7a1da022116952bfc962c42ab2d0390738a023"
+      },
+      {
+        "sha256": "c72bbf52edd16f4c45916473f7f9ae35316d98357b9c17bed3fac242474dac2d"
       }
     ],
     "tools/check-e2e.mjs": [
@@ -1575,6 +1600,9 @@
     "tools/check-expo-policy.mjs": [
       {
         "sha256": "2ede683b8ddf87409f4a6ca59802fa9cddfd9d76691c408324146a684d511e6b"
+      },
+      {
+        "sha256": "e016acac7bf1a6462d47e6ced2a01ebb31d1ec887f3346b186ea9fc1b2e01641"
       }
     ],
     "tools/check-exports-walls.mjs": [
@@ -2134,6 +2162,9 @@
     "tools/lib/importers.mjs": [
       {
         "sha256": "830e709d15117eaacd418492e383165c87acf19e8e15f689f49ad8e38c61f2eb"
+      },
+      {
+        "sha256": "eb1722d6227eca18b18fe0f6e023c85cc36abdb3a4c676443eebbfc4e02cbbd3"
       }
     ],
     "tools/lib/inventory.mjs": [
@@ -2392,6 +2423,9 @@
     "tools/measure-startup.mjs": [
       {
         "sha256": "12dc05015a4de42a41e40b264ff38626e30c40c1ec88725ad850c22bf67b62d5"
+      },
+      {
+        "sha256": "ef330a122b46eaccb9d36a3e5ec7ece5d6dff478436d62a76634ff24168da387"
       },
       {
         "sha256": "f567d19faeb3d8fb1b626dfac5fcf1bc15dfe3bc9027dc83de6a8555486e24a1"

@@ -340,7 +340,7 @@ test('RED: a non-hermes jsEngine reds at every site, and useHermesV1: false reds
 
   const hermesV1 = runGate(fixture({ config: configWith((c) => (c.ios.useHermesV1 = false)) }))
   assert.equal(hermesV1.code, 1, hermesV1.out)
-  assert.ok(hermesV1.out.includes('ios.useHermesV1: false — Hermes V1 is the SDK 57 default'), hermesV1.out)
+  assert.ok(hermesV1.out.includes('ios.useHermesV1: false — Hermes V1 became the default in SDK 57'), hermesV1.out)
 })
 
 // ---- 4. transport ---------------------------------------------------------------

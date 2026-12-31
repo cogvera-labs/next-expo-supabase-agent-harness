@@ -29,9 +29,10 @@
 // maxWarmTotalTimeMs with no reported number (the maxFullyDrawnMs convention),
 // and rows that never declare one lose nothing.
 // SOURCE: https://developer.android.com/topic/performance/vitals/launch-time (am start -W / TTID / warm-hot launch states / reportFullyDrawn)
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import { fail, ok, skipOrFail } from './lib/gate.mjs'
 import { deepLink, parseRoutes, readAppIdentity } from './lib/mobile-app-meta.mjs'
 import { deviceCommand, runTool } from './lib/spawn-tool.mjs'
@@ -82,9 +83,12 @@ export function parseTotalTimeMs(amOutput) {
 }
 
 // Import-safe: the parsers above are unit-tested by importing this module; the
-// measurement run only starts when invoked as a script.
+// measurement run only starts when invoked as a script. Two real paths are compared, never
+// the URL's text: a URL spells a space as %20, so through 2.0.x a project in a folder with a
+// space in its name measured nothing and exited 0.
 const invokedDirectly =
-  process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/'))
+  process.argv[1] !== undefined &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 
 if (invokedDirectly) {
   let routes

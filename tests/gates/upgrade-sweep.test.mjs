@@ -846,6 +846,22 @@ test('2.0.3 — an install made before 0.4.0 takes the oxc vitest config; a late
   }
 })
 
+test("2.1.0 — an install made before 0.7.0 takes the export the example's error file imports; a later one keeps its own", () => {
+  // Leg E (v0.3.0) went red on five gates without it: 0.7.0's derived pass copies data/errors.ts,
+  // and from 2.1.0 that copy imports @app/supabase/errors, which no earlier release exports.
+  const mapper = 'packages/verticals/notes/src/data/errors.ts'
+  const manifest = 'packages/platform/supabase/package.json'
+  const adopted = (base) => computeSweepSet(MIGRATIONS, base, '2.1.0').adopt
+  for (const base of ['0.3.0', '0.6.0']) {
+    assert.ok(adopted(base).includes(mapper), `${base}: takes the mapper`)
+    assert.ok(adopted(base).includes(manifest), `${base}: and the export it imports`)
+  }
+  for (const base of ['0.7.0', '1.1.0', '2.0.15']) {
+    assert.ok(!adopted(base).includes(mapper), `${base}: keeps its own mapper`)
+    assert.ok(!adopted(base).includes(manifest), `${base}: and its own manifest`)
+  }
+})
+
 test('withInstallToolchainPins keeps the install node and pnpm pins and takes everything else from HEAD', () => {
   const head = `${JSON.stringify(
     {

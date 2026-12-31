@@ -64,6 +64,13 @@ const TAIL_LINES = 60
 // Generous per-flow wall clock: emulator boots are already behind us, but a cold JS
 // bundle load on a shared 2-core runner is minutes, not seconds.
 const FLOW_TIMEOUT_MS = Number(process.env.HARNESS_FLOW_TIMEOUT_MS ?? '') || 8 * 60 * 1000
+// Every other call to the device is bounded too. A flow is killed because the emulator is
+// wedged, and the evidence is then asked of that same emulator: unbounded, the run hung there
+// and never printed its verdict.
+const DEVICE_CALL = /** @type {const} */ ({
+  timeout: Math.min(FLOW_TIMEOUT_MS, 3 * 60 * 1000),
+  killSignal: 'SIGKILL',
+})
 
 const args = process.argv.slice(2)
 const valueOf = (name) => {
@@ -106,11 +113,14 @@ function captureEvidence(maestroBin, name, flowFile) {
   let tree = ''
   try {
     // latin1 maps each byte to one character and back, so the image survives as a string.
-    const shot = runTool('adb', ['exec-out', 'screencap', '-p'], { encoding: 'latin1' })
+    const shot = runTool('adb', ['exec-out', 'screencap', '-p'], {
+      encoding: 'latin1',
+      ...DEVICE_CALL,
+    })
     if (shot.status === 0) {
       writeFileSync(join(outDir, `${name}-failure.png`), shot.stdout, 'latin1')
     }
-    const log = runTool('adb', ['logcat', '-d', '-t', '400'])
+    const log = runTool('adb', ['logcat', '-d', '-t', '400'], DEVICE_CALL)
     if (log.status === 0) {
       writeFileSync(join(outDir, `${name}-logcat.txt`), log.stdout ?? '')
     }
@@ -118,7 +128,7 @@ function captureEvidence(maestroBin, name, flowFile) {
     // mis-labeled" — the one question a black screenshot cannot (learned from
     // the first mutation-journey red, where the screenshot was black but the
     // tree showed the tab bar mounted).
-    const hierarchy = runTool(maestroBin, ['hierarchy'])
+    const hierarchy = runTool(maestroBin, ['hierarchy'], DEVICE_CALL)
     if (hierarchy.status === 0) {
       tree = hierarchy.stdout ?? ''
       writeFileSync(join(outDir, `${name}-hierarchy.txt`), tree)
@@ -137,15 +147,10 @@ function captureEvidence(maestroBin, name, flowFile) {
 // ProbeMeasurements keys in apps/mobile/src/lib/perf-probes.ts), which the catalog never
 // translates, so the line is found in any locale.
 const PERF_VALUE = /\b(?:tabSwitchMs|actionsOpenMs|droppedFrames)\b/
-// The flow has already passed, so a wedged `maestro hierarchy` must not hang the lane.
-const HIERARCHY_TIMEOUT_MS = 2 * 60 * 1000
 
 /** The ids and text on screen now; empty lists when `maestro hierarchy` printed no JSON. */
 function readScreen(maestroBin) {
-  const tree = runTool(maestroBin, ['hierarchy'], {
-    timeout: HIERARCHY_TIMEOUT_MS,
-    killSignal: 'SIGKILL',
-  })
+  const tree = runTool(maestroBin, ['hierarchy'], DEVICE_CALL)
   return summarizeHierarchy(tree.status === 0 ? (tree.stdout ?? '') : '')
 }
 
@@ -179,7 +184,7 @@ function describePerfValues(flowFile, { ids, texts }) {
 // SOURCE: https://developer.android.com/tools/adb (Query for devices: the serial number)
 const UNREACHABLE_FRAME_CAP = 1_000_000
 const onEmulator = () =>
-  (runTool('adb', ['get-serialno']).stdout ?? '').trim().startsWith('emulator-')
+  (runTool('adb', ['get-serialno'], DEVICE_CALL).stdout ?? '').trim().startsWith('emulator-')
 
 /** The line an emulator run prints when the count it was not failed for is over the file's cap. */
 function noteDroppedFrames({ texts }, cap) {
@@ -291,7 +296,8 @@ if (phase === 'flows') {
   // stalled run's exact perf-fail metrics because nothing had remounted the
   // screen; whether a dev-client reload re-measures depends on HMR push
   // semantics this runner must not depend on.
-  const stop = runTool('adb', ['shell', deviceCommand(['am', 'force-stop'], identity.appId)])
+  const forceStop = deviceCommand(['am', 'force-stop'], identity.appId)
+  const stop = runTool('adb', ['shell', forceStop], DEVICE_CALL)
   if (stop.status !== 0) {
     fail(
       GATE,
@@ -306,7 +312,7 @@ if (phase === 'flows') {
   // `am start`.
   const url = perfHarnessUrl(identity, enforced)
   const view = ['am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d']
-  const nav = runTool('adb', ['shell', deviceCommand(view, url)])
+  const nav = runTool('adb', ['shell', deviceCommand(view, url)], DEVICE_CALL)
   if (nav.status !== 0) {
     fail(
       GATE,
