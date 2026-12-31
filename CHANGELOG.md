@@ -85,6 +85,14 @@ holds an entry dated 2.1.0, and `contracts` on a `tsconfig.json` that does not r
   `packages/*`, so the platform packages and the verticals were never compared. It now covers
   `packages/*/*`, and `apps/web` references the three packages it was missing: `env`,
   `observability` and `ratelimit`. On a project from before 2.1.0 these findings are the note above.
+- **Dropped frames on an emulator are reported, not enforced** (#322). An emulator on a shared runner
+  renders in software, so the count measured the host and failed the device lane at random. The
+  runner now prints a NOTE there. A physical device, or one whose serial cannot be read, is held to
+  `listScrollFrameDropMax` as before, and so are both latency budgets everywhere. The runner is
+  owned, so `update` brings this with no edit to your budget file.
+- **`next dev` writes no agent files into a new project** (#316). Next 16.4 and later write their own
+  `apps/web/AGENTS.md` when the dev server starts. `next.config.ts` now sets `agentRules: false`, and
+  `experimental.agentUpgrade: false`, without which Next writes the file all the same.
 - **React Native 0.86 and `fontfaceobserver` leave a new project.** React Native 0.88 is on a line
   its vendor supports, and SDK 58's `expo-font` no longer depends on `fontfaceobserver`. For a
   project still on SDK 57 the register keeps both entries, dated 2.2.0.
@@ -97,6 +105,11 @@ holds an entry dated 2.1.0, and `contracts` on a `tsconfig.json` that does not r
   ranges that changed. It covers the files the `reviewer-verdicts` step judges by. It is a list and
   not the diff, so removed lines are counted and not shown. The hook never blocks a dispatch: with
   no list, the reviewer says so and reviews the files its prompt names.
+- **CI enables every opt-in module** (`modules` in `selftest.yml`), on a default scaffold and on one
+  with the example. It commits through the hooks with gitleaks installed, runs the whole chain and
+  the unit tests, breaks the accessibility sweep on purpose, and disables everything again. No lane
+  had enabled a module before, and the five module defects under Fixed are what that let through.
+- **`--version`** prints the CLI's version (#341).
 
 ### Fixed
 
@@ -115,6 +128,43 @@ holds an entry dated 2.1.0, and `contracts` on a `tsconfig.json` that does not r
 - **One Metro in the tree.** `@react-native/metro-config` is a peer that nothing declares, so it
   resolved to the newest React Native's and brought a second Metro. An override ties it to the
   catalog's React Native.
+
+- **`enable` and `disable` keep the root `tsconfig.json` in step** (#343). Only `init` and `update`
+  wrote a module's package there, so until the next `update` one enabled later was not type-checked
+  by `tsc -b`, and a disabled one left a reference to a folder that was gone. A file you have changed is left alone and the line is
+  printed. `enable eval-live` also says which `resilience` row a person has to add, and its README
+  shows it.
+- **The first commit after `enable e2ee` is no longer refused** (#344). The module's test holds the
+  published key of two AES-GCM test cases, and gitleaks read it as a credential. `.gitleaks.toml`
+  exempts that value, not the file: a different key beside it is still reported.
+- **The deep accessibility sweep tests the screens it names** (#342). It looked routes up by position,
+  and the order changed in 2.0.0. It also needed the example's types, so a default scaffold with the
+  module on did not type-check. It now looks routes up by id, runs on both scaffolds, sweeps the
+  security screen too, and fails by name on a route it has no entry for.
+- **The `observability` module's own test passes.** It listed the example's procedures by hand. It now
+  compares the router with the committed action inventory.
+- **A parked file no longer fails `lint`.** `enable` and `update` park an incoming file under
+  `.harness/pending/` when yours has changed, and a `.ts` or `.tsx` there was reported as belonging
+  to no project.
+- **The device tools pass arguments, not command lines** (#288). `check-e2e-device` and
+  `measure-startup` built shell strings from the app's identifier, scheme, routes and flow names, so
+  a value holding `$(…)` ran as a command. They now start `adb` and Maestro with an argument list, and
+  quote what `adb shell` hands to the device's own shell. `rate-limits` also matches an action whose
+  name holds a `$`.
+- **A mobile note title of only spaces is refused inline** (#145). The composer checked the wire
+  bounds alone, so it showed the note, and the server's refusal then removed it. It parses with the
+  router's own schema now, and the web composer uses the same rule. `eject` leaves the two files this
+  adds to the example alone in a project that never had them.
+- **An unknown option is an error message, not a stack trace** (#341), and `--help` shows commands that
+  run as printed (#273).
+- **`update --rollback` restores `tools/agents.lock.json`** (#271). `update` rewrites it with the
+  reviewers, and a rollback left the new one beside the old bodies, which reds `prompts`.
+- **`check-plugin-manifest` reads more of what a shipped prompt can grant** (#289). It now refuses a
+  broad grant in a file spelled `.MD` or `skill.md`; a `hooks` key, and in an agent `permissionMode`
+  or `mcpServers`; a `plugin.json` field that runs a command; a `:*` rule on anything but a script
+  the scaffold ships or a fixed subcommand; and a path that starts at the disk's root or the home
+  directory. Nothing shipped used any of them. The check guards against a mistake: it is not a
+  sandbox.
 
 ### What stays open
 

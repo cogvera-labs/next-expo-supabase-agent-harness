@@ -5609,6 +5609,53 @@ which then writes the hook:
 }
 ```
 
+### Keeping `next dev` from writing an `AGENTS.md`
+
+**Optional.** From Next 16.4, `next dev` writes agent instructions into `apps/web/AGENTS.md`, under
+two options that are both on by default. The harness ships its own `AGENTS.md`, so a new project
+turns both off. `apps/web/next.config.ts` is yours, so add them there:
+
+```ts
+agentRules: false,
+experimental: { agentUpgrade: false },
+```
+
+The first stops the rules block. The second stops the upgrade reminder, which also interrupts an
+agent's first `next dev` or `next build`. Advisories still reach you through
+`.github/workflows/osv-scan.yml` and Renovate. If you never edited the file,
+`update --refresh-seeded apps/web/next.config.ts` takes the harness's copy. Delete an
+`apps/web/AGENTS.md` that Next already wrote, unless you have added to it.
+
+### If you use an opt-in module
+
+- **`e2ee`**: with gitleaks installed, the first commit after `enable e2ee` was refused, because the
+  module's own test holds a published AES-GCM test key. `.gitleaks.toml` now exempts that one value
+  and nothing else. If you added an exemption of your own for the file, remove it: a `paths` entry
+  exempts everything in it.
+- **`eval-live`**: its package was missing from the root `tsconfig.json`, so `pnpm typecheck` never
+  built it. `update` adds it unless you have changed that file. Then add
+  `{ "path": "packages/eval" }` yourself. The `resilience` row the module needs is in
+  `docs/modules/eval-live/README.md`.
+- **`gate-a11y-deep`**: from 2.0.0 its sweep looked screens up by position and tested the wrong
+  ones. Take the new one with `update --refresh-seeded apps/mobile/__tests__/a11y-deep.test.tsx`. It
+  looks them up by id, and names each route of yours that its `DRIVERS` table has no entry for.
+- **`observability`**: its `span-routes.test.ts` listed the example's procedures by hand and failed
+  everywhere else. Take the new one with
+  `update --refresh-seeded packages/api/src/observability/span-routes.test.ts`.
+
+### If you kept the worked example: a title of only spaces
+
+The mobile composer accepted a title made only of spaces, showed the note, and then took it back
+with an error the user could not act on. In `apps/mobile`:
+
+1. In `src/features/notes/useCreateNote.ts`, import `CreateNoteSchema` from `@app/notes/client` and
+   parse with it instead of `NewNoteInput`.
+2. Add `"@app/notes": "workspace:*"` to `package.json` and
+   `{ "path": "../../packages/verticals/notes" }` to `tsconfig.json`, and run `pnpm install`.
+
+If you never edited those three files, `update --refresh-seeded <file>` does it. Do not take
+`package.json` that way while you are still on SDK 57: the harness's copy is SDK 58's.
+
 ### Moving to Expo SDK 58
 
 Do this in its own pull request, with nothing else in it. It changes native code, so an
