@@ -60,6 +60,19 @@ paths = ['''\.github/workflows/quality-gate\.yml''']
 description = "The secret-pattern fixtures are synthetic anti-vacuity positives, not credentials"
 paths = ['''tools/secret-patterns\.json''']
 
+# The AES-256-GCM key of a PUBLISHED test vector (test cases 15 and 16 of the GCM
+# specification's validation set). The opt-in `e2ee` module's own test holds it, to check the
+# cipher against known answers, and `generic-api-key` reads any `key: '<64 hex>'` as a
+# credential, so the first commit after `enable e2ee` was refused (2.1.0, #344).
+#
+# BY VALUE, WITH NO `paths` LINE, and that is the point: see the note on the first block. A
+# path here, even with `condition = "AND"`, was watched exempting the whole file on gitleaks
+# 8.30.1, so a different key put beside the vector went unreported. A value everyone can look
+# up protects nothing wherever it appears, and any other key is still found.
+[[allowlists]]
+description = "A published AES-GCM test-vector key is not a credential"
+regexes = ['''^feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308$''']
+
 [[rules]]
 id = "expo-token-assignment"
 description = "Expo access token (EXPO_TOKEN) assigned a literal value"

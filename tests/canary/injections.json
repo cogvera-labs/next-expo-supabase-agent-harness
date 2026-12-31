@@ -1342,6 +1342,13 @@
         "note": "2.0.0 (#85): the job is init --with-demo, validate, the live database proofs (Canaries 17 and 24, moved from bootstrap-linux), eject, then validate again. Its logic is the installer's, and these are its death-tests: eject after init --with-demo leaves a default init's files byte for byte outside .harness/, keeps a drifted file and a fork, trims only rows equal to the shipped demo rows, and exits non-zero on an install without the demo. The job adds what a fixture cannot: the same round trip on a real install with real dependencies, the byte comparison against a fresh default init, and the migrations gate accepting each ejected migration on the manifest record (it greps one NOTE per deletion). The red half of that last proof is tests/gates/check-migrations.test.mjs: a deletion whose bytes differ from the record still reds."
       }
     ],
+    "selftest.yml#modules": [
+      {
+        "kind": "fixture",
+        "ref": "tests/gates/gitleaks-config.test.mjs",
+        "note": "2.1.0 (#342, #343, #344): every opt-in module enabled on a default and an init --with-demo scaffold, committed through the hooks with the pinned gitleaks installed, validated whole, unit-tested and disabled again. The job runs this suite itself with HARNESS_TEST_REQUIRE_GITLEAKS=1, so its two scanner cases cannot skip there: the published test key passes, and a different key in the same file is still reported. Canary 40 is the job's own red proof, a renamed route the deep accessibility sweep must name. The installer's half, the solution file's reference added and taken away and a file the user changed left alone, is tests/installer/lifecycle.test.mjs."
+      }
+    ],
     "selftest.yml#metal-bootstrap": [
       {
         "kind": "steps",
@@ -1508,7 +1515,7 @@
       {
         "kind": "fixture",
         "ref": "tests/gates/workflow-lanes.test.mjs",
-        "note": "The half of the lane this repo owns: the job is not neutered by continue-on-error, not disabled by a constant-false if:, has steps, and pins no NODE_ENV: development on a production build. The deep sweep, jest over apps/mobile/__tests__/a11y-deep.test.tsx, runs only in a scaffold with the module enabled: not reproduced here."
+        "note": "The half of the lane this repo owns: the job is not neutered by continue-on-error, not disabled by a constant-false if:, has steps, and pins no NODE_ENV: development on a production build. The deep sweep, jest over apps/mobile/__tests__/a11y-deep.test.tsx, runs only in a scaffold with the module enabled: selftest.yml's `modules` job runs it on both scaffolds, and Canary 40 there renames a route and requires the sweep to red by name. This workflow itself is not run."
       }
     ],
     "store-metadata/store-metadata-push.yml#push": [

@@ -47,9 +47,10 @@ an `InMemorySpanExporter` and `createCallerFactory(appRouter)`). No
 ## How its gate can FAIL (anti-vacuity)
 
 - Today: add any procedure to a router under `packages/api/src/routers/` (or a new
-  router to `appRouter`) without touching the test → the manifest expectation
-  fails in the same PR. That friction is the contract: a procedure cannot ship
-  without its span name being reviewed.
+  router to `appRouter`) without running `pnpm gen` → its span name is missing from
+  the committed `tools/generated/action-inventory.json` and the manifest test fails.
+  That friction is the contract: a procedure cannot ship without its span name in a
+  diff somebody reviews.
 - Today: name a procedure with a resolved-looking segment (a numeric or uuid key)
   → the low-cardinality check fails.
 - After wiring: remove the `register()` body from `apps/web/instrumentation.ts`

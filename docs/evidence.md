@@ -266,8 +266,8 @@ gh api 'repos/cogvera-labs/next-expo-supabase-agent-harness/actions/workflows/re
 - **The zero-edit scaffold**, the last command in [CONTRIBUTING.md](../CONTRIBUTING.md)'s
   list: it renders a project, installs its dependencies and runs its whole chain, and the
   database gates need Docker. `bootstrap-linux` runs it on every pull request,
-  `demo-eject` and `metal-bootstrap` run variants of it, and `macos-scaffold` runs it without
-  Docker.
+  `demo-eject`, `metal-bootstrap` and `modules` run variants of it, and `macos-scaffold` runs it
+  without Docker.
 - **The database and device lanes**: they need Docker and an Android emulator.
   `bootstrap-linux` and `integration` run the database suites on every pull request;
   `maestro-smoke` runs the device lane on a schedule and on demand.

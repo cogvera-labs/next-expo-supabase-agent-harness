@@ -657,6 +657,9 @@
     ],
     ".gitleaks.toml": [
       {
+        "sha256": "4410e4e22fa3f49106064d4a82281177298234d8ac4e5f821559c6592480ff89"
+      },
+      {
         "sha256": "60c3bc8667f387dfd993fc84dd926abf45218724bee23931e9bfea91815e4733"
       }
     ],
@@ -940,11 +943,17 @@
     "docs/modules/gate-a11y-deep/README.md": [
       {
         "sha256": "263eec6087ffc7a68fca632f5edff2ace9f194f85898861c5c95fbbaa5b3a30c"
+      },
+      {
+        "sha256": "29091164038c08c66c4f4b2eb1dc7009f5f7766bcdc553fa2b82511e0801cdd9"
       }
     ],
     "docs/modules/observability/README.md": [
       {
         "sha256": "6ec3eaf5d5963320f9e40824f6208a1c5f562486f4a5bb561302d203bf6027ee"
+      },
+      {
+        "sha256": "af92cae8c8d32fbe8d9bcd34fae2bc4b6b3acc637763ed279fb4dd9be0ded809"
       }
     ],
     "docs/modules/observability/otel-server.patch.md": [
