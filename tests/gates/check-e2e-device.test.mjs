@@ -400,6 +400,9 @@ test('--phase perf-harness on an emulator reports the dropped-frame count and ne
   assert.ok(over.link.includes('tabSwitchMs=400&actionsOpenMs=600&frameDropMax=1000000&runs=7'), over.link)
   assert.match(over.out, /NOTE — .*17 dropped frames.*listScrollFrameDropMax is 12.*not enforced on an emulator/)
   assert.ok(!perf({ serial: 'emulator-5554', hierarchy: screen(9) }).out.includes('NOTE'))
+  // The screen groups thousands, and 1,031 read as 1 printed no note for the worst count of all.
+  const grouped = perf({ serial: 'emulator-5554', hierarchy: screen('1,031') })
+  assert.match(grouped.out, /NOTE — .*\b1031 dropped frames/)
   // A physical device keeps the cap, and so does a serial adb would not name.
   for (const serial of ['R5CT10ABCDE', '']) {
     assert.ok(perf({ serial, hierarchy: screen(9) }).link.includes('frameDropMax=12&'), serial)

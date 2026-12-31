@@ -155,7 +155,8 @@ if node tools/check-e2e-device.mjs --phase perf-harness --out-dir artifacts/maes
   exit 1
 fi
 grep -E 'perf-pass|FAILED|Assertion|on screen' c20.log | tail -n 6 || true
-if ! grep -Eq '(tabSwitchMs|actionsOpenMs): measured [0-9]+, budget' c20.log; then
+# The screen groups thousands: "tabSwitchMs: measured 1,031, budget 400".
+if ! grep -Eq '(tabSwitchMs|actionsOpenMs): measured [0-9][0-9.,]*, budget' c20.log; then
   cat c20.log
   echo '::error::CANARY 20: the perf marker reddened WITHOUT naming a latency budget — wrong failure path (log above)'
   exit 1

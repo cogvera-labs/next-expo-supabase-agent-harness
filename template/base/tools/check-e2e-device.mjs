@@ -189,7 +189,9 @@ const onEmulator = () =>
 /** The line an emulator run prints when the count it was not failed for is over the file's cap. */
 function noteDroppedFrames({ texts }, cap) {
   const shown = texts.find((text) => text.startsWith('droppedFrames'))
-  const count = Number(/\d+/.exec(shown ?? '')?.[0] ?? Number.NaN)
+  // A whole number, with its thousands grouped the way the device's locale does it: 1,031.
+  const digits = /\d[\d.,\s]*/.exec(shown ?? '')?.[0].replace(/\D/g, '')
+  const count = Number(digits ?? Number.NaN)
   if (!(count > cap)) return
   console.log(
     `${GATE}: NOTE — ${String(count)} dropped frames in the median window; listScrollFrameDropMax is ${String(cap)}. Reported, not enforced on an emulator: run the phase on a physical device to judge it`,
