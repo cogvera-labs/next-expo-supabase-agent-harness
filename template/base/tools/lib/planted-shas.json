@@ -161,6 +161,9 @@
     "tools/interaction-budget.json": [
       {
         "sha256": "1f19e95047d25c8ce7bc322c9e01239cb4798a541bbc55fba55724540c1c857e"
+      },
+      {
+        "sha256": "2f15e3ddadd483ef3f4bc5ba4f6f31fa0cf1fcbd5ae885834ce84023521b2803"
       }
     ],
     "tools/license-exceptions.json": [

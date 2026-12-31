@@ -54,12 +54,13 @@ test('parseFullyDrawnMs handles +XsYms, bare +Yms, and absence', () => {
 // End-to-end against the stub adb.
 // ---------------------------------------------------------------------------
 
-const IMPL = `import { readFileSync, writeFileSync } from 'node:fs'
+const IMPL = `import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const spec = JSON.parse(readFileSync(join(here, 'behavior.json'), 'utf8'))
 const args = process.argv.slice(2).join(' ')
+appendFileSync(join(here, 'invocations.log'), args + '\\n')
 if (args === 'get-state') { console.log(spec.device === false ? 'unknown' : 'device'); process.exit(spec.device === false ? 1 : 0) }
 if (args.startsWith('shell am start')) {
   let out = spec.amOutput
@@ -206,6 +207,29 @@ test('RED: am output without TotalTime reds naming the route — unmeasured must
   assert.ok(r.out.includes("route 'home'"), r.out)
   assert.ok(r.out.includes('no TotalTime'), r.out)
   assert.ok(!existsSync(join(dir, 'artifacts/perf-results.json')), 'no partial artifact on red')
+})
+
+test('an identifier, scheme or path holding shell syntax reaches adb quoted, and nothing in it runs (#288)', () => {
+  const dir = fixture({ amOutput: AM_OUTPUT, logcat: '' })
+  writeFileSync(
+    join(dir, 'tools/identity.lock.json'),
+    JSON.stringify({ appIdentifier: 'com.example.$(touch ran-id)', scheme: 'stub`touch ran-scheme`', easProjectId: 'x' }),
+  )
+  writeFileSync(
+    join(dir, 'apps/mobile/src/routes.ts'),
+    "export const ROUTES = [\n  { id: 'home', titleKey: 'route.home', path: '/$(touch ran-path)', states: {} },\n] as const satisfies readonly RouteEntry[]\n",
+  )
+  const r = run(dir)
+  assert.equal(r.code, 0, r.out)
+  const log = readFileSync(join(dir, 'fakebin/invocations.log'), 'utf8')
+  assert.ok(log.includes("shell am force-stop 'com.example.$(touch ran-id)'"), log)
+  assert.ok(
+    log.includes("-d 'stub`touch ran-scheme`://$(touch ran-path)' 'com.example.$(touch ran-id)'"),
+    log,
+  )
+  for (const ran of ['ran-id', 'ran-scheme', 'ran-path']) {
+    assert.ok(!existsSync(join(dir, ran)), `${ran}: the value ran as a command`)
+  }
 })
 
 test('no device: loud SKIP locally, FAIL CLOSED in CI', () => {

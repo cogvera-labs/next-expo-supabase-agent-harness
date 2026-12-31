@@ -542,6 +542,32 @@ test('RED: an exported Server Action with no budget entry at all', () => {
   assert.ok(r.out.includes('the same hole as an unmapped mutation'), r.out)
 })
 
+// `$` is legal in a JavaScript name and an anchor in a pattern. Through 2.0.x the budget's
+// name went into a RegExp as it was, so such an action could never be found enforcing its
+// budget, and the export scan read `\w` and never saw the name at all (#288).
+test('an action whose name holds `$` is matched as written, in both directions', () => {
+  const name = 'purge$OrgAction'
+  const mapped = {
+    acceptInvitationAction: 'provisioning',
+    createNoteAction: 'write',
+    ensurePersonalOrgAction: 'provisioning',
+    [name]: 'write',
+  }
+  const exported = (body) => `${ACTIONS_OK}\nexport async function ${name}() {\n  ${body}\n}\n`
+  const budget = (b) => ({ ...b, actions: { ...b.actions, [name]: 'write' } })
+  const policy = policyModule({ actions: mapped })
+  const green = runGate(
+    fixture({ budget, policy, actions: exported(`return enforceActionRateLimit('${name}')`) }),
+  )
+  assert.equal(green.code, 0, green.out)
+  const unenforced = runGate(fixture({ budget, policy, actions: exported('return null') }))
+  assert.equal(unenforced.code, 1, unenforced.out)
+  assert.ok(unenforced.out.includes(`calls enforceActionRateLimit('${name}')`), unenforced.out)
+  const unbudgeted = runGate(fixture({ actions: exported('return null') }))
+  assert.equal(unbudgeted.code, 1, unbudgeted.out)
+  assert.ok(unbudgeted.out.includes(`exports "${name}"`), unbudgeted.out)
+})
+
 // ── fail closed ───────────────────────────────────────────────────────────────
 
 test('FAIL CLOSED: malformed budget JSON', () => {

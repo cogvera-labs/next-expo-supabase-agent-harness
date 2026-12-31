@@ -839,6 +839,19 @@
             "SECURITY_TXT_EXPIRES"
           ]
         ]
+      },
+      {
+        "sha256": "b091e56dd8d0bf55a6cad0ebe4e5ac7d5a10098bb8d21497b4b4f0eaaf6ab4b8",
+        "sites": [
+          [
+            29511,
+            "SECURITY_OWNERS"
+          ],
+          [
+            166034,
+            "SECURITY_TXT_EXPIRES"
+          ]
+        ]
       }
     ],
     "docs/modules/ci-mobile-release/README.md": [
@@ -1397,6 +1410,9 @@
     "tools/check-e2e-device.mjs": [
       {
         "sha256": "104beea2843d5e31812f4a8301a1fe23647a56e2c133f6c8a84a2e05b88421b7"
+      },
+      {
+        "sha256": "35337f6e8d1f75ada13673a12f7a1da022116952bfc962c42ab2d0390738a023"
       }
     ],
     "tools/check-e2e.mjs": [
@@ -1528,6 +1544,9 @@
     "tools/check-rate-limits.mjs": [
       {
         "sha256": "bd524597809a69919fe210c9ada24ba445b6bc2a257c977ce5e41e3a3b0e8a5c"
+      },
+      {
+        "sha256": "dffa522c6d964ec2000eb33126cbcee48d7b4fac0a4c8294fb7d8764482fa9bb"
       }
     ],
     "tools/check-resilience.mjs": [
@@ -2002,6 +2021,9 @@
     ],
     "tools/lib/planted-shas.json": [
       {
+        "sha256": "2426b1dc36a6fb0fe96f5e8a0336a84353ef1592b8d3de415ccd1d74c62f8f38"
+      },
+      {
         "sha256": "5186611e771e0c96a7d7459534cd9829d8d02789a5cab9c73d427704aae38357"
       },
       {
@@ -2078,6 +2100,11 @@
     "tools/lib/source-text.mjs": [
       {
         "sha256": "d80d6341a3e68289daa1c0a7add7f6067fa7760dbc050e010525abb643e1a3b9"
+      }
+    ],
+    "tools/lib/spawn-tool.mjs": [
+      {
+        "sha256": "b646d3ae6d0c4a55722536c114ce2955f3f2aa4e7b2464680bb7a5a84c95e60d"
       }
     ],
     "tools/lib/spec-anchor.mjs": [
@@ -2189,6 +2216,9 @@
     "tools/measure-startup.mjs": [
       {
         "sha256": "12dc05015a4de42a41e40b264ff38626e30c40c1ec88725ad850c22bf67b62d5"
+      },
+      {
+        "sha256": "f567d19faeb3d8fb1b626dfac5fcf1bc15dfe3bc9027dc83de6a8555486e24a1"
       }
     ],
     "tools/modules.json": [
@@ -2350,6 +2380,9 @@
     "tools/interaction-budget.json": [
       {
         "sha256": "1f19e95047d25c8ce7bc322c9e01239cb4798a541bbc55fba55724540c1c857e"
+      },
+      {
+        "sha256": "2f15e3ddadd483ef3f4bc5ba4f6f31fa0cf1fcbd5ae885834ce84023521b2803"
       }
     ],
     "tools/license-exceptions.json": [

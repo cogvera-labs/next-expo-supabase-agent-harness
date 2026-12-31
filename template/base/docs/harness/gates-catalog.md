@@ -3142,7 +3142,11 @@ tests/gates/severity-contract.test.mjs.
   it), and the perf-harness journey (the dev screen self-measures against
   `tools/interaction-budget.json`; the flow waits for its `perf-running` leaf to
   clear, then asserts `perf-pass`, so a breached budget reds at once and a
-  measurement that never ends reds on the wait). The web app is the mutation
+  measurement that never ends reds on the wait). On an emulator the runner
+  prints dropped frames past `listScrollFrameDropMax` as a NOTE and does not
+  fail on them: a shared runner renders in software, so the count measures the
+  host. A physical device, or one whose serial cannot be read, is held to it,
+  and both latency budgets are held everywhere. The web app is the mutation
   flow's backend: the job publishes the env its first request parses (the
   server-only `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_DB_URL`, then the
   `NEXT_PUBLIC_` trio) before it boots the host, and waits for
