@@ -84,7 +84,20 @@ if (plugin !== null) {
       errs.push(`plugin.json ${field}: ${plugin[field]} does not exist`)
     }
   }
-  errs.push(...iconProblems(plugin.icon))
+  errs.push(...iconProblems(plugin.icon), ...runningFields(plugin))
+}
+
+/**
+ * The manifest fields that make Claude Code run a command or let a call through unasked
+ * (#289). As files of their own (hooks/hooks.json, .mcp.json) they red as drift; as fields
+ * nothing else would see them.
+ * @param {Record<string, any>} manifest
+ * @returns {string[]}
+ */
+function runningFields(manifest) {
+  const present = ['hooks', 'mcpServers', 'lspServers', 'monitors'].filter((field) => manifest[field] !== undefined)
+  if (manifest.experimental?.monitors !== undefined) present.push('experimental.monitors')
+  return present.map((field) => `plugin.json: ${field} can run a command or approve a call by itself; the plugin has none, as its README says`)
 }
 
 /**
@@ -153,17 +166,32 @@ if (existsSync(readmeAbs)) {
 // So the list must be a plain or wholly quoted string, which YAML reads as its text
 // (allowedTools); and a missing comma still grants what it names. A bare entry, Tool() or
 // Tool(*) of one of SHELL_AND_WRITE_TOOLS pre-approves every call of it while the command
-// runs (wholeToolGrant), and that tool's rule on a one-word prefix (Bash(node:*)) or with a *
-// wildcard nearly as many (wideRule). An MCP rule can name every tool of a server or a glob
-// of tool names, and some MCP tools run shell commands, so no entry names an MCP tool.
+// runs (wholeToolGrant). A rule with a * wildcard, on a prefix that does not say what runs
+// (Bash(node -e:*)) or on a folder outside the project (Edit(//Users)) covers nearly as many
+// (wideRule). An MCP rule can name every tool of a server or a glob of tool names, and some
+// MCP tools run shell commands, so no entry names an MCP tool.
 // plugin/'s copies keep only the entries readOnlyGrant accepts (below).
-// The check reads only commands/**/*.md and skills/<name>/SKILL.md, in that case, though
-// Claude Code's plugin loader takes a .MD command, and a case-insensitive disk opens SKILL.MD
-// or skill.md as SKILL.md. Of their frontmatter keys it judges only allowed-tools, though a
-// hooks entry there or in plugin.json can allow any call. A rule on a prefix of two words or
-// more passes whatever it runs (Bash(node -e:*)), and so does a path rule naming a folder
-// outside the project (Edit(//Users)).
+// The files are the ones componentKind takes, `.md` and SKILL.md in any case, as Claude Code
+// and a case-insensitive disk do. A `hooks` key can approve any call, so none may carry one.
 const PROMPTS_DIR = 'template/base/.claude'
+
+/** Whether the scaffold gets a file at this path. @param {string} path */
+const ships = (path) => existsSync(join(ROOT, 'template/base', path))
+
+/**
+ * The frontmatter keys an installed project's Claude Code acts on that widen what runs
+ * unasked (#289): `hooks` in any component, and in an agent `permissionMode` and `mcpServers`.
+ * The plugin's copies drop them all, so only the source can carry one.
+ * @param {string} file
+ * @param {object} frontmatter
+ * @param {string[]} refused
+ * @returns {string[]}
+ */
+function refusedKeys(file, frontmatter, refused) {
+  return refused
+    .filter((key) => Object.hasOwn(frontmatter, key))
+    .map((key) => `${file}: frontmatter key '${key}' can run a command or approve a call by itself in an installed project; none is shipped`)
+}
 
 /**
  * What reds in one allowed-tools entry: a whole tool of SHELL_AND_WRITE_TOOLS, an MCP tool,
@@ -178,7 +206,9 @@ function entryProblems(rel, entry) {
   if (entry.startsWith('mcp__')) {
     return [`${rel}: allowed-tools grants ${entry}, an MCP tool; an MCP rule can cover a whole server, and some MCP tools run shell commands`]
   }
-  if (wideRule(entry)) return [`${rel}: ${entry} pre-approves more than one command or path; name it, or a command's first two words before :*`]
+  if (wideRule(entry, ships)) {
+    return [`${rel}: ${entry} pre-approves more than one command or path; name it, and put only a script the scaffold ships before :*, as Bash(node tools/x.mjs:*)`]
+  }
   return []
 }
 
@@ -207,17 +237,18 @@ function grantProblems(rel) {
   const frontmatter = /^\uFEFF?---\s*\n([\s\S]*?)---/.exec(text)?.[1] ?? ''
   const problem = frontmatterProblem(frontmatter)
   if (problem !== null) return [`${PROMPTS_DIR}/${rel}: ${problem}`]
+  const keys = refusedKeys(`${PROMPTS_DIR}/${rel}`, parsed.data, ['hooks'])
   const entries = allowedTools(/^allowed-tools:(.*)$/m.exec(frontmatter)?.[1] ?? '')
   if (entries === null) {
-    return [`${PROMPTS_DIR}/${rel}: allowed-tools is not a plain or wholly quoted list, so Claude Code's YAML reading of it can differ from its text`]
+    return [...keys, `${PROMPTS_DIR}/${rel}: allowed-tools is not a plain or wholly quoted list, so Claude Code's YAML reading of it can differ from its text`]
   }
-  return entries.flatMap((entry) => entryProblems(`${PROMPTS_DIR}/${rel}`, entry))
+  return [...keys, ...entries.flatMap((entry) => entryProblems(`${PROMPTS_DIR}/${rel}`, entry))]
 }
 
 const promptFiles = ['commands', 'skills'].flatMap((sub) =>
   walkFiles(join(ROOT, PROMPTS_DIR, sub))
-    .filter((rel) => (sub === 'commands' ? rel.endsWith('.md') : /^[^/]+\/SKILL\.md$/.test(rel)))
-    .map((rel) => `${sub}/${rel}`),
+    .map((rel) => `${sub}/${rel}`)
+    .filter((rel) => componentKind(rel) !== null),
 )
 for (const rel of promptFiles) errs.push(...grantProblems(rel))
 
@@ -365,6 +396,7 @@ for (const file of rosterFiles) {
     errs.push(`${rel}: name '${fm.name.trim()}' must match the filename ('${stem}')`)
   }
   for (const problem of fallbackListProblems(fm)) errs.push(`${rel}: ${problem}`)
+  errs.push(...refusedKeys(rel, fm, ['permissionMode', 'hooks', 'mcpServers']))
   if (!REVIEWER_AGENTS.includes(stem)) continue
   if (!fm.tools?.trim()) {
     errs.push(

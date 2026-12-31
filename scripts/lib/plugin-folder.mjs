@@ -193,22 +193,40 @@ export function wholeToolGrant(entry) {
   return SHELL_AND_WRITE_TOOLS.includes(tool) ? tool : null
 }
 
+// The commands a `:*` rule may leave open: the fixed words, then arguments only.
+const PREFIX_COMMANDS = ['supabase migration new']
+
 /**
- * Whether a rule of one of SHELL_AND_WRITE_TOOLS has a `*` other than a closing `:*`, or is
- * a prefix rule on one word. Claude Code reads `*` as any text in a shell rule and as a glob
- * in a path rule, so `**`, `//**` and ` * ` cover them all; a closing `:*` is a prefix rule,
- * which on one word (`pnpm:*`) covers every command that word starts. A prefix of two words
- * or more passes, whatever it runs (`node -e:*`), and so does a path rule without a `*`,
- * which covers everything under a folder it names.
- * @param {string} entry
+ * Whether the words before a rule's `:*` say what runs: one of PREFIX_COMMANDS, or `node` and
+ * a script by its path inside the project, which the scaffold ships.
+ * @param {string} prefix
+ * @param {(path: string) => boolean} ships
  * @returns {boolean}
  */
-export function wideRule(entry) {
+function namedPrefix(prefix, ships) {
+  const script = /^node ((?:[\w.-]+\/)+[\w.-]+\.mjs)$/.exec(prefix)?.[1]
+  if (script === undefined) return PREFIX_COMMANDS.includes(prefix)
+  return !script.split('/').includes('..') && ships(script)
+}
+
+/**
+ * Whether a rule covers more than the one command or path it seems to name. Claude Code reads
+ * `*` as any text in a shell rule and as a glob in a path rule, so `**`, `//**` and ` * `
+ * cover them all. It matches a closing `:*` against every command that starts with the words
+ * before it, so those must be ones namedPrefix accepts: `node -e` runs any script and
+ * `timeout 600` any command. A path rule covers everything under a folder, and `//` and `~`
+ * start at the disk's root and at the home directory, for a tool that reads as much as for
+ * one that writes.
+ * @param {string} entry
+ * @param {(path: string) => boolean} ships whether the scaffold ships a script at this path
+ * @returns {boolean}
+ */
+export function wideRule(entry, ships) {
   const rule = /^([^()]+)\((.*)\)$/.exec(entry)
-  if (rule === null || !SHELL_AND_WRITE_TOOLS.includes(String(rule[1]))) return false
-  const content = String(rule[2])
-  const prefix = content.endsWith(':*') ? content.slice(0, -2) : content
-  return prefix.includes('*') || (prefix !== content && !prefix.includes(' '))
+  const content = rule?.[2] ?? ''
+  if (/^\s*(?:\/\/|~)/.test(content)) return true
+  if (!SHELL_AND_WRITE_TOOLS.includes(rule?.[1] ?? '')) return false
+  return content.endsWith(':*') ? !namedPrefix(content.slice(0, -2), ships) : content.includes('*')
 }
 
 /**

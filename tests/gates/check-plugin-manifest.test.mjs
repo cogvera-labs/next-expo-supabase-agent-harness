@@ -56,6 +56,11 @@ function surfaceCopy() {
       recursive: true,
     })
   }
+  // The two scripts the shipped commands' prefix rules name.
+  mkdirSync(join(dir, 'template/base/tools'))
+  for (const script of ['spec-anchor.mjs', 'gen-maestro-flows.mjs']) {
+    cpSync(join(REPO, 'template/base/tools', script), join(dir, 'template/base/tools', script))
+  }
   return dir
 }
 
@@ -393,6 +398,80 @@ for (const tool of SHELL_AND_WRITE_TOOLS) {
 test('RED: a Bash rule on a wildcard after a word', () => {
   redOnce(redWith('Bash(pnpm *)'), /Bash\(pnpm \*\) pre-approves more than one command/)
 })
+
+// #289, items 3 and 4. Claude Code matches a `:*` rule against any command that starts with its
+// words, so two words say nothing about what runs: `node -e` runs any script, `timeout 600`
+// any command. A folder in a path rule covers everything under it, and `//` and `~` start at
+// the disk's root and at the home directory.
+for (const entry of [
+  'Bash(node -e:*)',
+  'Bash(sh -c:*)',
+  'Bash(git -c:*)',
+  'Bash(timeout 600:*)',
+  'Bash(pnpm exec:*)',
+  'PowerShell(Invoke-Expression -Command:*)',
+  'Bash(node tools/no-such-script.mjs:*)',
+  'Bash(node tools/../../x.mjs:*)',
+  'Bash(node /tmp/x.mjs:*)',
+  'Edit(//Users)',
+  'Edit(~/x)',
+  'Read(~/.ssh)',
+]) {
+  test(`RED (#289): ${entry} pre-approves more than the project's own command or path`, () => {
+    redOnce(redWith(entry), new RegExp(`commands/rls-check\\.md: ${literal(entry)} pre-approves more than one command or path`))
+  })
+}
+
+test('GREEN (#289): a prefix rule on a script the scaffold ships, or on a fixed subcommand', () => {
+  for (const entry of ['Bash(node tools/spec-anchor.mjs:*)', 'Bash(supabase migration new:*)', 'Edit(src/x.ts)']) {
+    const { code, out } = run([redWith(entry)])
+    assert.equal(code, 0, `${entry}\n${out}`)
+  }
+})
+
+// #289, item 1: Claude Code's loaders take `.md` in any case, and the disks of macOS and
+// Windows open SKILL.MD and skill.md as SKILL.md. The plugin copy drops the grant, so the
+// source is the one finding: an installed project would get it whole.
+for (const rel of ['commands/extra.MD', 'commands/deep/extra.Md', 'skills/extra/SKILL.MD', 'skills/extra/skill.md']) {
+  test(`RED (#289): a bare Bash in ${rel}, spelled as Claude Code still loads it`, () => {
+    const dir = surfaceCopy()
+    for (const root of ['template/base/.claude', 'plugin']) mkdirSync(dirname(join(dir, root, rel)), { recursive: true })
+    setPrompt(dir, rel, ['---', ...(rel.startsWith('skills') ? ['name: extra'] : []), 'description: d', 'allowed-tools: Read, Bash', '---', 'Body.', ''].join('\n'))
+    redOnce(dir, new RegExp(`${literal(rel)}: allowed-tools grants every Bash call`))
+  })
+}
+
+// #289, items 2 and 5: a hook can answer `allow` for any call and runs a command of its own;
+// `permissionMode` sets the mode a subagent works in; `mcpServers` starts a program.
+for (const [rel, line] of [
+  ['commands/rls-check.md', 'hooks: {PreToolUse: []}'],
+  ['skills/designing-mobile-ui/SKILL.md', 'hooks: {PreToolUse: []}'],
+  ['agents/security-reviewer.md', 'hooks: {PreToolUse: []}'],
+  ['agents/security-reviewer.md', 'permissionMode: bypassPermissions'],
+  ['agents/test-author.md', 'mcpServers: {x: {command: x}}'],
+]) {
+  test(`RED (#289): ${rel} with a \`${line.slice(0, line.indexOf(':'))}\` key`, () => {
+    const dir = surfaceCopy()
+    const text = readFileSync(join(dir, 'template/base/.claude', rel), 'utf8')
+    setPrompt(dir, rel, text.replace(/^---\n/, `---\n${line}\n`))
+    redOnce(dir, new RegExp(`${literal(rel)}: frontmatter key '${line.slice(0, line.indexOf(':'))}'`))
+  })
+}
+
+for (const [field, value] of /** @type {Array<[string, object]>} */ ([
+  ['hooks', { hooks: { PreToolUse: [] } }],
+  ['mcpServers', { mcpServers: {} }],
+  ['lspServers', { lspServers: {} }],
+  ['monitors', { monitors: [] }],
+  ['experimental.monitors', { experimental: { monitors: [] } }],
+])) {
+  test(`RED (#289): plugin.json with ${field}, which runs a command`, () => {
+    const dir = surfaceCopy()
+    const file = join(dir, 'plugin/.claude-plugin/plugin.json')
+    writeFileSync(file, `${JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...value }, null, 2)}\n`)
+    redOnce(dir, new RegExp(`plugin\\.json: ${literal(field)} `))
+  })
+}
 
 // Claude Code reads mcp__<server> and mcp__<server>__* as every tool of that server, and a `*`
 // in a tool name as a glob. It names MCP tools that run shell commands or code
