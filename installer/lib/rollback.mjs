@@ -100,11 +100,15 @@ function snapshotEntry(dest) {
   }
 }
 
-// The park channels update writes outside the rendered plan: version-keyed
-// obligations parked for a human. Their pre-update state (usually "absent")
-// must round-trip too, or a faulted update leaves phantom instructions.
+// What update writes outside the rendered plan. The park channels hold version-keyed
+// obligations parked for a human: their pre-update state (usually "absent") must
+// round-trip too, or a faulted update leaves phantom instructions. The agent-surface lock
+// is in neither the plan nor the manifest, and update adopts or re-records it
+// (lib/agents-lock.mjs): without it here, a rollback put the agent files back under the new
+// hashes and `prompts` red on a tree nobody had edited (#271).
 const FIXED_CANDIDATES = [
   '.harness/manifest.json',
+  'tools/agents.lock.json',
   '.harness/pending/dependencies.json',
   '.harness/pending/source-fixes.json',
   '.harness/pending/pin-floors.json',

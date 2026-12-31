@@ -62,6 +62,19 @@ export const MODULES = [
   'e2ee',
 ]
 
+// What a module needs that no command writes, because the file is the project's own reviewed
+// register. `init` puts it on the install report and `enable` prints it (2.1.0, #343).
+const MODULE_HINTS = new Map([
+  [
+    'eval-live',
+    'eval-live: the `resilience` gate is red until tools/resilience.json has a row for packages/eval/src/adapters/live.ts. docs/modules/eval-live/README.md gives the row to paste; the register is guard-protected, so a person adds it.',
+  ],
+])
+
+/** @param {readonly string[]} modules @returns {string[]} the hint of each module that has one */
+export const moduleHints = (modules) =>
+  modules.map((m) => MODULE_HINTS.get(m)).filter((hint) => hint !== undefined)
+
 // Modules folded into the default harness by a release (template/migrations.json
 // promotedModules). `enable` refuses these with the promotion story instead of a
 // bare "unknown module". Empty at 0.1.0 — this lineage starts fresh.

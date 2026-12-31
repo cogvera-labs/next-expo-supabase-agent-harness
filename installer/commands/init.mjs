@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { planInstall, planTree, toPosix } from '../lib/copy.mjs'
 import { detect, detectContext } from '../lib/detect.mjs'
-import { CONFLICTABLE, MODULES, RETROFIT_ADDITIVE, TIERS } from '../lib/layout.mjs'
+import { CONFLICTABLE, MODULES, moduleHints, RETROFIT_ADDITIVE, TIERS } from '../lib/layout.mjs'
 import { fileMode, installerVersion, readManifest, sha256, writeManifest } from '../lib/manifest.mjs'
 import { mergeClaudeSettings } from '../lib/merge-claude-settings.mjs'
 import { mergeGitignore } from '../lib/merge-gitignore.mjs'
@@ -165,7 +165,7 @@ export async function init(opts) {
   }
   plan.push(...planModules(modules, answers))
 
-  const report = { title: `harness init (${det.mode})`, written: [], skipped: [], conflicts: [], drift: [], notes: [], steps: [] }
+  const report = { title: `harness init (${det.mode})`, written: [], skipped: [], conflicts: [], drift: [], notes: moduleHints(modules), steps: [] }
   // A module that plants a workspace package must appear in the root solution file, or
   // `contracts` reds on a scaffold that was never edited. It cannot be listed in the
   // template — a core-tier install has no such directory and `tsc -b` fails on a

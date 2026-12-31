@@ -223,6 +223,47 @@ test('FAULT INJECTION: a mid-sweep write failure is fully reverted by rollback',
   }
 })
 
+// The agent-surface lock is outside the plan and the manifest, and `update` writes it: it
+// adopts one where there is none, and re-records the entries of the agent files it rewrote.
+// Through 2.0.x the snapshot did not hold it, so a rollback put the agent files back and left
+// the new hashes, and `prompts` red on a tree nobody had edited (#271).
+const LOCK = 'tools/agents.lock.json'
+
+/** One owned agent file at an earlier release's bytes, recorded so in the manifest and the lock. */
+function ageAgentFixture(dir) {
+  const path = '.claude/agents/dal-author.md'
+  const stale = 'a stale agent body from the previous vintage\n'
+  writeFileSync(join(dir, path), stale)
+  for (const file of ['.harness/manifest.json', LOCK]) {
+    const doc = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+    assert.ok(doc.files[path], `fixture precondition: ${file} records ${path}`)
+    if (file === LOCK) doc.files[path] = sha256(stale)
+    else doc.files[path].sha256 = sha256(stale)
+    writeFileSync(join(dir, file), `${JSON.stringify(doc, null, 2)}\n`)
+  }
+  return tablesWith({ [path]: [{ sha256: sha256(stale) }] })
+}
+
+test('rollback restores the agent-surface lock the update re-recorded (#271)', async () => {
+  const dir = initFixture()
+  const releasedShas = ageAgentFixture(dir)
+  const before = readFileSync(join(dir, LOCK), 'utf8')
+  assert.equal(await update({ dir, dryRun: false }, { releasedShas }), 0)
+  assert.notEqual(readFileSync(join(dir, LOCK), 'utf8'), before, 'the update must have re-recorded it')
+  assert.equal(rollbackUpdate({ dir }), 0)
+  assert.equal(readFileSync(join(dir, LOCK), 'utf8'), before)
+})
+
+test('rollback removes an agent-surface lock the update created (#271)', async () => {
+  const dir = initFixture()
+  const releasedShas = ageAgentFixture(dir)
+  rmSync(join(dir, LOCK))
+  assert.equal(await update({ dir, dryRun: false }, { releasedShas }), 0)
+  assert.ok(existsSync(join(dir, LOCK)), 'the update must have adopted one')
+  assert.equal(rollbackUpdate({ dir }), 0)
+  assert.ok(!existsSync(join(dir, LOCK)))
+})
+
 test('a clean update records a snapshot and a second update is idempotent (written==0)', async () => {
   const dir = initFixture()
   ageFixture(dir)

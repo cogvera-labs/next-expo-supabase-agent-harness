@@ -22,7 +22,10 @@ the install (2.0.2). They write the CLI's own copy of the template, so an older 
 would move the install backwards. The error names both versions and the
 `npx next-expo-supabase-agent-harness@latest <command>` to run instead.
 
-`help`, `--help` or no command prints a shorter version of this page.
+`help`, `--help` or no command prints a shorter version of this page, and `--version`
+prints the version of the CLI. An option it does not know, or one missing its value, prints
+one `error:` line and exits 1 before anything runs.
+
 [tests/gates/cli-docs-sync.test.mjs](../tests/gates/cli-docs-sync.test.mjs) fails if this
 page stops matching the installer source on commands, flags, modules, tiers or
 placeholders. The source is [installer/cli.mjs](../installer/cli.mjs), with one file per
@@ -168,7 +171,12 @@ install that is behind runs `update` first.
 
 ### `enable <module>` and `disable <module>`
 
-Add or remove one opt-in module in an existing install.
+Add or remove one opt-in module in an existing install. A module with a workspace package of
+its own is added to the root `tsconfig.json`, and taken out again on `disable`. If you have
+changed that file, it is left as it is and the command prints the line to add or remove.
+
+`enable` also prints what only you can do. A register the write guard protects is never
+written for you: `eval-live` names the row `tools/resilience.json` needs.
 
 ### `eject`
 
@@ -185,7 +193,9 @@ Remove the worked example from an install made with `init --with-demo`
 2. A shared file the demo replaced (the API router, the mobile home tab, the
    command palette, the seeded registers) gets the default install's bytes back
    while it is still the demo's. One you changed is kept, and the default copy
-   is parked under `.harness/pending/`.
+   is parked under `.harness/pending/`. A file the demo replaces only since a
+   later release than yours is left alone, unless it names a package `eject`
+   deletes.
 3. In a seeded register you changed, only the demo's rows are deleted, and
    only where they still equal the row the demo shipped. `template/demo-index.json`
    lists those rows, as `{file, jsonPointer}` or, for `PARITY.md`, `{file, rowKey}`.
@@ -301,7 +311,7 @@ the default for anything not set. Every value is validated.
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | Error, or an unknown command. For `eject`, also an install without the demo |
+| 1 | Error, or an unknown command or option. For `eject`, also an install without the demo |
 | 2 | `init`, `update`, `update --rollback` or `eject` finished, but the report lists conflicts or drift to resolve. For `update` that includes a forked file whose incoming version was parked because upstream changed it, and a file with no manifest record whose bytes no release shipped. For `update --rollback` it is a directory left in place that the update may have created. For `eject` it is a demo file, row or reference it kept because you changed it |
 
 ## Environment variables in a scaffolded project

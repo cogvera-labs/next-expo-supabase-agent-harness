@@ -37,6 +37,16 @@ test('a hyphenated command is parsed, so the closures below reach it (1.1.0, #65
   assert.ok(commands.includes('apply-proposal'), commands.join(', '))
 })
 
+test('the header of cli.mjs gives the command docs/cli.md gives (2.1.0, #273)', () => {
+  // The header kept the `github:` spelling after the page moved to the npm one, which npm 12
+  // refuses without a flag. A reader of the source should not be sent to the harder road.
+  const documented = /```sh\n(npx [^\n]+)\n```/.exec(page)?.[1]
+  assert.ok(documented, 'docs/cli.md no longer opens with an `npx` command')
+  const header = cli.slice(0, cli.indexOf('import '))
+  assert.ok(header.includes(documented), `cli.mjs's header does not give \`${documented}\``)
+  assert.ok(!header.includes('github:'), header)
+})
+
 test('docs/cli.md names every flag the CLI parses', () => {
   for (const flag of flags) {
     assert.ok(page.includes(`--${flag}`), `docs/cli.md never mentions --${flag}, which installer/cli.mjs parses`)
