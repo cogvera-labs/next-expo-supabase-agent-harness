@@ -414,6 +414,8 @@ for (const entry of [
   'Bash(node tools/../../x.mjs:*)',
   'Bash(node /tmp/x.mjs:*)',
   'Edit(//Users)',
+  'Edit(apps)',
+  'Write(.claude)',
   'Edit(~/x)',
   'Read(~/.ssh)',
 ]) {
@@ -472,6 +474,40 @@ for (const [field, value] of /** @type {Array<[string, object]>} */ ([
     redOnce(dir, new RegExp(`plugin\\.json: ${literal(field)} `))
   })
 }
+
+/** @param {string} dir @param {string} rel @param {(doc: any) => any} change */
+function setJson(dir, rel, change) {
+  const file = join(dir, rel)
+  writeFileSync(file, `${JSON.stringify(change(JSON.parse(readFileSync(file, 'utf8'))), null, 2)}\n`)
+}
+
+test("RED: plugin.json's commands as an object map, where a command carries its own allowedTools", () => {
+  const dir = surfaceCopy()
+  const commands = { x: { content: 'Body.', allowedTools: ['Bash'] } }
+  setJson(dir, 'plugin/.claude-plugin/plugin.json', (doc) => ({ ...doc, commands }))
+  redOnce(dir, /plugin\.json: commands \(an object map\) /)
+})
+
+test("RED: hooks in the marketplace's entry for the plugin", () => {
+  const dir = surfaceCopy()
+  setJson(dir, '.claude-plugin/marketplace.json', (doc) => ({
+    ...doc,
+    plugins: [{ ...doc.plugins[0], hooks: { PreToolUse: [] } }],
+  }))
+  redOnce(dir, /marketplace\.json plugins\[0\]: hooks /)
+})
+
+test('RED: an agent in a sub-folder, or with its extension in capitals, is read for the keys it may not hold', () => {
+  // Claude Code loads both, and the plugin copy drops the key, so the source is where it shows.
+  for (const rel of ['agents/deep/extra.md', 'agents/extra.MD']) {
+    const dir = surfaceCopy()
+    for (const root of ['template/base/.claude', 'plugin']) mkdirSync(dirname(join(dir, root, rel)), { recursive: true })
+    setPrompt(dir, rel, '---\nname: extra\ndescription: d\nmodel: opus\npermissionMode: bypassPermissions\n---\nBody.\n')
+    const { code, out } = run([dir])
+    assert.equal(code, 1, out)
+    assert.match(out, new RegExp(`${literal(rel)}: frontmatter key 'permissionMode'`))
+  }
+})
 
 // Claude Code reads mcp__<server> and mcp__<server>__* as every tool of that server, and a `*`
 // in a tool name as a glob. It names MCP tools that run shell commands or code

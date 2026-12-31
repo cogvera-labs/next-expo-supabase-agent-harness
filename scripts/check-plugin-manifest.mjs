@@ -19,7 +19,7 @@
 // reds this repo's CI before any scaffold ever runs docs-sync. The shipped commands' and
 // skills' allowed-tools are read at their source too, to catch a broad grant added by mistake.
 //   usage: node scripts/check-plugin-manifest.mjs [repo-root]
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { walkFiles } from '../installer/lib/fs-walk.mjs'
@@ -84,20 +84,25 @@ if (plugin !== null) {
       errs.push(`plugin.json ${field}: ${plugin[field]} does not exist`)
     }
   }
-  errs.push(...iconProblems(plugin.icon), ...runningFields(plugin))
+  errs.push(...iconProblems(plugin.icon), ...runningFields(plugin, 'plugin.json'))
 }
 
 /**
  * The manifest fields that make Claude Code run a command or let a call through unasked
  * (#289). As files of their own (hooks/hooks.json, .mcp.json) they red as drift; as fields
- * nothing else would see them.
+ * nothing else would see them. The marketplace's entry for the plugin can carry the same
+ * fields. `commands` as an object map holds each command inline, `allowedTools` included,
+ * where no check of the shipped prompts reads it.
+ * SOURCE: https://code.claude.com/docs/en/plugins-reference
  * @param {Record<string, any>} manifest
+ * @param {string} where
  * @returns {string[]}
  */
-function runningFields(manifest) {
+function runningFields(manifest, where) {
   const present = ['hooks', 'mcpServers', 'lspServers', 'monitors'].filter((field) => manifest[field] !== undefined)
   if (manifest.experimental?.monitors !== undefined) present.push('experimental.monitors')
-  return present.map((field) => `plugin.json: ${field} can run a command or approve a call by itself; the plugin has none, as its README says`)
+  if (manifest.commands?.constructor === Object) present.push('commands (an object map)')
+  return present.map((field) => `${where}: ${field} can run a command or approve a call by itself; the plugin has none, as its README says`)
 }
 
 /**
@@ -128,6 +133,7 @@ if (marketplace !== null) {
         errs.push(`marketplace.json plugins[${i}]: missing/empty ${field}`)
       }
     }
+    errs.push(...runningFields(entry ?? {}, `marketplace.json plugins[${i}]`))
   }
   if (plugin !== null && plugins[0]?.name !== plugin.name) {
     errs.push('marketplace.json plugins[0].name must match plugin.json name')
@@ -362,13 +368,15 @@ for (const rel of walkFiles(join(ROOT, PLUGIN_DIR))) errs.push(...pluginFileProb
 // name (== filename)/description/model, and a `harnessFallbackModels` list, where
 // present, names at least one model and each once (1.1.0, #62). Reviewers: tools ⊆
 // the read-only allowlist AND disallowedTools ⊇ {Write, Edit}. Authors stay
-// unconstrained.
+// unconstrained. Read through every sub-folder and in any case, as Claude Code loads them: an
+// agent one folder down is no reviewer by name and matches no filename, so it reds here.
+// SOURCE: https://code.claude.com/docs/en/sub-agents
 const AGENTS_DIR = 'template/base/.claude/agents'
 const DOCTRINE = 'reviewers are read-only by construction (README "The agent roster")'
 const agentsAbs = join(ROOT, AGENTS_DIR)
 const rosterFiles = existsSync(agentsAbs)
-  ? readdirSync(agentsAbs)
-      .filter((f) => f.endsWith('.md'))
+  ? walkFiles(agentsAbs)
+      .filter((f) => /\.md$/i.test(f))
       .sort()
   : []
 if (rosterFiles.length === 0) {
