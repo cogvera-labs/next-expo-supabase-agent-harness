@@ -31,6 +31,10 @@
       "restore": true
     },
     {
+      "file": "apps/mobile/package.json",
+      "jsonPointer": "/dependencies/@app~1notes"
+    },
+    {
       "file": "apps/web/package.json",
       "jsonPointer": "/dependencies/@app~1notes"
     },

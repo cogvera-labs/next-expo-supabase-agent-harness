@@ -1,6 +1,7 @@
 'use client'
 
 import { Button, Field, Input } from '@app/design-system'
+import { isRenderableTitle } from '@app/notes/client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { t } from '../../../../../lib/i18n'
@@ -58,7 +59,7 @@ export function NoteComposer({ orgSlug }: { readonly orgSlug: string }): React.R
         label={t('notes.add')}
         type="submit"
         busy={busy}
-        disabled={title.trim() === ''}
+        disabled={!isRenderableTitle(title)}
         testID="note-composer-submit"
       />
     </form>

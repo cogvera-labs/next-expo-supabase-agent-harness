@@ -2601,6 +2601,9 @@
     "apps/mobile/__tests__/notes-flow.test.tsx": [
       {
         "sha256": "5d11b48d91b6489574c864640fcedaa7dce4648e42ccc9904d89112079a38778"
+      },
+      {
+        "sha256": "8c276ca25701264f52a794e70082d00688331f11ae25b4d5aafdf4c02c30db20"
       }
     ],
     "apps/mobile/__tests__/primitives-a11y.test.tsx": [
@@ -2646,6 +2649,11 @@
     "apps/mobile/jest.config.js": [
       {
         "sha256": "15b9d3a4f85b3b4c2420353017b25fbbee6ffb9a1b4e5364524172250b53b2f9"
+      }
+    ],
+    "apps/mobile/package.json": [
+      {
+        "sha256": "5e9a8ca3c8ae93c256697450aa0ad3571d73172c456adb4237ecd50951fc06ec"
       }
     ],
     "apps/mobile/src/features/actions/fuzzyScore.test.ts": [
@@ -2701,11 +2709,17 @@
     "apps/mobile/src/features/notes/useCreateNote.test.ts": [
       {
         "sha256": "91d1f06e45454939a5397d1e05c6ec9f9c2938809e4d22648b118ff7aa98ff81"
+      },
+      {
+        "sha256": "ba1f09c7014dc8e5caa661b0c25f255940e1426490e146ce07d0aedf36949196"
       }
     ],
     "apps/mobile/src/features/notes/useCreateNote.ts": [
       {
         "sha256": "95c962628135b934068a52c8b20749e0d121a89d74ac3fe0287c0ff3d7438d09"
+      },
+      {
+        "sha256": "f8456e60b68151736be1819ec737d88fce933a49a6c43d44d22afac75a2af05d"
       }
     ],
     "apps/mobile/src/features/notes/useListQuery.ts": [
@@ -2731,6 +2745,11 @@
     "apps/mobile/src/testing/mock-server.ts": [
       {
         "sha256": "e7484947641da0ea0d302ac26787b7fe13735c6196027edd78fd7f468c79592c"
+      }
+    ],
+    "apps/mobile/tsconfig.json": [
+      {
+        "sha256": "f826098bbfebd2195b2eb78f87687dabb337ab159cfaca8ce97bf0e90e88d589"
       }
     ],
     "apps/web/__tests__/notes-model.test.ts": [
@@ -2764,6 +2783,9 @@
       }
     ],
     "apps/web/app/(protected)/o/[orgSlug]/notes/note-composer.tsx": [
+      {
+        "sha256": "79ab96b1de78df3452b2b506e168a856c752958fd15ef91b067fd5437800c387"
+      },
       {
         "sha256": "9916d102de97dd240e3fdb214ab684078bb2d4aaffaedfc7cd98f953e8c7beda"
       }

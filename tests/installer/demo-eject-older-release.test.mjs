@@ -105,6 +105,46 @@ test("eject removes an untouched demo file an earlier release shipped, and resto
   assert.equal(readFileSync(join(dir, newer), 'utf8'), newerBytes, 'a table newer than the installer must vouch for nothing')
 })
 
+// 2.1.0 (#145): the demo gained its own copies of two files earlier demos left at the default.
+// An install from before that still has the default there, and `update` keeps it, so eject has
+// nothing to take back from it, changed or not, unless it names a package eject deletes.
+test('eject leaves alone a file the install got from the default, before the demo had a copy of it', async () => {
+  const pkg = 'apps/mobile/package.json'
+  const project = 'apps/mobile/tsconfig.json'
+  const edited = (text) => text.replace('"version": "0.1.0"', '"version": "0.2.0"')
+  const cases = [
+    { name: 'untouched', recorded: (t) => t, now: (t) => t, code: 0, left: true },
+    { name: 'changed by the project', recorded: (t) => t, now: edited, code: 0, left: true },
+    {
+      name: 'given the row by hand, as the runbook says',
+      recorded: (t) => t,
+      now: (t) => t.replace('"@app/errors"', '"@app/notes": "workspace:*",\n    "@app/errors"'),
+      code: 0,
+      left: false,
+    },
+  ]
+  for (const { name, recorded, now, code, left } of cases) {
+    const dir = tmp('late')
+    assert.equal(run(CLI, ['init', '--dir', dir, '--tier', 'core', '--yes', '--with-demo', ...SETS]).code, 0)
+    const answers = { DESIGN_TOKENS: 'default', ...manifestOf(dir).answers }
+    // An earlier release's default: not the bytes this tree's default has.
+    const older = (ip) => `${String(renderEntry(defaults.get(ip), answers)).trimEnd()}\n\n`
+    asEarlierRelease(dir, project, older(project))
+    asEarlierRelease(dir, pkg, recorded(older(pkg)))
+    writeFileSync(join(dir, pkg), now(older(pkg)))
+
+    const demo = Object.fromEntries(walkTemplate('demo').map((e) => [e.installPath, [{ sha256: sha256(renderEntry(e, answers)) }]]))
+    const { [pkg]: _pkg, [project]: _project, ...before } = demo
+    const result = await quietly(() => eject({ dir, report: 'json' }, { releasedDemo: { '2.0.2': before, '2.1.0': demo } }))
+    assert.equal(result, code, `${name}: exit code`)
+    const after = readFileSync(join(dir, pkg), 'utf8')
+    assert.ok(!after.includes('@app/notes'), `${name}: ${pkg} still names the package eject deleted`)
+    if (left) assert.equal(after, now(older(pkg)), `${name}: eject rewrote ${pkg}`)
+    assert.equal(readFileSync(join(dir, project), 'utf8'), older(project), `${name}: eject rewrote ${project}`)
+    assert.ok(!existsSync(join(dir, '.harness/pending/apps/mobile')), `${name}: eject parked a copy nobody needs`)
+  }
+})
+
 /** The newest release tag older than this tree's version that ships a demo, or null. */
 function earlierDemoTag() {
   try {

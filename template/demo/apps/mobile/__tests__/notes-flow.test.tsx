@@ -193,6 +193,23 @@ describe('notes optimistic create', () => {
     expect(creates).not.toHaveBeenCalled()
   })
 
+  it('a title of only spaces is refused inline: no toast, and no call to the server', async () => {
+    const creates = jest.fn(() => ({ ok: true as const, data: SERVER_NOTE }))
+    installMockServer({
+      systemHealth: HEALTH,
+      notesList: () => listPage([]),
+      notesCreate: creates,
+    })
+    await renderRouter('./app')
+    await screen.findByTestId('home-empty')
+
+    await composeNote('   ')
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByTestId('toast-error')).toBeNull()
+    expect(creates).not.toHaveBeenCalled()
+  })
+
   it('the connection indicator reports the health procedure version through role=status', async () => {
     installMockServer({
       systemHealth: () => ({ ok: true as const, version: '9.9.9' }),

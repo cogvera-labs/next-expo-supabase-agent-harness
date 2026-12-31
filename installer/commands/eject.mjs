@@ -49,7 +49,7 @@ const KEPT = {
  * @typedef {{ title: string, written: string[], skipped: string[], conflicts: Array<{ path: string, detail: string }>,
  *             drift: Array<{ path: string, pending: string }>, notes: string[], removed: string[] }} EjectReport
  * @typedef {{ targetDir: string, answers: Record<string, unknown>, dryRun: boolean, report: EjectReport,
- *             files: Record<string, FileRecord>, defaults: Map<string, { sourcePath: string }>,
+ *             files: Record<string, FileRecord>, defaults: Map<string, { sourcePath: string }>, packages: string[],
  *             releasedDemo: Record<string, Record<string, Array<{ sha256: string, sites?: Array<[number, string]> }>>>,
  *             provenance: { isFork: (ip: string, recordedSha: string, current: Buffer) => boolean, close: () => void },
  *             rows: Array<{ file: string, jsonPointer?: string, rowKey?: string, restore?: boolean }>,
@@ -143,6 +143,37 @@ function trimOrPark(ctx, ip, current, shipped, restored) {
 }
 
 /**
+ * The demo's workspace packages, by directory and by name: what a file eject keeps could
+ * still point at once they are gone.
+ *
+ * @param {Pick<Ctx, 'defaults' | 'answers'>} ctx
+ * @returns {string[]}
+ */
+function demoPackages({ defaults, answers }) {
+  return walkDemo()
+    .filter((e) => /^packages\/.+\/package\.json$/.test(e.installPath) && !defaults.has(e.installPath))
+    .flatMap((e) => [dirname(e.installPath), JSON.parse(String(renderEntry(e, answers))).name])
+}
+
+/**
+ * Whether a shared file that is not the demo's holds nothing of it (2.1.0, #145). The demo can
+ * gain its own copy of a file in a later release; an install from before that has the default
+ * there, and `update` keeps it, so there is nothing to take back, whatever the project has
+ * changed in it since. Two things say so: some released demo has no copy of the file, and the
+ * file names no package eject deletes. A row added by hand, as the runbook asks, fails the
+ * second. A file every released demo replaced is always judged: it can use the demo's code
+ * without naming a package.
+ *
+ * @param {Ctx} ctx @param {string} ip @param {Buffer} current
+ */
+function cameFromDefault(ctx, ip, current) {
+  const text = current.toString('utf8')
+  // A release before 2.0.0 shipped no demo: its table is empty and says nothing about a file.
+  const demos = Object.values(ctx.releasedDemo).filter((table) => Object.keys(table).length > 0)
+  return demos.some((table) => table[ip] === undefined) && !ctx.packages.some((name) => text.includes(name))
+}
+
+/**
  * One demo entry: delete it, restore the default over it, trim its rows, or keep it.
  *
  * @param {Ctx} ctx @param {{ installPath: string, sourcePath: string }} entry
@@ -165,7 +196,7 @@ function ejectEntry(ctx, entry) {
   }
   const restored = bytes(renderEntry(fallback, ctx.answers))
   if (verdict === 'demo') writeShared(ctx, ip, restored)
-  else trimOrPark(ctx, ip, current, bytes(renderEntry(entry, ctx.answers)), restored)
+  else if (!cameFromDefault(ctx, ip, current)) trimOrPark(ctx, ip, current, bytes(renderEntry(entry, ctx.answers)), restored)
 }
 
 /**
@@ -242,6 +273,7 @@ export async function eject(opts, { releasedShas = readReleasedShas(), releasedD
   const answers = { DESIGN_TOKENS: 'default', ...(manifest.answers ?? {}) }
   /** @type {EjectReport} */
   const report = { title: 'harness eject', written: [], skipped: [], conflicts: [], drift: [], notes: [], removed: [] }
+  const defaults = new Map([...walkTemplate('base'), ...walkStack(answers)].map((e) => [e.installPath, e]))
   /** @type {Ctx} */
   const ctx = {
     targetDir,
@@ -249,7 +281,8 @@ export async function eject(opts, { releasedShas = readReleasedShas(), releasedD
     dryRun: opts.dryRun === true,
     report,
     files: { ...manifest.files },
-    defaults: new Map([...walkTemplate('base'), ...walkStack(answers)].map((e) => [e.installPath, e])),
+    defaults,
+    packages: demoPackages({ defaults, answers }),
     releasedDemo,
     provenance: createProvenance({ tables: releasedShas, manifest, report }),
     rows: index.rows,

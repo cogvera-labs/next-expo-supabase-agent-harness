@@ -10,9 +10,10 @@
 // by temp id), fail (rollback removes ONLY the temp row), reject (inline field
 // error, nothing inserted). Mutation settlement is test-controlled, so the
 // pending window is asserted deterministically — no timers, no races.
-import type { NoteView } from '@app/contracts'
+import { NOTE_TITLE_MAX, type NoteView } from '@app/contracts'
 import { type ActionOutcome, appError } from '@app/errors'
 import { act, renderHook } from '@testing-library/react-native'
+import { t } from '../../i18n'
 import { en } from '../../i18n/catalog'
 import { installMockServer, mockApiClient, uninstallMockServer } from '../../testing/mock-server'
 import { mockSupabaseClient } from '../../testing/mock-supabase'
@@ -196,6 +197,29 @@ describe('useCreateNote', () => {
     })
 
     expect(result.current.state.fieldError).not.toBeNull()
+    expect(result.current.state.rows).toEqual([])
+    expect(writes).not.toHaveBeenCalled()
+    expect(onFailure).not.toHaveBeenCalled()
+  })
+
+  // Whitespace clears the wire contract, whose bound counts characters, and then renders as an
+  // empty row. The router refuses it, so the client parses with the router's own schema.
+  it.each([
+    ['spaces', '   '],
+    ['a no-break space and an ideographic space', String.fromCharCode(0xa0, 0x3000)],
+  ])('rejects a title of %s inline, as the router would', async (_name, title) => {
+    const writes = jest.fn(() => ({ ok: true as const, data: SERVER_NOTE }))
+    installMockServer({ notesCreate: writes })
+    const onFailure = jest.fn()
+    const { result } = await renderHook(() => useCreateNote(onFailure))
+
+    await act(async () => {
+      await expect(result.current.submit({ title })).resolves.toBe('rejected')
+    })
+
+    expect(result.current.state.fieldError).toBe(
+      t('notes.composer.invalid', { max: NOTE_TITLE_MAX }),
+    )
     expect(result.current.state.rows).toEqual([])
     expect(writes).not.toHaveBeenCalled()
     expect(onFailure).not.toHaveBeenCalled()
