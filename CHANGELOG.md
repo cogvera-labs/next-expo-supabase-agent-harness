@@ -57,8 +57,9 @@ test, and the runbook's 2.1.0 section has the steps.
 - `reviewer-verdicts`, in the Stop chain, on a project whose `baseVersion` is below 1.1.0. The
   three reviewer rules 1.1.0 introduced as notes are enforced from this release.
 
-`version-sync` prints a note until 2.2.0, and then fails, on a `tools/eol.json` that still holds an
-entry dated 2.1.0. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
+Two gates print a note until 2.2.0, and then fail: `version-sync` on a `tools/eol.json` that still
+holds an entry dated 2.1.0, and `contracts` on a `tsconfig.json` that does not reference a
+`packages/*/*` package it depends on. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
 
 ### Changed
 
@@ -74,6 +75,16 @@ entry dated 2.1.0. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
   on both. A row or an exception may carry `appliesWhen: { package, majors }`, judged against the
   lockfile. Where it does not apply it accepts nothing. A register without the field is judged as
   before.
+- **A vertical may import the platform's error table** (#159). `boundaries` refused every value
+  import of `@app/supabase` from a vertical, so the SQLSTATE-to-`AppError` table could only be
+  copied. Exactly `@app/supabase/errors` is now allowed, while the package exports it from
+  `src/errors.ts` and that file imports nothing but `@app/errors`. Every other path into the
+  package still fails, and a failure on this one says which condition broke. The gate reads the
+  file as text and does not resolve modules.
+- **`contracts` compares every workspace package** (#158). Its project-reference check stopped at
+  `packages/*`, so the platform packages and the verticals were never compared. It now covers
+  `packages/*/*`, and `apps/web` references the three packages it was missing: `env`,
+  `observability` and `ratelimit`. On a project from before 2.1.0 these findings are the note above.
 - **React Native 0.86 and `fontfaceobserver` leave a new project.** React Native 0.88 is on a line
   its vendor supports, and SDK 58's `expo-font` no longer depends on `fontfaceobserver`. For a
   project still on SDK 57 the register keeps both entries, dated 2.2.0.
@@ -92,6 +103,12 @@ entry dated 2.1.0. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
 - **No reviewer is told to run a command it cannot run** (#151). Seven reviewers hold no shell, by
   design, and their instructions began with `git diff`. They now read the list above. A test holds
   every reviewer without a shell to it.
+- **The worked example and the push slice use one error table** (#147). Each had its own copy of
+  the platform's, and the copies had drifted. Both now wrap `mapPostgresError` and keep two answers
+  of their own: `23503` and `23514` are a `conflict`. Four codes that notes reported as `unknown`
+  now say what happened: `23502` and `22P02` are `validation`, `40001` and `40P01` are `conflict`.
+  The developer-facing messages are the platform's, and `23505` carries the code
+  `unique_violation`.
 - **`pnpm install` exits 0 with jest 30.** Its file watcher brings `@parcel/watcher`, whose install
   script pnpm skips and reports as an error unless the project says so. `allowBuilds` now records
   the skip: the script only compiles from source, and the prebuilt binary arrives without it.

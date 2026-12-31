@@ -5537,6 +5537,57 @@ not know, so with the older reader every row would apply to every tree.
 **2.2.0 is the date to plan for.** React Native fixes nothing in 0.86 any more, and the harness
 carries SDK 57 for one more release.
 
+### `contracts` prints a note on `apps/web/tsconfig.json`
+
+The gate compares each package's project references with its `workspace:*` dependencies. It now
+does so for `packages/*/*` too, and the web app depends on three platform packages it never
+referenced. You see a note until 2.2.0, and a failure from then on. Add the three lines to
+`references` in `apps/web/tsconfig.json`, above `packages/platform/supabase`:
+
+```jsonc
+    { "path": "../../packages/platform/env" },
+    { "path": "../../packages/platform/observability" },
+    { "path": "../../packages/platform/ratelimit" },
+```
+
+With the worked example (`init --with-demo`), add one to `packages/verticals/notes/tsconfig.json`
+as well: `{ "path": "../../platform/supabase" }`. The note names any other reference that is
+missing, from a package of your own or from the root `tsconfig.json`. `update` keeps a line you add
+to the root file and parks its own copy of it, as it does for any harness file you have edited.
+
+### A vertical can import the error table instead of copying it
+
+**Optional: nothing prints or fails if you skip it.** `@app/supabase` owns the table that turns a
+SQLSTATE into an `AppError`, and a vertical may now import it, by exactly one path. If a vertical
+of yours carries its own copy, as the worked example did, replace the copy:
+
+1. In `packages/platform/supabase/package.json`, add `"./errors": "./src/errors.ts"` to `exports`.
+   Without it the import does not resolve, and `boundaries` says so. That `errors.ts` may import
+   nothing but `@app/errors`.
+2. Give the vertical `"@app/supabase": "workspace:*"` in its `package.json` and
+   `{ "path": "../../platform/supabase" }` in its `tsconfig.json`, then run `pnpm install`.
+3. Handle the codes your vertical reads differently, and pass the rest on. In the worked example,
+   `packages/verticals/notes/src/data/errors.ts`, that is all of it:
+
+   ```ts
+   import { mapPostgresError } from '@app/supabase/errors'
+
+   export function mapPostgrestFailure(failure: PostgrestFailure, operation: NoteOperation): AppError {
+     if (failure.code === FOREIGN_KEY_VIOLATION || failure.code === CHECK_VIOLATION) {
+       return appError.conflict({
+         resource: 'note',
+         message: `the ${operation} conflicts with the current state of the note`,
+       })
+     }
+     return mapPostgresError(failure, { relation: NOTES_TABLE, resource: 'note' })
+   }
+   ```
+
+**What changes for a caller.** The example's copy answered `unknown` for four codes the platform
+knows: `23502` and `22P02` become `validation`, and `40001` and `40P01` become `conflict`. The
+messages are the platform's too, so a test that pins one needs the new text. If you ran the
+mutation lane over the old copy, delete the baseline rows it leaves without a mutant.
+
 ### If `update` parked `.claude/settings.json`: one new hook entry
 
 Reviewers now read a list of the changed files, which the harness writes before each dispatch. If

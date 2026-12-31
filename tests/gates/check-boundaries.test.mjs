@@ -627,6 +627,96 @@ test("RED anatomy: select('*') in a DAL file; the same text in a COMMENT stays c
   assert.equal(green.code, 0, green.out)
 })
 
+// ── the one sanctioned subpath, @app/supabase/errors (2.1.0, #159) ────────────────
+
+const MAPPER = 'packages/platform/supabase/src/errors.ts'
+const PURE_MAPPER = [
+  "import { type AppError, appError } from '@app/errors'",
+  "import type { Database } from './types.js'",
+  'export type Mapped = AppError',
+  'export const mapPostgresError = (_e: Database): Mapped => appError.unknown({})',
+  '',
+].join('\n')
+
+/**
+ * The gate over a vertical that value-imports `spec`, beside a mapper file and a supabase
+ * manifest whose "./errors" is `target`.
+ * @param {{ spec?: string, mapper?: string | null, target?: any }} [opts]
+ */
+function mapperCase({ spec = '@app/supabase/errors', mapper = PURE_MAPPER, target = './src/errors.ts' } = {}) {
+  const packages = PACKAGES.map(([rel, manifest]) => {
+    if (rel !== 'platform/supabase') return /** @type {[string, any]} */ ([rel, manifest])
+    const exports = { ...manifest.exports, ...(target === undefined ? {} : { './errors': target }) }
+    return /** @type {[string, any]} */ ([rel, { ...manifest, exports }])
+  })
+  const files = /** @type {[string, string][]} */ ([
+    [`packages/${N}/src/data/errors.ts`, `import { mapPostgresError } from '${spec}'\nexport const wrap = mapPostgresError\n`],
+  ])
+  if (mapper !== null) files.push([MAPPER, mapper])
+  return run(WORKSPACE_DEPS, fixture({ packages, files }))
+}
+
+test('GREEN anatomy (#159): a vertical value-imports exactly @app/supabase/errors, the pure error table', () => {
+  const r = mapperCase()
+  assert.equal(r.code, 0, r.out)
+  assert.ok(r.out.includes('anatomy-clean'), r.out)
+})
+
+test('RED anatomy (#159): every other spelling of the client package stays a client reach', () => {
+  for (const spec of ['@app/supabase', '@app/supabase/client', '@app/supabase/errors-extra', '@app/supabase/errors/x']) {
+    const r = mapperCase({ spec })
+    assert.equal(r.code, 1, `${spec}\n${r.out}`)
+    assert.ok(r.out.includes('dal-client-value-import') && r.out.includes(`'${spec}'`), r.out)
+    assert.ok(!r.out.includes('is the one exception'), r.out)
+  }
+})
+
+test('RED anatomy (#159): the subpath reds unless the manifest points it at src/errors.ts', () => {
+  // The exemption reads the file; the specifier resolves through `exports`. A manifest that
+  // sends "./errors" to the server barrel would hand a vertical every client factory.
+  for (const target of ['./src/index.ts', { default: './src/errors.ts' }, null]) {
+    const r = mapperCase({ target })
+    assert.equal(r.code, 1, `${JSON.stringify(target)}\n${r.out}`)
+    assert.ok(r.out.includes(`exports "./errors" as ${JSON.stringify(target)}`), r.out)
+  }
+  const absent = mapperCase({ target: undefined })
+  assert.equal(absent.code, 0, 'precondition: undefined means the default target')
+})
+
+test('RED anatomy (#159): the subpath reds when the error table reaches anything but the kernel', () => {
+  /** @type {Array<[string, string]>} */
+  const reaches = [
+    ["import { parseServerEnv } from '@app/env'", "imports '@app/env'"],
+    ["import '@app/env'", "imports '@app/env'"],
+    ["export * from './client.js'", "imports './client.js'"],
+    ["import { type A, b } from './client.js'", "imports './client.js'"],
+    ["export const late = () => import('./client.js')", 'loads a module'],
+    ['export const late = () => import(`./client.js`)', 'loads a module'],
+    ["export const late = require('./client.js')", 'loads a module'],
+    // No semicolon ends the type line, so a match that ran past it would read the import
+    // after it as type-only. This was the second way round the first draft of the rule.
+    ["export type Row = AppError\nimport { createServerSupabaseClient } from './cookie-server.js'", "imports './cookie-server.js'"],
+    ["import type { A } from './types.js'\nimport { b } from './cookie-server.js'", "imports './cookie-server.js'"],
+    ["import type from './cookie-server.js'", "imports './cookie-server.js'"],
+  ]
+  for (const [text, says] of reaches) {
+    const r = mapperCase({ mapper: `${PURE_MAPPER}${text}\n` })
+    assert.equal(r.code, 1, `${text}\n${r.out}`)
+    assert.ok(r.out.includes('is the one exception') && r.out.includes(MAPPER) && r.out.includes(says), `${text}\n${r.out}`)
+  }
+  const gone = mapperCase({ mapper: null })
+  assert.equal(gone.code, 1, gone.out)
+  assert.ok(gone.out.includes(`${MAPPER} does not exist`), gone.out)
+})
+
+test('the shipped @app/supabase meets the rule: its "./errors" is the table, and the table is pure', () => {
+  const at = '../../template/stack/packages/platform/supabase/'
+  const manifest = JSON.parse(readFileSync(new URL(`${at}package.json.tmpl`, import.meta.url), 'utf8'))
+  const mapper = readFileSync(new URL(`${at}src/errors.ts`, import.meta.url), 'utf8')
+  const r = mapperCase({ mapper, target: manifest.exports['./errors'] })
+  assert.equal(r.code, 0, r.out)
+})
+
 // ── the 1.0.0 behavior keying (the folder-name-coupling discharge) ───────────────
 
 test('RED anatomy: a module-scope service-role client in src/repo/ — the folder-name escape, closed', () => {

@@ -786,15 +786,18 @@ test('the SHIPPED 0.7.0 rampExpiry record equals what the shipped call sites com
   // file:line site entry they carried (the first release at or past their 1.2.0 deadline), which
   // NARROWS the set again: i18n carries no ramp now. 2.0.0's two extensions (version-sync's eol
   // arrival re-opened at minVersion 2.0.0 and reviewer-verdicts' round budget moved to 2.1.0)
-  // stay noting here, as they were, and move no count.
+  // stay noting here, as they were, and move no count. FORTY-FIVE since 2.1.0 added contracts'
+  // project references to and from packages/*/* (#158, minVersion 2.1.0, due 2.2.0), which
+  // WIDENS it: contracts carried no ramp before.
   const fresh = classifyForInstall('0.6.0', '0.7.0', sites)
   assert.equal(fresh.expired.length, 0)
-  assert.equal(fresh.noting.length, 44)
+  assert.equal(fresh.noting.length, 45)
   assert.deepEqual(
     [...new Set(fresh.noting.map((s) => s.gate))].sort(),
     [
       'auth-posture',
       'boundaries',
+      'contracts',
       'data-flow',
       'db-limits',
       'diff-coverage',
@@ -819,7 +822,7 @@ test('the SHIPPED 0.7.0 rampExpiry record equals what the shipped call sites com
       'wiring',
       'workflow-hardening',
     ],
-    'what 0.7.0 opened plus what 0.8.0, 0.9.0, 0.9.5, 0.9.9, 0.10.0, 0.11.0, 1.0.0 and 1.1.0 open, all advisory for this vintage at harness 0.7.0 (1.1.0 adds workflow-hardening, route-manifest and web-compile, diff-coverage, edge-functions, mutation-ratchet and mutation-scope for the Edge Function surface, and gate-integrity; its i18n pair was deleted at 2.0.0)',
+    'what 0.7.0 opened plus what 0.8.0, 0.9.0, 0.9.5, 0.9.9, 0.10.0, 0.11.0, 1.0.0 and 1.1.0 open, all advisory for this vintage at harness 0.7.0 (1.1.0 adds workflow-hardening, route-manifest and web-compile, diff-coverage, edge-functions, mutation-ratchet and mutation-scope for the Edge Function surface, and gate-integrity; its i18n pair was deleted at 2.0.0) and contracts, which 2.1.0 opened (#158)',
   )
 
   // The why is a pointer a consumer follows, so its three load-bearing references are pinned
@@ -880,6 +883,7 @@ test('the SHIPPED 0.8.0 rampExpiry record equals what the shipped call sites com
     [
       'auth-posture',
       'boundaries',
+      'contracts',
       'data-flow',
       'db-limits',
       'diff-coverage',
@@ -904,7 +908,7 @@ test('the SHIPPED 0.8.0 rampExpiry record equals what the shipped call sites com
       'wiring',
       'workflow-hardening',
     ],
-    'what 0.8.0 opened (the 0.9.0 record owes those two) plus what 0.9.0, 0.9.5, 0.9.9, 0.10.0, 0.11.0, 1.0.0 and 1.1.0 open (the later records owe these; 1.1.0 adds reviewer-verdicts, the ledger v2, workflow-hardening, the five SQL gates of the history fold, route-manifest and web-compile (#77), the four Edge Function surface gates (#78) and gate-integrity (#84); its i18n pair was deleted at 2.0.0)',
+    'what 0.8.0 opened (the 0.9.0 record owes those two) plus what 0.9.0, 0.9.5, 0.9.9, 0.10.0, 0.11.0, 1.0.0 and 1.1.0 open (the later records owe these; 1.1.0 adds reviewer-verdicts, the ledger v2, workflow-hardening, the five SQL gates of the history fold, route-manifest and web-compile (#77), the four Edge Function surface gates (#78) and gate-integrity (#84); its i18n pair was deleted at 2.0.0) and contracts, which 2.1.0 opened (#158)',
   )
 
   // The one deadline this release moves, recorded rather than quiet — the second entry of
@@ -982,6 +986,7 @@ test('the SHIPPED 0.9.0 rampExpiry record equals what the shipped call sites com
     [
       'auth-posture',
       'boundaries',
+      'contracts',
       'data-flow',
       'db-limits',
       'diff-coverage',
@@ -1005,7 +1010,7 @@ test('the SHIPPED 0.9.0 rampExpiry record equals what the shipped call sites com
       'wiring',
       'workflow-hardening',
     ],
-    'what 0.9.0 OPENS (the 0.10.0 record owes those two) plus what 0.9.5, 0.9.9, 0.10.0, 0.11.0, 1.0.0 and 1.1.0 open (1.1.0 adds reviewer-verdicts, the ledger v2, workflow-hardening, the five SQL gates of the history fold, route-manifest and web-compile (#77), the four Edge Function surface gates (#78) and gate-integrity (#84); its i18n pair was deleted at 2.0.0)',
+    'what 0.9.0 OPENS (the 0.10.0 record owes those two) plus what 0.9.5, 0.9.9, 0.10.0, 0.11.0, 1.0.0 and 1.1.0 open (1.1.0 adds reviewer-verdicts, the ledger v2, workflow-hardening, the five SQL gates of the history fold, route-manifest and web-compile (#77), the four Edge Function surface gates (#78) and gate-integrity (#84); its i18n pair was deleted at 2.0.0) and contracts, which 2.1.0 opened (#158)',
   )
   // …and the 0.9.0-opened pair in isolation, which is the assertion that does NOT drift
   // as later releases open their own ramps: filter by the minVersion that names them.
@@ -1136,6 +1141,10 @@ const EDGE_SCOPE =
 // minVersion 1.1.0 and due 1.2.0. check-gate-integrity.mjs sorts between
 // check-edge-functions.mjs and check-i18n.mjs.
 const PLANTED_LIST = 'release provenance of an uncommitted, planted escape list'
+// contracts' project references to and from packages/*/* (2.1.0, #158): opened at minVersion
+// 2.1.0 and due 2.2.0, so it reads as advisory for every vintage below 2.1.0 at every version
+// below 2.2.0. check-contract-drift.mjs sorts before every file in the lists that name it.
+const NESTED_REFERENCES = 'project references to and from packages/*/*'
 /**
  * The sites the 1.1.0 release held at minVersion 1.1.0 that still ship, in the order the
  * scanner lists them: twenty-two since 2.0.0 deleted the i18n pair. The eol arrival among them
@@ -1275,6 +1284,7 @@ test('the SHIPPED 1.0.0 rampExpiry record equals what the shipped call sites com
       [
         'auth-posture',
         'boundaries',
+        'contracts',
         'data-flow',
         'db-limits',
         'diff-coverage',
@@ -1295,7 +1305,7 @@ test('the SHIPPED 1.0.0 rampExpiry record equals what the shipped call sites com
         'web-compile',
         'workflow-hardening',
       ],
-      `the six-gate 1.0.0 fleet at base ${base}, plus the 1.1.0 ledger v2, workflow-hardening, the SQL history fold, #77's two, the Edge Function surface's four and gate-integrity's planted-list provenance`,
+      `the six-gate 1.0.0 fleet at base ${base}, plus the 1.1.0 ledger v2, workflow-hardening, the SQL history fold, #77's two, the Edge Function surface's four gate-integrity's planted-list provenance and 2.1.0's contracts`,
     )
   }
   // v0.10.0 meets exactly ONE expiring gate — data-flow — the smallest non-zero wave and
@@ -1334,6 +1344,7 @@ test('the SHIPPED 1.0.1 rampExpiry record equals what the shipped call sites com
       [
         'auth-posture',
         'boundaries',
+        'contracts',
         'data-flow',
         'db-limits',
         'diff-coverage',
@@ -1354,7 +1365,7 @@ test('the SHIPPED 1.0.1 rampExpiry record equals what the shipped call sites com
         'web-compile',
         'workflow-hardening',
       ],
-      `the six-gate 1.0.0 fleet at base ${base}, plus the 1.1.0 ledger v2, workflow-hardening, the SQL history fold, #77's two, the Edge Function surface's four and gate-integrity's planted-list provenance`,
+      `the six-gate 1.0.0 fleet at base ${base}, plus the 1.1.0 ledger v2, workflow-hardening, the SQL history fold, #77's two, the Edge Function surface's four gate-integrity's planted-list provenance and 2.1.0's contracts`,
     )
   }
   const at100 = classifyForInstall('1.0.0', '1.0.1', sites)
@@ -1370,11 +1381,11 @@ test('the SHIPPED 1.0.1 rampExpiry record equals what the shipped call sites com
   // browser closure, the Edge Function surface's four (#78) and gate-integrity's planted-list
   // provenance (#84), below their 1.2.0 deadline; nothing else. The i18n gate's two ramps (#76)
   // read here until 2.0.0 deleted them, and the eol arrival's re-open at minVersion 2.0.0 keeps
-  // it advisory for this base.
+  // it advisory for this base. contracts' packages/*/* references (#158), opened at 2.1.0, join.
   assert.deepEqual(
     at100.noting.map((s) => s.detail),
-    OPENED_110,
-    '1.0.0 meets only the twenty-two sites under the current fleet',
+    [`'${NESTED_REFERENCES}'`, ...OPENED_110],
+    '1.0.0 meets only the twenty-two sites and the one 2.1.0 opened, under the current fleet',
   )
   assert.match(record.why, /ramp-expectations\.mjs/)
 })
@@ -1451,7 +1462,7 @@ test('the SHIPPED 1.1.0 rampExpiry record equals what the shipped call sites com
     // deleted at 2.0.0).
     assert.deepEqual(
       at.noting.map((s) => s.detail),
-      OPENED_110,
+      [`'${NESTED_REFERENCES}'`, ...OPENED_110],
     )
   }
   // Every 1.0.x vintage meets NOTHING expired and exactly the twenty-two NOTEs of OPENED_110,
@@ -1462,20 +1473,24 @@ test('the SHIPPED 1.1.0 rampExpiry record equals what the shipped call sites com
   // planted-list provenance (#84) — the inverse proof that the wave is dated, not blanket.
   // Filtered by the minVersion that names them first, so a site opened at any other version
   // fails here on its own line: 1.1.0, or 2.1.0 for the one eol arrival site the 2.1.0 cut
-  // re-opened there, which reads as advisory for these bases at 1.1.0 as it did before.
+  // re-opened there, which reads as advisory for these bases at 1.1.0 as it did before, and
+  // for the one site the 2.1.0 cut opened, contracts' packages/*/* references (#158).
   for (const base of ['1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4']) {
     const at = classifyForInstall(base, '1.1.0', sites)
     assert.equal(at.expired.length, 0, `${base} must meet no expiry at 1.1.0`)
     assert.ok(
       at.noting.every(
-        (s) => s.minVersion === '1.1.0' || (s.minVersion === '2.1.0' && s.detail === `"${ARRIVAL}"`),
+        (s) =>
+          s.minVersion === '1.1.0' ||
+          (s.minVersion === '2.1.0' &&
+            [`"${ARRIVAL}"`, `'${NESTED_REFERENCES}'`].includes(s.detail)),
       ),
-      `${base} meets only 1.1.0-opened sites and the re-opened arrival`,
+      `${base} meets only 1.1.0-opened sites, the re-opened arrival and the one 2.1.0 opened`,
     )
     assert.deepEqual(
       at.noting.map((s) => s.detail),
-      OPENED_110,
-      `${base} meets only the twenty-two sites of OPENED_110`,
+      [`'${NESTED_REFERENCES}'`, ...OPENED_110],
+      `${base} meets only the twenty-two sites of OPENED_110 and the one 2.1.0 opened`,
     )
   }
   assert.match(record.why, /SWEEPS\['1\.0\.0'\]/)
@@ -1538,9 +1553,10 @@ test('the SHIPPED 2.0.0 rampExpiry record equals what the shipped call sites com
   assert.ok(!record.affects.includes('1.1.0'))
 
   // The 1.0.x vintages meet exactly EIGHTEEN 1.1.0-opened sites across FIFTEEN gates, and
-  // nothing older; the four that stay NOTEs are the three reviewer-verdicts sites dated 2.1.0
-  // (the ledger v2, the model check, and the round budget this record extends) and the eol
-  // arrival this record re-opens at minVersion 2.0.0.
+  // nothing older; the five that stay NOTEs are the three reviewer-verdicts sites dated 2.1.0
+  // (the ledger v2, the model check, and the round budget this record extends), the eol
+  // arrival this record re-opens at minVersion 2.0.0, and, under the current fleet, the
+  // contracts site 2.1.0 opened (#158).
   const FIFTEEN = [
     'data-flow',
     'db-limits',
@@ -1558,7 +1574,13 @@ test('the SHIPPED 2.0.0 rampExpiry record equals what the shipped call sites com
     'web-compile',
     'workflow-hardening',
   ]
-  const STILL_NOTING = [`'${MODEL_CHECK}'`, `'${ROUND_BUDGET}'`, `'${LEDGER_V2}'`, `"${ARRIVAL}"`]
+  const STILL_NOTING = [
+    `'${NESTED_REFERENCES}'`,
+    `'${MODEL_CHECK}'`,
+    `'${ROUND_BUDGET}'`,
+    `'${LEDGER_V2}'`,
+    `"${ARRIVAL}"`,
+  ]
   for (const base of ['1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4']) {
     const at = classifyForInstall(base, '2.0.0', sites)
     assert.equal(at.expired.length, 18, `${base} must meet the eighteen 1.1.0-opened expiries`)
@@ -1566,11 +1588,12 @@ test('the SHIPPED 2.0.0 rampExpiry record equals what the shipped call sites com
     assert.deepEqual([...new Set(at.expired.map((s) => s.gate))].sort(), FIFTEEN)
     assert.deepEqual(at.noting.map((s) => s.detail), STILL_NOTING, base)
   }
-  // A 1.1.0 install meets NOTHING expired and only the re-opened arrival — the inverse proof
+  // A 1.1.0 install meets NOTHING expired and only the re-opened arrival (with the contracts
+  // site 2.1.0 opened beside it, under the current fleet) — the inverse proof
   // that the wave is dated, not blanket, and the reason no lane leg on v1.1.0 may red.
   const at110 = classifyForInstall('1.1.0', '2.0.0', sites)
   assert.equal(at110.expired.length, 0)
-  assert.deepEqual(at110.noting.map((s) => s.detail), [`"${ARRIVAL}"`])
+  assert.deepEqual(at110.noting.map((s) => s.detail), [`'${NESTED_REFERENCES}'`, `"${ARRIVAL}"`])
   assert.match(record.why, /SWEEPS\['1\.1\.0'\]/)
   assert.match(record.why, /ramp-expectations\.mjs/)
 })
@@ -1637,12 +1660,17 @@ test('the SHIPPED 2.1.0 rampExpiry record equals what the shipped call sites com
   const fresh = classifyForInstall('1.0.4', '2.1.0', sites).expired.filter((s) => !at200.has(s.detail))
   assert.deepEqual(fresh.map((s) => s.detail).sort(), REVIEWER)
   assert.ok(fresh.every((s) => s.gate === 'reviewer-verdicts' && s.minVersion === '1.1.0'))
-  // An install at or above 1.1.0 meets no expiry, and the arrival as a NOTE.
+  // An install at or above 1.1.0 meets no expiry, and two NOTEs: the site this release opens
+  // (contracts over packages/*/*, #158) and the arrival it re-opens. Both are inert for a
+  // project 2.1.0 scaffolds, and both expire at 2.2.0.
+  const TWO = [`'${NESTED_REFERENCES}'`, `"${ARRIVAL}"`]
   for (const base of ['1.1.0', '2.0.0', '2.0.15']) {
     const at = classifyForInstall(base, '2.1.0', sites)
     assert.equal(at.expired.length, 0, `${base} must meet no expiry at 2.1.0`)
-    assert.ok(at.noting.some((s) => s.detail === `"${ARRIVAL}"`), base)
+    assert.deepEqual(at.noting.map((s) => s.detail), TWO, base)
+    assert.deepEqual(classifyForInstall(base, '2.2.0', sites).expired.map((s) => s.detail), TWO, base)
   }
+  assert.equal(classifyForInstall('2.1.0', '2.1.0', sites).noting.length, 0)
   assert.match(record.why, /ramp-expectations\.mjs/)
 })
 

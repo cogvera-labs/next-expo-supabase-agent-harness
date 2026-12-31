@@ -71,7 +71,10 @@ the first run):
    so "you may not see it" and "it does not exist" arrive identically and BOTH map
    to `notFound` — reporting a denial turns every id into an existence oracle. This
    read/write asymmetry lives in `data/errors.ts` (`mapPostgrestFailure` +
-   `missingNote`); reuse it, never re-derive it.
+   `missingNote`); reuse it, never re-derive it. The SQLSTATE table itself is
+   `mapPostgresError` from `@app/supabase/errors`, the one value import of that
+   package a vertical may make: wrap it for the codes your operation reads
+   differently, and never copy it.
 5. **Return DTOs, never rows.** Parse ONCE at the row boundary and rename
    (`data/rows.ts`): no `select('*')` — name an explicit column projection so an
    internal column added later cannot silently grow the wire payload past its

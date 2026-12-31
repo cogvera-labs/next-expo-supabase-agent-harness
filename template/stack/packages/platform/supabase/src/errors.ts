@@ -1,5 +1,8 @@
 import { type AppError, appError } from '@app/errors'
 
+// THIS FILE IMPORTS NOTHING BUT @app/errors, and `boundaries` holds it to that: it is
+// the one part of @app/supabase a vertical may import, because it reaches no client.
+
 // ---------------------------------------------------------------------------
 //                    THE EMPTY-SET PRINCIPLE — read this first
 // ---------------------------------------------------------------------------
@@ -118,10 +121,12 @@ const RETRYABLE_CLASSES: ReadonlySet<string> = new Set(['08', '53', '57'])
  * SQLSTATE → `AppError`. The single place in the platform layer where a driver
  * code becomes a member of the taxonomy the screens switch on.
  *
- * A vertical may wrap this (see @app/notes) to add what a general mapper
- * cannot know: which OPERATION ran, and therefore whether a constraint
- * violation is better read as a conflict or as bad input. What it must not do
- * is re-derive the SQLSTATE table — a second copy drifts, and the copy that
+ * A vertical wraps this, through `@app/supabase/errors`, to add what a general
+ * mapper cannot know: which OPERATION ran, and therefore whether a constraint
+ * violation is better read as a conflict or as bad input. The worked example is
+ * packages/verticals/notes/src/data/errors.ts (`init --with-demo`), which reads
+ * two codes, 23503 and 23514, as `conflict`. What a vertical must not do is
+ * re-derive the SQLSTATE table — a second copy drifts, and the copy that
  * misses 42501 turns a policy denial into `unknown`, which reads as a bug in
  * the application rather than as the deliberate refusal it is.
  *

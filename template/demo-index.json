@@ -260,10 +260,6 @@
       "jsonPointer": "/survivors/78"
     },
     {
-      "file": "tools/mutation-baseline.json",
-      "jsonPointer": "/survivors/79"
-    },
-    {
       "file": "tools/perf-budget.json",
       "jsonPointer": "/emptySubjects",
       "restore": true

@@ -244,6 +244,91 @@ test('GREEN: with no solution tsconfig, the per-package reference checks still p
   assert.ok(r.out.includes('tsconfig references mirror the workspace graph'), r.out)
 })
 
+// ── nested packages, packages/*/* (2.1.0, #158) ──────────────────────────────────
+// Through 2.0.x the walk stopped at packages/*, so every platform package and vertical
+// was in none of the comparisons, and each case below passed.
+const NESTED_PACKAGES = {
+  ...GREEN_PACKAGES,
+  'packages/platform/errors': { pkg: { name: '@app/errors' }, tsconfig: { references: [] } },
+  'packages/platform/env': {
+    pkg: { name: '@app/env', dependencies: { '@app/errors': 'workspace:*' } },
+    tsconfig: { references: [{ path: '../errors' }] },
+  },
+  'apps/web': {
+    pkg: { name: 'web', dependencies: { '@app/env': 'workspace:*', '@app/schema': 'workspace:*' } },
+    tsconfig: {
+      references: [{ path: '../../packages/schema' }, { path: '../../packages/platform/env' }],
+    },
+  },
+}
+const NESTED_SOLUTION = ['packages/platform/errors', 'packages/platform/env', ...GREEN_SOLUTION]
+const manifestAt = (dir, baseVersion, harnessVersion) => {
+  mkdirSync(join(dir, '.harness'), { recursive: true })
+  writeFileSync(
+    join(dir, '.harness/manifest.json'),
+    JSON.stringify({ baseVersion, harnessVersion }),
+  )
+  return dir
+}
+
+test('GREEN: nested packages whose references mirror their manifests', () => {
+  const r = runGate(fixture({ packages: NESTED_PACKAGES, solution: NESTED_SOLUTION }))
+  assert.equal(r.code, 0, r.out)
+})
+
+test('RED: an app that does not reference a nested package it depends on', () => {
+  const packages = {
+    ...NESTED_PACKAGES,
+    'apps/web': {
+      ...NESTED_PACKAGES['apps/web'],
+      tsconfig: { references: [{ path: '../../packages/schema' }] },
+    },
+  }
+  const r = runGate(fixture({ packages, solution: NESTED_SOLUTION }))
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('apps/web/tsconfig.json: missing project reference to packages/platform/env'), r.out)
+})
+
+test('RED: a nested package missing its reference, its tsconfig, or its solution entry', () => {
+  const env = NESTED_PACKAGES['packages/platform/env']
+  const noRef = { ...NESTED_PACKAGES, 'packages/platform/env': { ...env, tsconfig: { references: [] } } }
+  const a = runGate(fixture({ packages: noRef, solution: NESTED_SOLUTION }))
+  assert.equal(a.code, 1, a.out)
+  assert.ok(a.out.includes('packages/platform/env/tsconfig.json: missing project reference to packages/platform/errors'), a.out)
+
+  const noConfig = { ...NESTED_PACKAGES, 'packages/platform/env': { ...env, tsconfig: null } }
+  const b = runGate(fixture({ packages: noConfig, solution: NESTED_SOLUTION }))
+  assert.equal(b.code, 1, b.out)
+  assert.ok(b.out.includes('packages/platform/env: missing tsconfig.json'), b.out)
+
+  const solution = NESTED_SOLUTION.filter((p) => p !== 'packages/platform/errors')
+  const c = runGate(fixture({ packages: NESTED_PACKAGES, solution }))
+  assert.equal(c.code, 1, c.out)
+  assert.ok(c.out.includes('tsconfig.json (solution): missing reference to packages/platform/errors'), c.out)
+})
+
+test('RAMP: only the nested findings are a NOTE below baseVersion 2.1.0, and only until 2.2.0', () => {
+  const solution = NESTED_SOLUTION.filter((p) => p !== 'packages/platform/errors')
+  const tree = (base, live) =>
+    runGate(manifestAt(fixture({ packages: NESTED_PACKAGES, solution }), base, live))
+
+  const held = tree('2.0.15', '2.1.0')
+  assert.equal(held.code, 0, held.out)
+  assert.ok(held.out.includes('NOTE — tsconfig.json (solution): missing reference to packages/platform/errors'), held.out)
+  assert.ok(held.out.includes('but for the 1 NOTE(s) above'), held.out)
+
+  for (const [base, live] of [['2.1.0', '2.1.0'], ['2.0.15', '2.2.0']]) {
+    const r = tree(base, live)
+    assert.equal(r.code, 1, `${base} at ${live}\n${r.out}`)
+  }
+
+  // What the narrower walk always saw stays a failure under the same manifest.
+  const shallow = manifestAt(fixture({ solution: ['packages/schema'] }), '2.0.15', '2.1.0')
+  const r = runGate(shallow)
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('missing reference to packages/contracts'), r.out)
+})
+
 test('inventory skip asymmetry: a generator present, no install → local SKIP, CI FAIL', () => {
   const local = runGate(fixture({ inventory: true }), { ci: false })
   assert.equal(local.code, 0, local.out)

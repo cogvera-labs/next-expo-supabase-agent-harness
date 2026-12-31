@@ -1769,7 +1769,9 @@
       "WHAT AN SDK 57 PROJECT NEEDS TO DO, AND BY WHEN. The fontfaceobserver row and the react-native 0.86 exception that 2.0.15 dated 2.1.0 are dated 2.2.0 in the new copy, for a project still on SDK 57. The first set below names the file while it holds the old date, and version-sync prints that date as a NOTE until 2.2.0 instead of failing (the rampExtensions entry). Moving to SDK 58 needs neither entry; the runbook's 2.1.0 section has the steps.",
       "TOOLS/LIB/PERF-SUBJECT-CLI.MJS (OWNED) measures through test-renderer when the app declares it, the renderer Testing Library 14 uses, and through react-test-renderer otherwise, so one copy serves both lines.",
       "TOOLS/STORE-POLICY.JSON (OWNED) maps SDK 58 to target API 36, the same as SDK 57.",
-      "THE REVIEWER'S CHANGE LIST (#151). .claude/hooks/pretool-review-files.mjs and tools/lib/review-files.mjs are new OWNED files `update` plants, and .claude/settings.json (a PreToolUse entry with matcher Agent that runs the hook directly), .claude/hooks/subagent-verdict.mjs, tools/lib/git-diff.mjs (the new reviewHunks(); changedFiles() and reviewChanges() return what they did), the eight reviewer bodies and commands/verify-invariants.md are OWNED and re-planted when sha-unmodified. An install that keeps its own settings.json gets the hook parked beside the parked settings, by the 1.1.0 rule; until the entry is merged, the reviewers say they had no list and review the files their prompt names, as before. No verdict, ledger or gate reads the list, so nothing reds and there is no ramp."
+      "THE REVIEWER'S CHANGE LIST (#151). .claude/hooks/pretool-review-files.mjs and tools/lib/review-files.mjs are new OWNED files `update` plants, and .claude/settings.json (a PreToolUse entry with matcher Agent that runs the hook directly), .claude/hooks/subagent-verdict.mjs, tools/lib/git-diff.mjs (the new reviewHunks(); changedFiles() and reviewChanges() return what they did), the eight reviewer bodies and commands/verify-invariants.md are OWNED and re-planted when sha-unmodified. An install that keeps its own settings.json gets the hook parked beside the parked settings, by the 1.1.0 rule; until the entry is merged, the reviewers say they had no list and review the files their prompt names, as before. No verdict, ledger or gate reads the list, so nothing reds and there is no ramp.",
+      "CONTRACTS COMPARES packages/*/* (#158, OWNED, ramped). tools/check-contract-drift.mjs held project references equal to workspace dependencies for apps/* and packages/* only, so the platform packages and the verticals were in no comparison. A finding with a nested package at either end is a NOTE below baseVersion 2.1.0 until 2.2.0. Every scaffold before this release meets three, all in the SEEDED apps/web/tsconfig.json (platform env, observability and ratelimit), and one with the worked example meets a fourth in packages/verticals/notes/tsconfig.json; the seededSourceFixes sets below name both files.",
+      "ONE VALUE IMPORT OF THE CLIENT PACKAGE IS SANCTIONED (#159, OWNED, a relaxation: nothing reds that passed). tools/lib/vertical-anatomy.mjs lets a vertical import exactly @app/supabase/errors while packages/platform/supabase/package.json exports it from src/errors.ts and that file value-imports only @app/errors. That manifest is SEEDED, so an existing project adds the \"./errors\" line by hand when it wants the import; until then an import of it reds and says the export is missing. The worked example's mapper and the push slice wrap the table instead of copying it (#147); both are the project's own files, so this is guidance in the runbook and not a probe."
     ],
     "seededSourceFixes": [
       {
@@ -1779,6 +1781,28 @@
         "paths": ["tools/eol.json"],
         "probes": [
           { "path": "tools/eol.json", "brokenWhen": { "contains": "\"removalTarget\": \"2.1.0\"" } }
+        ]
+      },
+      {
+        "//": "One probe per missing line, so a project that has added two of the three still sees the file named for the last.",
+        "gate": "contracts",
+        "why": "THE WEB APP DEPENDS ON THREE PLATFORM PACKAGES ITS TSCONFIG DOES NOT REFERENCE (#158). contracts holds a package's project references equal to its workspace dependencies, and from 2.1.0 it sees packages/*/* too. apps/web/tsconfig.json is SEEDED, so `update` never rewrites it: add { \"path\": \"../../packages/platform/env\" }, and the same for observability and ratelimit, above the supabase reference. contracts reports the gap as a NOTE until 2.2.0, then as a failure.",
+        "paths": ["apps/web/tsconfig.json"],
+        "probes": [
+          { "path": "apps/web/tsconfig.json", "brokenWhen": { "lacks": "packages/platform/env\"" } },
+          { "path": "apps/web/tsconfig.json", "brokenWhen": { "lacks": "packages/platform/observability\"" } },
+          { "path": "apps/web/tsconfig.json", "brokenWhen": { "lacks": "packages/platform/ratelimit\"" } }
+        ]
+      },
+      {
+        "gate": "contracts",
+        "why": "THE WORKED EXAMPLE DEPENDS ON @app/supabase AND DOES NOT REFERENCE IT (#158). Only a project with packages/verticals/notes has this file. Add { \"path\": \"../../platform/supabase\" } to its references. contracts reports the gap as a NOTE until 2.2.0, then as a failure.",
+        "paths": ["packages/verticals/notes/tsconfig.json"],
+        "probes": [
+          {
+            "path": "packages/verticals/notes/tsconfig.json",
+            "brokenWhen": { "lacks": "platform/supabase\"" }
+          }
         ]
       }
     ],

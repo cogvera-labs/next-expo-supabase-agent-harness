@@ -442,7 +442,14 @@ Deliberately NOT law: the presence of `domain/` or `events.ts` at all — a thin
 read-only vertical legitimately has neither, and a directory-shaped mandate would be
 the max-lines mistake in another form; a vertical that names those two differently
 escapes their convention-keyed laws and owes the architecture-reviewer's judgment,
-while the tree-wide laws above hold whatever it is called. Escape: reviewed
+while the tree-wide laws above hold whatever it is called.
+**One client import is allowed (2.1.0, #159):** exactly `@app/supabase/errors`, the
+platform's SQLSTATE-to-`AppError` table, so that a vertical wraps `mapPostgresError`
+instead of copying it. It is allowed while `packages/platform/supabase/package.json`
+points `./errors` at `src/errors.ts` and that file imports nothing but `@app/errors`
+(`import type` aside); otherwise the import reds and names the reason. The file is read
+as text, like every source here, and an import the scan does not recognise counts
+against it. Escape from the laws: reviewed
 `tools/vertical-anatomy-allow.json` (seeded, `{package, law, path?, reason ≥ 40,
 reviewedOn}`), closed BOTH ways — a stale entry reds. Two ramps, partitioned by the
 finding's vintage: the directory keying's findings ramped for pre-0.9.5 installs until
@@ -453,7 +460,9 @@ install); the behavior keying's WIDENED findings ramped for pre-1.0.0 installs u
 **Anti-vacuity:** add a `./client` export to a package with no census entry → FAIL
 naming it; make `@app/api` a runtime mobile dependency → FAIL "import type only"; make one
 vertical depend on another → FAIL "verticals never import each other"; put a `node:fs`
-import in a domain file → FAIL naming file and law; hollow out every vertical's src →
+import in a domain file → FAIL naming file and law; add an `@app/env` import to the
+platform's `errors.ts` while a vertical imports `@app/supabase/errors`, or point that
+export at `src/index.ts` → FAIL naming which; hollow out every vertical's src →
 FAIL "scanned ZERO files".
 
 **A wall the worked example provides (2.0.0).** The `@app/notes` row of
@@ -1711,12 +1720,19 @@ adding OR removing an action, event or query without `pnpm gen` reds. Needs an
 install (tsx, to walk the runtime router/catalogs/DALs); skips loudly without one,
 fails closed in CI.
 (2) tsconfig project references mirror the pnpm workspace dependency graph —
-parallel topologies desynchronize into confusing type errors otherwise. (3) Bounded
+parallel topologies desynchronize into confusing type errors otherwise. The rule
+compares manifests, not imports: every `workspace:*` dependency of a package is one
+of its references, and every package is one of the solution file's. From 2.1.0 that
+covers `packages/*/*` too, the platform packages and the verticals, which no
+comparison saw before (#158); on an install whose `baseVersion` is below 2.1.0 those
+findings are a NOTE until 2.2.0. (3) Bounded
 wire strings (G18): every `z.string()` in `@app/contracts` carries `.max(N)`, or a
 reviewed entry in `tools/dto-bounds-allow.json` — an unbounded wire string is a
 memory-amplification vector.
 **Anti-vacuity:** add a procedure without regenerating → FAIL stale; delete a
-`references` entry from a package tsconfig → FAIL naming the missing ref; add an
+`references` entry from a package tsconfig → FAIL naming the missing ref, a
+platform package's included, and delete `packages/platform/events` from the root
+`tsconfig.json` → FAIL naming it; add an
 unbounded `z.string()` to a wire DTO → FAIL naming the site.
 
 ### 25. query-shapes — `node tools/check-query-shapes.mjs`

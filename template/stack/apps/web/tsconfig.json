@@ -72,6 +72,9 @@
     { "path": "../../packages/api" },
     { "path": "../../packages/contracts" },
     { "path": "../../packages/platform/errors" },
+    { "path": "../../packages/platform/env" },
+    { "path": "../../packages/platform/observability" },
+    { "path": "../../packages/platform/ratelimit" },
     { "path": "../../packages/platform/supabase" },
     { "path": "../../packages/design-system" },
     { "path": "../../packages/design-tokens" }

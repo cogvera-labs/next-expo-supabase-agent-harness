@@ -35,6 +35,15 @@
             "SECURITY_OWNERS"
           ]
         ]
+      },
+      {
+        "sha256": "4e89448daa53672061a9c0c253c4c1bdfd7ea497d4fc6076e07a42d863bbe22a",
+        "sites": [
+          [
+            7115,
+            "SECURITY_OWNERS"
+          ]
+        ]
       }
     ],
     ".claude/agents/design-reviewer.md": [
@@ -208,6 +217,15 @@
     ".claude/rules/boundaries.md": [
       {
         "sha256": "2def40ac3f3914f2d321d0ad13fc9b5249acd727c83ea9f8351f19485a349790",
+        "sites": [
+          [
+            1250,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
+        "sha256": "5214d6764c7a33ceadda31927df30e78e4df44b2247829e5c75955e7dd1d6dc2",
         "sites": [
           [
             1250,
@@ -784,6 +802,19 @@
     ],
     "docs/harness/gates-catalog.md": [
       {
+        "sha256": "2ec899640f855a6cf67e27261a98da6bc770b88ade7dafe9ec1524e9cb41ef48",
+        "sites": [
+          [
+            29511,
+            "SECURITY_OWNERS"
+          ],
+          [
+            166034,
+            "SECURITY_TXT_EXPIRES"
+          ]
+        ]
+      },
+      {
         "sha256": "83827fd5c5e2983d76987e9831ca94ed09d901af48d5be8257d89e28fe10239b",
         "sites": [
           [
@@ -908,6 +939,15 @@
     "docs/modules/push-notifications/APPLY.md": [
       {
         "sha256": "0e7415cbe4825332e5aacc3c63ff4bd03c830fb033f0f809da30cd11bf7a895b"
+      },
+      {
+        "sha256": "372280f9e457fe19f1f9023dd4509a5432bb66c66174acdc03e81801f8bc98bf"
+      },
+      {
+        "sha256": "c25b257a1900b4559a2c81db2c492fade9a293c9716cd7e63a78f0db8fdd23ec"
+      },
+      {
+        "sha256": "cf8d6d790266bbd629a6c789685dcb47451a954ae4a95edaed75b0cbd10dcd5c"
       }
     ],
     "docs/modules/push-notifications/README.md": [
@@ -931,6 +971,9 @@
       }
     ],
     "docs/modules/push-notifications/slice/packages/verticals/push/src/data/push-tokens.ts.txt": [
+      {
+        "sha256": "8334774da34027e9297df38025c0374f3a0464fc1d9a8b97d60ff8b5a20d25cb"
+      },
       {
         "sha256": "efa711b5e85c4b3e17e5f2f478de689bedd891179500c5c088dc1f99bee0e147"
       }
@@ -992,6 +1035,15 @@
     ],
     "docs/runbooks/harness-upgrade.md": [
       {
+        "sha256": "3550affd3ea9b5c1f5be432b0cdfc45f21fac2ec9fb197b1fa4ab6a6623454a4",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "860f8985d7b5341cdc3cc99e04f7c684febde4c244c0a1bf65e6b8d4c3db81c0",
         "sites": [
           [
@@ -1002,6 +1054,15 @@
       },
       {
         "sha256": "ce4af0de1e6143487fa22be9eb9b8fac17cec5f38c193b8076d863b0aeae845d",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
+        "sha256": "f6fae3a9fafec3e4e567a2a7038447a62cd155086ff62865c6a854b1682c8e2e",
         "sites": [
           [
             14122,
@@ -1295,6 +1356,9 @@
     "tools/check-contract-drift.mjs": [
       {
         "sha256": "87a88913d4eaf68fe8e530c92fa135b0cda677fd6252fa9cdf1330ea7e13dd9a"
+      },
+      {
+        "sha256": "fe11f7cac8aea9cf4b346989dfe1b4d46a86600ba2de78ece4d5e4c49c79e3a5"
       }
     ],
     "tools/check-data-flow.mjs": [
@@ -1854,6 +1918,9 @@
     ],
     "tools/lib/git-diff.mjs": [
       {
+        "sha256": "137353f8c607f41377a65d8bc1a4dd2070b20910658f50d2464e0788cc023323"
+      },
+      {
         "sha256": "88b1242e2d8ca9a52ec85a7eb5edee2d6d7977f6708924bb67604fb7518b73f2"
       },
       {
@@ -1932,6 +1999,9 @@
     ],
     "tools/lib/planted-shas.json": [
       {
+        "sha256": "5186611e771e0c96a7d7459534cd9829d8d02789a5cab9c73d427704aae38357"
+      },
+      {
         "sha256": "52b180c2233158b6756047502330c60f6c9f8f0c15133eda8c5c5f6237a0c9d2"
       }
     ],
@@ -1961,6 +2031,9 @@
       }
     ],
     "tools/lib/review-files.mjs": [
+      {
+        "sha256": "691f335f1bb33ffeb5651e439df3b2f25e701f81e0400c29a1d8e4225f6d6958"
+      },
       {
         "sha256": "75cf9f7ee357677ac02f8fce4d32675d1154f3aebc26ef3681b783a6afdf0bda"
       },
@@ -2066,7 +2139,13 @@
     ],
     "tools/lib/vertical-anatomy.mjs": [
       {
+        "sha256": "114b93b092b75399e2cc421f0aa1b61b34662331b0c5927d836e2a0804cfa154"
+      },
+      {
         "sha256": "208e679a5f9787796ee6874f2dbb1a2f1f8ec5b2e9f2b037a6aeaafc86307061"
+      },
+      {
+        "sha256": "62dab81739044c0441878f7be88f2494612ce26aacdfa296a0a10c73c2b4c6d7"
       }
     ],
     "tools/lib/web-routes.mjs": [
@@ -2286,6 +2365,9 @@
       },
       {
         "sha256": "72f9e9f9aea340d9add23c6374a1cb3a81a94a87591f11434d3765fafd79c651"
+      },
+      {
+        "sha256": "b1eda10e8a88147bf0510d2971c62fe7bee8646f3143f49b66bbff03f2dbbeea"
       }
     ],
     "tools/mutation-scope-extra.json": [
@@ -2716,6 +2798,9 @@
     "apps/web/tsconfig.json": [
       {
         "sha256": "dd2bdcbcb5a8b8fe5b6b1657faa0948d58cb1709d97db51e5a1a46e2231d8bf9"
+      },
+      {
+        "sha256": "f409c7f4967eecd4ca967b5f970eba82edffd1ed6df9db09f6a8fced9ccc7aac"
       }
     ],
     "maestro/flows/matrix.yaml": [
@@ -2784,6 +2869,9 @@
     ],
     "packages/api/src/envelope.test.ts": [
       {
+        "sha256": "4eb3d39eab17f3c069e3be7556ccc1bf1a93cbe842cc8f1d9d184b113e14fd95"
+      },
+      {
         "sha256": "53c83aab6f3d539abf3e92d1886aa967aefded607585f4480d57167f84d24752"
       }
     ],
@@ -2808,6 +2896,9 @@
       }
     ],
     "packages/api/src/routers/system.export.test.ts": [
+      {
+        "sha256": "50d6784a13fb9178445f8e1574dbfdaff71c3b871f37b186df25d887c2a7dcb7"
+      },
       {
         "sha256": "6faa2ca175f6ceaba6ac99b9d4e2df42fade74fb7385b6b24d882a712c92040c"
       }
@@ -2860,11 +2951,17 @@
     "packages/verticals/notes/src/data/errors.ts": [
       {
         "sha256": "82735a8b89cc1e1d4b0a58bc73f691ce31ca659f7b1335da733c62a40ba642d7"
+      },
+      {
+        "sha256": "d37dc0c0e35d80537e49675cd95b7bb0a4de6d0e47ec6f441bfe45f2e601b4dd"
       }
     ],
     "packages/verticals/notes/src/data/notes.test.ts": [
       {
         "sha256": "43322085b7f8b4e583bcf887af9c3a324bbf7bb987afc17578b97912622f7ad6"
+      },
+      {
+        "sha256": "c3290ed80b65479d3eb1e023405606fca230d71b9a544ed6647e146063528751"
       }
     ],
     "packages/verticals/notes/src/data/notes.ts": [
@@ -2935,6 +3032,9 @@
     "packages/verticals/notes/tsconfig.json": [
       {
         "sha256": "66a3e49b39e155c49b2f6b194738121f817d608ca0954b733ab5f78b9e2e2415"
+      },
+      {
+        "sha256": "e60e381866bce9b9b55e096177e80e31a1fe1273e19c13893b5de2f94e239bab"
       }
     ],
     "supabase/migrations/20260101000100_notes.sql": [
@@ -3035,6 +3135,9 @@
     "tools/mutation-baseline.json": [
       {
         "sha256": "22a17bd201fa78f61590b149fcf15399eb033de3c3d93b836eae8406a3590936"
+      },
+      {
+        "sha256": "b1eda10e8a88147bf0510d2971c62fe7bee8646f3143f49b66bbff03f2dbbeea"
       }
     ],
     "tools/perf-budget.json": [

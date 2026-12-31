@@ -36,7 +36,11 @@ export function printPath(p) {
   if (closed.path.ok(p)) return closed.path.print(p)
   const escaped = [...Array(p.length).keys()]
     .map((i) => p[i])
-    .map((c) => (/[ -~]/.test(c) && !/[`<@#\\"]/.test(c) ? c : `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`))
+    .map((c) =>
+      /[ -~]/.test(c) && !/[`<@#\\"]/.test(c)
+        ? c
+        : `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    )
     .join('')
   return `\`"${escaped}"\``
 }

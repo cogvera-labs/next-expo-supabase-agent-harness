@@ -219,6 +219,19 @@
       "evidence": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:L_202402847"
     },
     {
+      "id": "contracts-nested-references-ramp-expiry",
+      "kind": "release",
+      "target": "2.2.0",
+      "sites": [
+        {
+          "file": "template/base/tools/check-contract-drift.mjs",
+          "mustContain": "project references to and from packages/*/*"
+        }
+      ],
+      "reason": "Opened at 2.1.0 (minVersion 2.1.0, until 2.2.0) for #158. The contracts step held project references equal to workspace dependencies for apps/* and packages/* only; it now reads packages/*/* too, so every project scaffolded before 2.1.0 meets findings it never saw: three in its seeded apps/web/tsconfig.json (platform env, observability and ratelimit) and, with the worked example, one in packages/verticals/notes/tsconfig.json. The 2.1.0 record's two seededSourceFixes sets name those files and the runbook's 2.1.0 section has the lines. One minor of notice is the maintainer's decision on the issue (2026-10-23). Discharge = the 2.2.0 record's rampExpiry naming this site's population (every vintage below 2.1.0), with this row deleted in the same diff.",
+      "reviewedOn": "2026-12-31"
+    },
+    {
       "id": "version-sync-eol-arrival-ramp-expiry",
       "kind": "release",
       "target": "2.2.0",

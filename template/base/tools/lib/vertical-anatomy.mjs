@@ -29,6 +29,16 @@
 // '1.0.0' for what only the behavior keying sees) so the gate can ramp the widening
 // without weakening the armed laws.
 //
+// ONE SANCTIONED SUBPATH (2.1.0, #159). `@app/supabase/errors` is the platform's
+// SQLSTATE-to-AppError table, and it reaches no client. No vertical could import it, so
+// notes and the push slice each copied the table, and the copies drifted: a create past
+// the org's quota read as retryable. A value import of exactly that specifier is allowed
+// while two things hold, both read from packages/platform/supabase: its `exports` map
+// points "./errors" at src/errors.ts, and that file imports nothing but '@app/errors'
+// (`import type` aside). Otherwise the import reds as any client reach does, and says
+// which of the two failed. The file is read strictly: an import this scanner does not
+// recognise as harmless counts as one that is not.
+//
 // Deliberately still convention-keyed, each with its limit stated: domain-purity
 // arms only where src/domain/ exists, and events-purity only on src/events.ts.
 // Mandating those files by name would be the max-lines mistake in directory form
@@ -211,6 +221,53 @@ const eventsMayImport = (spec) => spec === '@app/events' || spec === '@app/contr
 // The client-reach law's subject: a value import of either names a client.
 const CLIENT_SPECS = ['@app/supabase', '@supabase']
 
+// The one subpath of the client package a vertical may value-import (2.1.0, #159), and the
+// file it must resolve to.
+const MAPPER_SPEC = '@app/supabase/errors'
+const MAPPER_PACKAGE = 'platform/supabase'
+const MAPPER_FILE = 'src/errors.ts'
+
+// A whole statement-level type import: `import type X from`, `import type * as X from` or
+// `import type { … } from`. It names one binding form and then its specifier, so it cannot
+// run on into the statement after it, which matters where no semicolon ends a line.
+const TYPE_IMPORT =
+  /(^|[;\n])[ \t]*import\s+type\s+(?:[\w$]+|\*\s*as\s+[\w$]+|\{[^{}]*\})\s*from\s*(['"])[^'"\n]+\2/g
+// Everything else that names or loads a module: a from-clause, a side-effect import, and
+// any import() or require(), whatever its argument is.
+const MODULE_REACH = /\b(?:from|import)\s*(['"])([^'"\n]*)\1|\b(?:import|require)\s*\(/g
+
+/**
+ * Why the sanctioned subpath is not sanctioned in this tree, as a clause for the finding, or
+ * null when it is. What cannot be read is not granted.
+ * @param {string} packagesDir @returns {string | null}
+ */
+function mapperImpurity(packagesDir) {
+  const dir = join(packagesDir, MAPPER_PACKAGE)
+  const shown = `packages/${MAPPER_PACKAGE}`
+  const named = ['package.json', 'package.json.tmpl'].find((n) => existsSync(join(dir, n)))
+  let target
+  try {
+    const manifest = JSON.parse(readFileSync(join(dir, named ?? 'package.json'), 'utf8'))
+    target = manifest.exports['./errors']
+  } catch {
+    return `${shown}/package.json could not be read`
+  }
+  if (target !== `./${MAPPER_FILE}`) {
+    return `${shown}/package.json exports "./errors" as ${JSON.stringify(target ?? null)}, not "./${MAPPER_FILE}"`
+  }
+  if (!existsSync(join(dir, MAPPER_FILE))) return `${shown}/${MAPPER_FILE} does not exist`
+  const blanked = readBlanked(join(dir, MAPPER_FILE)).replace(TYPE_IMPORT, (s) =>
+    s.replace(/[^\n]/g, ' '),
+  )
+  for (const m of blanked.matchAll(MODULE_REACH)) {
+    if (m[2] === '@app/errors') continue
+    const loads = 'loads a module with import() or require()'
+    const what = m[2] === undefined ? loads : `imports '${m[2]}'`
+    return `line ${lineOf(blanked, m.index ?? 0)} of ${shown}/${MAPPER_FILE} ${what}`
+  }
+  return null
+}
+
 /**
  * The anatomy law a NEW value import would break, or null — the question the duplication
  * sweep's homes.mjs (2.1.0) asks before it prints a move into a vertical's file. `rel` is
@@ -224,6 +281,8 @@ export function anatomyRefuses(rel, spec) {
     return 'domain-purity'
   }
   if (rel === 'events.ts' && !eventsMayImport(spec)) return 'events-purity'
+  // MAPPER_SPEC is refused here too: whether it is allowed depends on files this question
+  // does not read, and a move the sweep does not propose is only a missed suggestion.
   if (CLIENT_SPECS.some((p) => spec === p || spec.startsWith(`${p}/`))) {
     return 'dal-client-value-import'
   }
@@ -267,14 +326,20 @@ export function importsAPort(srcDir, rel, blanked) {
   return false
 }
 
-function clientReachFindings(name, rel, blanked, findings) {
+function clientReachFindings(name, rel, blanked, findings, packagesDir) {
   for (const { spec, index } of valueImportsOf(blanked, CLIENT_SPECS)) {
+    const impurity = spec === MAPPER_SPEC ? mapperImpurity(packagesDir) : null
+    if (spec === MAPPER_SPEC && impurity === null) continue
+    const why =
+      impurity === null
+        ? ''
+        : `. '${MAPPER_SPEC}' is the one exception, while it is only the error table, and here ${impurity}`
     findings.push({
       package: name,
       law: 'dal-client-value-import',
       path: `src/${rel}`,
       vintage: rel.startsWith('data/') ? '0.9.5' : '1.0.0',
-      detail: `line ${lineOf(blanked, index)} value-imports '${spec}' — a vertical never constructs or reaches a client anywhere in its tree, whatever the directory is called; the database arrives through a structural port (\`import type\` of the port shapes is the sanctioned form)`,
+      detail: `line ${lineOf(blanked, index)} value-imports '${spec}' — a vertical never constructs or reaches a client anywhere in its tree, whatever the directory is called; the database arrives through a structural port (\`import type\` of the port shapes is the sanctioned form)${why}`,
     })
   }
 }
@@ -315,14 +380,14 @@ function selectStarFinding(name, rel, blanked, findings) {
 // select-star. One walk is also the file COUNT — every non-test source file in
 // the vertical is scanned by these three, so the anti-vacuity floor counts here
 // and nowhere else.
-function scanTree(dir, name, findings, counted) {
+function scanTree(dir, name, findings, counted, packagesDir) {
   const srcDir = join(dir, 'src')
   if (!existsSync(srcDir)) return
   for (const rel of walkFiles(srcDir, { excludeDirs: SCAN_EXCLUDES })) {
     if (!/\.tsx?$/.test(rel) || isTest(rel)) continue
     counted.n += 1
     const blanked = readBlanked(join(srcDir, rel))
-    clientReachFindings(name, rel, blanked, findings)
+    clientReachFindings(name, rel, blanked, findings, packagesDir)
     portDisciplineFinding(srcDir, name, rel, blanked, findings)
     selectStarFinding(name, rel, blanked, findings)
   }
@@ -373,7 +438,7 @@ export function scanVerticalAnatomy({ packagesDir = 'packages' } = {}) {
     }
     scanBarrels(dir, name, findings)
     scanDomain(dir, name, findings)
-    scanTree(dir, name, findings, counted)
+    scanTree(dir, name, findings, counted, packagesDir)
     scanEvents(dir, name, findings)
   }
   return { verticals, filesScanned: counted.n, findings }

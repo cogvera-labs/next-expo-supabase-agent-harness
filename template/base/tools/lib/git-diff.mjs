@@ -174,8 +174,12 @@ export function patchRanges(patch) {
  */
 function diffRecords(cwd, against) {
   const flags = ['--no-renames', '--no-ext-diff', '--no-textconv', '--no-color']
-  const stats = gitIn(cwd, ['diff', ...flags, '--numstat', '-z', ...against]).split('\0').filter(Boolean)
-  const names = gitIn(cwd, ['diff', ...flags, '--name-status', '-z', ...against]).split('\0').filter(Boolean)
+  const stats = gitIn(cwd, ['diff', ...flags, '--numstat', '-z', ...against])
+    .split('\0')
+    .filter(Boolean)
+  const names = gitIn(cwd, ['diff', ...flags, '--name-status', '-z', ...against])
+    .split('\0')
+    .filter(Boolean)
   /** @type {Map<string, HunkFile['status']>} */
   const status = new Map()
   for (let i = 0; i + 1 < names.length; i += 2) status.set(names[i + 1], statusOf(names[i][0]))

@@ -502,16 +502,6 @@
       "reason": "equivalent in effect: `typeof _clientSatisfiesPort !== 'function'` is a runtime tautology that is always false, flipping the exported CLIENT_SATISFIES_VERIFICATION_PORT true->false — a constant no code reads (grep-confirmed). As with its sibling constant-flips, the guarantee lives in the compile-time type annotation on line 71 (untouched), the runtime boolean is documented compile-time-only, and only a tautological assertion of an unconsumed witness could distinguish it."
     },
     {
-      "id": "555344d276dc",
-      "file": "packages/verticals/notes/src/data/errors.ts",
-      "mutator": "StringLiteral",
-      "original": "''",
-      "replacement": "\"Stryker was here!\"",
-      "snippet": "const sqlstateClass = failure.code?.slice(0, 2) ?? ''",
-      "status": "Survived",
-      "reason": "Genuinely equivalent: the `?? ''` fallback for a nullish failure.code feeds ONLY `RETRYABLE_CLASSES.has(sqlstateClass)`. The empty string is a non-member of {'08','53','57'} exactly as the arbitrary 'Stryker was here!' is, so a code-less failure lands on appError.unknown('notes_store_rejected') either way. The literal is a placeholder for 'not a retryable class'; any non-member string substitutes identically. No input distinguishes the two."
-    },
-    {
       "id": "df8f896a0f1e",
       "file": "packages/verticals/notes/src/data/notes.ts",
       "mutator": "ConditionalExpression",

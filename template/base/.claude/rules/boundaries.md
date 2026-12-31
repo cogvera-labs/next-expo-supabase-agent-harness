@@ -50,6 +50,11 @@ each later upstream change to the census for them to merge
   `next`; mobile renders its controls through its own `src/components` primitives,
   styled from `@app/design-tokens`.
 - `apps/web ↛ react-native` — and no `@app/design-system-native`.
+- A vertical never value-imports `@app/supabase` or `@supabase/*`: the database arrives
+  through a structural port, and `import type` of the port's shapes is fine. The one
+  exception is exactly `@app/supabase/errors`, the SQLSTATE-to-`AppError` table. Wrap its
+  `mapPostgresError` to add what the operation knows, and never copy the table, because a
+  copy drifts. The exception holds only while that file imports nothing but `@app/errors`.
 - `@app/errors` and `@app/events` are the BOTTOM of the graph (they import nothing) and
   are universally importable from either surface, census entry or not.
 
