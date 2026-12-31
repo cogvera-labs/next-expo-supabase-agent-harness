@@ -91,6 +91,31 @@ test('no template tree ships next-env.d.ts', () => {
   )
 })
 
+/** The lines of a workflow or script that ask git for a tracked copy of the file. */
+const restoresFromGit = (/** @type {string} */ text) =>
+  text.split('\n').filter((line) => /\bgit (checkout|restore)\b.*next-env\.d\.ts/.test(line))
+
+test('no lane restores next-env.d.ts from git, where a scaffold no longer has it', () => {
+  // `git checkout -- <path>` exits 1 on a path git does not know. bootstrap-linux's web-e2e
+  // step ended with that line, so it failed on 2.0.15's first run with every spec green.
+  const lanes = ['.github', 'scripts', 'template'].flatMap((dir) =>
+    filesUnder(join(REPO, dir), dir).filter((rel) => /\.(yml|sh|mjs)$/.test(rel)),
+  )
+  assert.ok(lanes.includes('.github/workflows/selftest.yml'), 'the walk did not reach the workflows')
+  assert.deepEqual(
+    lanes.filter((rel) => restoresFromGit(readFileSync(join(REPO, rel), 'utf8')).length > 0),
+    [],
+    'delete the file Next wrote (`rm -f`): a scaffold ignores it, so git has no copy to restore',
+  )
+  // The control: the two lines as 2.0.14 had them.
+  assert.equal(
+    restoresFromGit(
+      'git checkout -q -- apps/web/next-env.d.ts\ngit checkout -q -- packages/a.ts apps/web/next-env.d.ts\nrm -f apps/web/next-env.d.ts\n',
+    ).length,
+    2,
+  )
+})
+
 test("the project's .gitignore ignores the file Next writes", () => {
   // The template stores the ignore file as `gitignore`; a project gets it as `.gitignore`.
   const dir = tempDir('nesah-nextenv-')

@@ -1601,7 +1601,8 @@ jobs:
             echo '::error::web-e2e: a spec was skipped or did not run (log above)'
             exit 1
           fi
-          git checkout -q -- apps/web/next-env.d.ts
+          # The build wrote it. The scaffold ignores it (2.0.15), so there is no copy to restore.
+          rm -f apps/web/next-env.d.ts
       - name: 'Canary 39: zod switched back to its eval probe → the CSP spec must report the blocked eval'
         working-directory: .selftest/boot
         run: |
@@ -1625,7 +1626,8 @@ jobs:
           fi
           grep -q 'script-src blocked eval' csp-canary.log \
             || { cat csp-canary.log; echo '::error::CSP CANARY: the spec went red, but not on the blocked eval (log above)'; exit 1; }
-          git checkout -q -- packages/platform/env/src/client.ts apps/web/next-env.d.ts
+          git checkout -q -- packages/platform/env/src/client.ts
+          rm -f apps/web/next-env.d.ts
           echo 'canary OK: without the jitless switch the CSP spec reports the blocked eval'
 
   # ---------------------------------------------------------------------------
