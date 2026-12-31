@@ -27,8 +27,7 @@ import type { SupabaseBrowserClient } from '@app/supabase/client'
 
 /** What the caller must do next. `deleted` is the only state that may end the session. */
 export type EraseOutcome =
-  | { readonly status: 'deleted' }
-  | { readonly status: 'failed'; readonly detail: string | null }
+  { readonly status: 'deleted' } | { readonly status: 'failed'; readonly detail: string | null }
 
 /**
  * Erase the signed-in account, server first.
