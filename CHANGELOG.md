@@ -111,6 +111,13 @@ that fewer than two workspaces import. `scripts/lib/ramp-sites.mjs` `VINTAGES` g
   it into its consumer, and with none, to delete it. There is no allow list. The template ships no
   `packages/shared`, so a new project has nothing to judge. On a project from before 2.1.0 the
   findings are the note above.
+- **A project approves its own verticals without forking a harness file** (#160). Every vertical needs
+  an entry in the `./client` census, and the only census was harness-owned, so each project had to
+  fork it, and `update` then parked every later change to it. `tools/exports-walls.project.json` is
+  yours: `boundaries` reads both files as one list. An entry may name only a package under
+  `packages/verticals/`, with a reason, and not one the harness lists. An agent still cannot write
+  the file: it stages the entry under `harness-proposals/`, and a person runs `apply-proposal`.
+  `update` plants it empty, which changes no verdict.
 - **CI enables every opt-in module** (`modules` in `selftest.yml`), on a default scaffold and on one
   with the example. It commits through the hooks with gitleaks installed, runs the whole chain and
   the unit tests, breaks the accessibility sweep on purpose, and disables everything again. No lane

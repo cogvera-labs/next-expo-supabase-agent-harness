@@ -5494,9 +5494,10 @@ deadline. A project at or above 1.1.0 has been held to them all along, and nothi
 fails for it that passed before. The 1.1.0 and 2.0.0 sections above are still the sweep for a
 direct hop from below 1.1.0.
 
-**What `update` changes.** Owned files only: gates, hooks, agents, docs and workflows. It changes no
-version pin, no app file and no test, so your project stays on the Expo SDK it has. Moving to SDK
-58 is the last part of this section, whenever you choose.
+**What `update` changes.** Owned files: gates, hooks, agents, docs and workflows. It also adds one
+register, `tools/exports-walls.project.json`, which starts empty. It changes no version pin, no app
+file and no test, so your project stays on the Expo SDK it has. Moving to SDK 58 is the last part of
+this section, whenever you choose.
 
 ### `reviewer-verdicts` enforces the 1.1.0 rules, below `baseVersion` 1.1.0
 
@@ -5561,6 +5562,28 @@ Only if you made a shared package: the template has none. Every export of one no
 importing workspaces, tests excluded. The note becomes a failure at 2.2.0, and there is no allow
 file. Move an export with one importing workspace into that workspace, and delete an export with
 none.
+
+### Your own verticals are approved in your own census
+
+**Optional, unless you forked `tools/exports-walls.json`.** Every vertical needs an entry there for
+its `./client` barrel, and that file is the harness's, so approving one of yours meant forking it.
+`update` then keeps your fork, parks each later change to the census, and exits 2 while anything is
+parked. Your entries now go in `tools/exports-walls.project.json`, and `boundaries` reads the two
+files as one list. An entry has a `package` under `packages/verticals/` and a `reason`, and may not
+repeat one the harness lists. An agent cannot write the file: it stages the whole proposed file as
+`harness-proposals/<id>.json`, and a person applies it with `apply-proposal <id>`.
+
+If you forked the harness's census, move your entries and end the fork:
+
+1. Copy each of your entries into the `entries` of `tools/exports-walls.project.json`.
+2. Take the shipped census back. If `update` parked one at
+   `.harness/pending/tools/exports-walls.json`, copy it over yours and delete the parked copy.
+   Otherwise delete the entries you added.
+3. A person re-records the file's sha256 in `.harness/manifest.json`, in the same reviewed commit.
+   It matches a released copy again, so `update` treats the file as the harness's and `doctor`
+   stops listing it as a fork.
+
+Between steps 1 and 2, `node tools/check-exports-walls.mjs` names every entry that is in both files.
 
 ### A vertical can import the error table instead of copying it
 

@@ -12,6 +12,9 @@
     ],
     ".claude/agents/architecture-reviewer.md": [
       {
+        "sha256": "1ad60ecf5d09379fcbf06ac2c47104f2c4a8fbd73c468ff5ae8eb2f879ac4ab1"
+      },
+      {
         "sha256": "3c73db89094d76175b452cbcb8ee31c97ae736e9ea51f23dd163f37428976307"
       },
       {
@@ -32,6 +35,15 @@
         "sites": [
           [
             6896,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
+        "sha256": "41562ee28fa38edf3f41afb4e3129fefb6cba73742a53a59e1ce3fff8576644b",
+        "sites": [
+          [
+            7115,
             "SECURITY_OWNERS"
           ]
         ]
@@ -140,6 +152,9 @@
     ],
     ".claude/commands/verify-invariants.md": [
       {
+        "sha256": "6e67fa74d215f7c07b3c967645e5097b8d28248c34ea8a692b56091dac7d9aa1"
+      },
+      {
         "sha256": "a1d58b69999a81dbf217e47e44e8054f826dd2efaa24ed6a70a2d94de429515c"
       },
       {
@@ -154,6 +169,9 @@
     ".claude/hooks/lib/guard-rules.mjs": [
       {
         "sha256": "1f8a490f5c93661336cdd31a6c22d36b58befb14ac9744eb14e706bdf4ff0a8e"
+      },
+      {
+        "sha256": "ebd9dd606994d0c4d6f60a3c31f8c48f43f8b81823e8503401905bccd3e68062"
       }
     ],
     ".claude/hooks/lib/hookio.mjs": [
@@ -225,6 +243,19 @@
         ]
       },
       {
+        "sha256": "495ce847c370972157681f411b2314518bdab5d3db0bd268328f403667c7442f",
+        "sites": [
+          [
+            1477,
+            "SECURITY_OWNERS"
+          ],
+          [
+            1837,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "5214d6764c7a33ceadda31927df30e78e4df44b2247829e5c75955e7dd1d6dc2",
         "sites": [
           [
@@ -280,6 +311,9 @@
     ".claude/skills/authoring-vertical-slice/SKILL.md": [
       {
         "sha256": "92153db971e60c20100625e3d42e50d1610ca721d53df5b50926d7402018562c"
+      },
+      {
+        "sha256": "dcbbb2057719e42c223f7a0888f944fb73259e59dd9543f840048ce7bdce5e24"
       }
     ],
     ".claude/skills/authoring-vertical-slice/references/dal-dto.md": [
@@ -303,6 +337,9 @@
       }
     ],
     ".claude/skills/authoring-vertical-slice/scripts/scaffold-slice.mjs": [
+      {
+        "sha256": "2d1127f8255903b5c57e727becf7a1fe9de36d386167b0749ce90292bf13373f"
+      },
       {
         "sha256": "71b048f9593b8dcad15b193c95b753256a9eae6098c5e0f2b6b62773d56d3b5d"
       }
@@ -780,6 +817,15 @@
     ],
     "docs/harness/README.md": [
       {
+        "sha256": "127986af16acf3adb9883e9a48e7cc8d122b06dfc3bc54274ed221581b18bd5b",
+        "sites": [
+          [
+            22061,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "4f44a30e5ec0673a6809ce1c674cde87a8c6f195821b3fd6eb517255187a657b",
         "sites": [
           [
@@ -865,6 +911,19 @@
           ],
           [
             166034,
+            "SECURITY_TXT_EXPIRES"
+          ]
+        ]
+      },
+      {
+        "sha256": "f422bfba2ffc095e87e56af87983bde8e5b2f77ff4d6f9dbd72f1ac390c6b023",
+        "sites": [
+          [
+            29511,
+            "SECURITY_OWNERS"
+          ],
+          [
+            168635,
             "SECURITY_TXT_EXPIRES"
           ]
         ]
@@ -1073,6 +1132,15 @@
     ],
     "docs/runbooks/harness-upgrade.md": [
       {
+        "sha256": "2332b927d8e87f403d04f6d2566b1b40fd893468209b97405701098080ad4b2e",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "3550affd3ea9b5c1f5be432b0cdfc45f21fac2ec9fb197b1fa4ab6a6623454a4",
         "sites": [
           [
@@ -1163,6 +1231,9 @@
       }
     ],
     "docs/security/threat-model.md": [
+      {
+        "sha256": "22a01e45983eceb2982a7c494d7d7809911da886c3144e763f63398365297cbd"
+      },
       {
         "sha256": "658b242cdb79b4afdd2f66294d60e6aa75e629efe051e05881ad10ac46ad233b"
       }
@@ -1490,6 +1561,19 @@
     ],
     "tools/check-exports-walls.mjs": [
       {
+        "sha256": "55054a074d21fa2da79ccf5d155a411888988ba1fdf954d9fa97c25373b9f597",
+        "sites": [
+          [
+            2901,
+            "SECURITY_OWNERS"
+          ],
+          [
+            3206,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "60cf1bf9e1c023b32f6f12cf77600d309d0d9ef4f8e39fa7914646d058e5af0f",
         "sites": [
           [
@@ -1700,6 +1784,9 @@
     "tools/check-workspace-deps.mjs": [
       {
         "sha256": "236fe33a6668e6ad1db2ac6ee6d28ab87d0b92a29b063215a485669414a5c8fd"
+      },
+      {
+        "sha256": "38f820d3d260b2f25fbcc2009148c4631cddbb7f0b1d1b059ef0406b3de54b43"
       },
       {
         "sha256": "afbf6678e331cdc7a234590cf2d93199e5077cf772d662bcc8097fb6ca8f08ed"
@@ -1951,6 +2038,9 @@
     ],
     "tools/lib/enforcement-surface.mjs": [
       {
+        "sha256": "2aa4c419600fbf223dfac4750e4cc12c6b37bedb91dfcea65a946ab6955c7343"
+      },
+      {
         "sha256": "656a75ab8fe8fc14473a112e4c3465b44b930b3e6f138a45ff00744115eceb45"
       }
     ],
@@ -2074,6 +2164,9 @@
       },
       {
         "sha256": "52b180c2233158b6756047502330c60f6c9f8f0c15133eda8c5c5f6237a0c9d2"
+      },
+      {
+        "sha256": "9a9e732d5f89e1a7b9656d1a6b1f68263ec20c440f700b206e1fd65d751ade20"
       }
     ],
     "tools/lib/png.mjs": [
@@ -2237,6 +2330,9 @@
     "tools/lib/workspace-tiers.mjs": [
       {
         "sha256": "30c0011db55a8410d80373896387a4d9574ae9b8f6b040813a972374c5361901"
+      },
+      {
+        "sha256": "58e384ce198692c0fd66192ec9df76837e695463632f0a31ffd728bdbfdfccc7"
       }
     ],
     "tools/mcp/README.md": [
@@ -2418,6 +2514,11 @@
         "sha256": "92cda86eee4a2ea33cf6b216b5a6c767915b9c4c33332b7df897935019eda14c"
       }
     ],
+    "tools/exports-walls.project.json": [
+      {
+        "sha256": "fec4b4c915a525312bf8486adc9b93badeed5838727daf9a7f1a55743c5df073"
+      }
+    ],
     "tools/i18n-allow.json": [
       {
         "sha256": "bf822cf372acf301d36dd1fd67f0782e6e4373b64e3dec6538a79cbc4edb8875"
@@ -2502,6 +2603,9 @@
       }
     ],
     "tools/reviewer-triggers.json": [
+      {
+        "sha256": "3cf07404f55fcf30fe509415fc1ffa5bb903a7e4c8ebf8db108e6989c80bd290"
+      },
       {
         "sha256": "5089770052bf5827259a2f16b1058ced96202c96dbfe991e64e6847ef9ef0264"
       }

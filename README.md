@@ -154,7 +154,7 @@ rules; hooks, gate scripts and CI enforce them.
 ```
 
 - **Before a tool runs.** PreToolUse guards check every shell command, file write and MCP
-  call against 151 guard-rule ids, and deny a match with the rule's message, which says why.
+  call against 152 guard-rule ids, and deny a match with the rule's message, which says why.
 - **Before a turn ends.** The Stop hook runs the validate chain, the RLS isolation suites,
   the unit suites with coverage and its other steps itself, and exits 2 while one is red. A
   turn still red at Claude Code's block cap ends, and the next turn is told.
