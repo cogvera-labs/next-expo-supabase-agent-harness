@@ -72,7 +72,7 @@ module.exports = {
   // so the must-be-transformed lookahead needs `.pnpm` in the set — without it
   // every RN/Expo module is served untranspiled and the suite dies on ESM/JSX
   // syntax (design record: EXPO-FACTS, jest under pnpm). `standard-navigation`
-  // (expo-router 57's navigation core) and the @formatjs polyfills ship
+  // (expo-router's navigation core) and the @formatjs polyfills ship
   // ESM-only — same treatment.
   transformIgnorePatterns: [
     'node_modules/(?!(?:\\.pnpm|(?:jest-)?react-native|@react-native(?:-community)?|expo(?:nent)?|@expo(?:nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|standard-navigation|@formatjs/.*|@sentry/react-native|native-base|react-native-svg))',

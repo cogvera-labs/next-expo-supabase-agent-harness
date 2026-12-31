@@ -6404,7 +6404,7 @@
       "evidenceTier": "documentation",
       "negativeProof": null,
       "negativeCanary": null,
-      "note": "The harness floors targetSdkVersion (the Play submission floor of 36 in tools/store-policy.json, held by the expo-policy step) and the iOS build toolchain (the Xcode 26 floor in version-sync), but neither is the platform version the app REQUIRES to install: minSdkVersion and the iOS deploymentTarget are left at Expo SDK 57's defaults with no reviewed floor and no gate, and a targetSdk-36 build still installs on old OS releases. Adjacent controls, not the subject; a minimum-OS floor could join expo-policy's resolved-config checks.",
+      "note": "The harness floors targetSdkVersion (the Play submission floor of 36 in tools/store-policy.json, held by the expo-policy step) and the iOS build toolchain (the Xcode 26 floor in version-sync), but neither is the platform version the app REQUIRES to install: minSdkVersion and the iOS deploymentTarget are left at the Expo SDK's defaults with no reviewed floor and no gate, and a targetSdk-36 build still installs on old OS releases. Adjacent controls, not the subject; a minimum-OS floor could join expo-policy's resolved-config checks.",
       "reviewedOn": "2026-08-16"
     },
     {

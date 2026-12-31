@@ -5694,7 +5694,11 @@ over-the-air update cannot deliver it: it needs new builds, and a new `version`,
 
 **Before you start:** iOS 16.4 is the oldest version SDK 58 supports, and an iOS build needs Xcode
 26.4 or later. Read [Expo's SDK 58 release notes](https://expo.dev/changelog/sdk-58) for anything
-your own code uses.
+your own code uses, and
+[Expo Router's migration guide](https://docs.expo.dev/router/migrate/sdk-57-to-58/) if you have added
+screens. The template's own screens needed no change for it. Yours might: a tab shows only when the
+layout declares it, `initialRouteName`, `initialParams` and `redirect` are gone from layouts, and a
+native header on iOS 26 is transparent unless you say otherwise.
 
 1. **The catalog.** In `pnpm-workspace.yaml`, set the versions below. `expo install` cannot do it:
    it writes to `package.json`, and here the catalog holds every version.

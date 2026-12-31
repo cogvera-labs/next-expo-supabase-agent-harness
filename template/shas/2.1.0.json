@@ -1177,6 +1177,15 @@
         ]
       },
       {
+        "sha256": "95cf084d47392e2b76dddff28f1eaef6abcd59e47d19206f6dd5a379c7ed43f2",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
         "sha256": "ce4af0de1e6143487fa22be9eb9b8fac17cec5f38c193b8076d863b0aeae845d",
         "sites": [
           [
@@ -1868,6 +1877,19 @@
             "SECURITY_OWNERS"
           ]
         ]
+      },
+      {
+        "sha256": "eb74e096fde86d48fff5cd2a6f3960fbf04cd126abeed001c174ad1da4b0b294",
+        "sites": [
+          [
+            643639,
+            "APP_SCHEME"
+          ],
+          [
+            703500,
+            "SECURITY_OWNERS"
+          ]
+        ]
       }
     ],
     "tools/deferrals.json": [
@@ -2348,6 +2370,9 @@
     "tools/mcp/corpus/index.json": [
       {
         "sha256": "80e14fdd69cdc23f77e4c26f7421972505508f4f6875e84fc5ef2bc55367e3ba"
+      },
+      {
+        "sha256": "e943926bcd0cc70ca2061fa2be5502ba2e6187ab3a87eea9d93f59c08522f8f2"
       }
     ],
     "tools/mcp/rls-verify-server.mjs": [
@@ -2787,6 +2812,9 @@
     "apps/mobile/jest.config.js": [
       {
         "sha256": "15b9d3a4f85b3b4c2420353017b25fbbee6ffb9a1b4e5364524172250b53b2f9"
+      },
+      {
+        "sha256": "72279ac8b97b4b86f7c47f957099a240b2110f7fdecff2b7f373833aec8ed5bc"
       }
     ],
     "apps/mobile/package.json": [

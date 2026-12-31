@@ -15,11 +15,10 @@ when they fall due.
 
 ## How to read this roadmap
 
-- **What is open today:** "Now: overdue", "Next: Expo SDK 58", "Open findings", the 2.1.0 deadlines
-  in "2.0.0, and the deadlines it moved to 2.1.0", "Through mid-2027: dated
+- **What is open today:** "Now: overdue", "Next: 2.2.0", "Open findings", "Through mid-2027: dated
   external changes", "When something outside this project changes", "Project
   health" and "What this project will not do".
-- **History:** the rest of the 2.0.0 section, "The 2026-09 work plan" and
+- **History:** the 2.0.0 section, whose 2.1.0 deadlines 2.1.0 met, "The 2026-09 work plan" and
   "Field-report upgrades" record work that shipped in 1.0.4, 1.1.0 and 2.0.0.
   They stay here because
   [`tests/gates/work-plan-status.test.mjs`](tests/gates/work-plan-status.test.mjs)
@@ -76,17 +75,26 @@ when they fall due.
   open"). By 2.0.4 the lane was red on about two nights in three, those lines
   named `droppedFrames` over its cap of 12 nearly every time, and the same
   commit passed on other nights. 2.0.4 prints the measured values on a pass
-  too, so the caps can be re-baselined from the lane's printed values; that
-  re-baseline is the maintainer's decision (the 2.0.4 CHANGELOG).
+  too, and on unchanged trees they ran from 2 to 17. The maintainer's decision
+  is in 2.1.0 (issue #322): an emulator renders in software, so there the lane
+  reports dropped frames and does not fail on them. A physical device is still
+  held to the cap. The bullet leaves the list once the scheduled lane has
+  stayed green on the released tree.
 
-## Next: Expo SDK 58
+## Next: 2.2.0
 
-The scaffold is on Expo SDK 57, which Expo still supports, and so on React Native
-0.86, which React Native stopped supporting when 0.89 shipped on 2026-12-09.
-2.0.15 carries that as an exception in `tools/eol.json` that expires at 2.1.0.
-SDK 58 is on React Native 0.88. It also removes the `fontfaceobserver`
-acceptance, which expires at the same release, and lets the holds on
-`react-native-reanimated` and `react-native-worklets` move.
+2.1.0 moved the scaffold to Expo SDK 58 and React Native 0.88. What follows it:
+
+- **Expo SDK 59.** On 2026-12-31 it is on npm's `next` tag and not yet `latest`.
+- **Supabase CLI 3.** Its 3.2.0 added `supabase config validate`, which the config
+  census has waited for. It is a major with breaking changes, so the move is its
+  own change.
+- **Three notes become failures:** an entry in `tools/eol.json` still dated 2.1.0,
+  a missing project reference to or from `packages/*/*` (issue #158), and an export
+  of a `packages/shared/*` package with fewer than two importing workspaces
+  (issue #176). `scripts/obligations.json` holds one release row for each.
+- **The duplication gate's exact-class rule and its allow rows** (issues #174 and
+  #175). Drafts exist and conflict with the gate as it is today.
 
 ## Open findings
 
@@ -124,13 +132,12 @@ each one (issue #86):
 - `uuid` 7 was re-reviewed at 2.0.0 and was still not discharged upstream. Its
   removal target moved to 2.1.0, and `version-sync`'s arrival note re-opened
   until 2.1.0. The upstream discharge arrived in 2.0.4, which deleted the row
-  from `tools/eol.json`; the arrival note still runs to 2.1.0 for installs
-  that keep their own row (the 2.0.4 CHANGELOG).
+  from `tools/eol.json` (the 2.0.4 CHANGELOG).
 - `reviewer-verdicts`' round budget moved to 2.1.0, beside the reviewer ledger
-  v2 whose change set it judges. The 2.1.0 release owes all three of that
-  step's ramps.
-- The Supabase CLI config census, still blocked upstream on
-  supabase/cli#5894, was re-checked and re-dated to 2.1.0.
+  v2 whose change set it judges. 2.1.0 closed all three of that step's ramps.
+- The Supabase CLI config census, then blocked upstream on
+  supabase/cli#5894, was re-checked and re-dated to 2.1.0. "Next: 2.2.0" has
+  what became of it.
 
 The rest of 2.0.0 was the breaking field-report upgrades below.
 
