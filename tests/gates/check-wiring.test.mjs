@@ -56,10 +56,10 @@ const editSettings = (fn) =>
     return `${JSON.stringify(s, null, 2)}\n`
   })
 
-test('GREEN: a fresh scaffold is wired — nine hooks (seven guards, the launcher and the session-brief SessionStart hook), posture held, CODEOWNERS covering', () => {
+test('GREEN: a fresh scaffold is wired — ten hooks (seven guards, the launcher, the session brief and the reviewer’s change list), posture held, CODEOWNERS covering', () => {
   const r = runGate()
   assert.equal(r.code, 0, r.out)
-  assert.match(r.out, /9 hooks wired/)
+  assert.match(r.out, /10 hooks wired/)
   assert.match(r.out, /permission posture held/)
   assert.match(r.out, /enforcement path\(s\)/)
 })

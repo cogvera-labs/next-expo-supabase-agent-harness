@@ -4,17 +4,26 @@
   "files": {
     ".claude/agents/accessibility-reviewer.md": [
       {
+        "sha256": "54692d09f5297c95c85580aef13e8012ead298db212a21bc5179c3ca28e3f053"
+      },
+      {
         "sha256": "6766f6ca5b16f4ee7c39117c55ae293fe6fd7ffa13ea7735fb08fe476e3d018e"
       }
     ],
     ".claude/agents/architecture-reviewer.md": [
       {
         "sha256": "3c73db89094d76175b452cbcb8ee31c97ae736e9ea51f23dd163f37428976307"
+      },
+      {
+        "sha256": "b1e13a0caf4e168809097c8ea4650f2b4bcde072a50a02dff22bca8d310c3081"
       }
     ],
     ".claude/agents/citation-verifier.md": [
       {
         "sha256": "4b01c6394c5f0f1ae66f71d411364e3ee26cecd6dc990994a0e667d1d324d5d2"
+      },
+      {
+        "sha256": "911e19d6ee0b60f8812a0eef7a6e3b80b9a83a04e8a783e3257d5f4bcc0af5e9"
       }
     ],
     ".claude/agents/dal-author.md": [
@@ -30,6 +39,9 @@
     ],
     ".claude/agents/design-reviewer.md": [
       {
+        "sha256": "0b08932d7056b3662a8734761c1c55778c1040d59ee2d14eeb402c91ff2efa5f"
+      },
+      {
         "sha256": "f79ae690cd83f57726e96a0e1ba00ca7e8ed0f02aaa919555510786593476ab1"
       }
     ],
@@ -41,6 +53,9 @@
     ".claude/agents/mobile-security-reviewer.md": [
       {
         "sha256": "a426214a0d2a164f6036e74adddf230eb61c1dc686d91cd69a274e9d5eaf0eb5"
+      },
+      {
+        "sha256": "f7e4b8fbe1fe2503a85c6d5995eff9fa53fffee7323b82babaee54d6126f5da3"
       }
     ],
     ".claude/agents/security-reviewer.md": [
@@ -49,6 +64,15 @@
         "sites": [
           [
             6423,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
+      {
+        "sha256": "bc3c1df7754a393b79141d7cb9f09b606665a39869d1ed77298b456902881989",
+        "sites": [
+          [
+            6639,
             "SECURITY_OWNERS"
           ]
         ]
@@ -62,11 +86,17 @@
     ".claude/agents/torvalds-reviewer.md": [
       {
         "sha256": "2111619af08695984affc08cae3e162d7f3421b307642d634d0b6fb1d1e1a66a"
+      },
+      {
+        "sha256": "6186864b8ad6de4e4286782718cd6912964ad13aed517bcb464ec61e74921965"
       }
     ],
     ".claude/agents/web-security-reviewer.md": [
       {
         "sha256": "9cedd0eeb4a4201671512e9ea6ab893b9218af31c777282f4aa1aa344c586209"
+      },
+      {
+        "sha256": "ea5b78b40635669c41d6329d1a43c0cd231ad43087d884a94c27d4d922f5e776"
       }
     ],
     ".claude/commands/adr.md": [
@@ -102,6 +132,9 @@
     ".claude/commands/verify-invariants.md": [
       {
         "sha256": "a1d58b69999a81dbf217e47e44e8054f826dd2efaa24ed6a70a2d94de429515c"
+      },
+      {
+        "sha256": "ffdc2cf9ab15842c5e47118c35cefd93cb5bbc5b52eb6983c833a1fe66b02357"
       }
     ],
     ".claude/hooks/launch.mjs": [
@@ -144,6 +177,11 @@
         "sha256": "eb67cd3dda5b88f051f39b604096adca248bd87cf0ab72f50f318c5de15f04dc"
       }
     ],
+    ".claude/hooks/pretool-review-files.mjs": [
+      {
+        "sha256": "5719fa40571f4967cd43d42e482dff63607397511f4386a2021c63c71047a0d6"
+      }
+    ],
     ".claude/hooks/pretool-write-guard.mjs": [
       {
         "sha256": "610985fefb34cb85fd5ee751773c7d0be6d0cf80a957dfc022fdaa0c6d055f2a"
@@ -162,6 +200,9 @@
     ".claude/hooks/subagent-verdict.mjs": [
       {
         "sha256": "0560a9ef8239d8774183a5265bc31512090ad17a06383eaf5e3552b2af7903e1"
+      },
+      {
+        "sha256": "fea180a2dcf78864acb4da1aa4f9a63cb5b2e708a3fd1874149afa1aafb9500f"
       }
     ],
     ".claude/rules/boundaries.md": [
@@ -201,6 +242,9 @@
       }
     ],
     ".claude/settings.json": [
+      {
+        "sha256": "14993b356b8b654d48eae93f56f390285c7589220316d95c64b650a96a599f8f"
+      },
       {
         "sha256": "a0c40177ac1e709406edd8be1cf6806134b73e12766eeb5ce66a8071d48f1331"
       }
@@ -722,6 +766,15 @@
             "SECURITY_OWNERS"
           ]
         ]
+      },
+      {
+        "sha256": "907b1102d1ef41bd486d8daf554c039ee143ae830a740daca4068acfa1aaff6f",
+        "sites": [
+          [
+            22061,
+            "SECURITY_OWNERS"
+          ]
+        ]
       }
     ],
     "docs/harness/enforcement-tiers.md": [
@@ -732,6 +785,19 @@
     "docs/harness/gates-catalog.md": [
       {
         "sha256": "83827fd5c5e2983d76987e9831ca94ed09d901af48d5be8257d89e28fe10239b",
+        "sites": [
+          [
+            29511,
+            "SECURITY_OWNERS"
+          ],
+          [
+            164846,
+            "SECURITY_TXT_EXPIRES"
+          ]
+        ]
+      },
+      {
+        "sha256": "94ae2389278b7f939d46615909d0a61d2d6201c70c90143d3b2307edd3ec0ae1",
         "sites": [
           [
             29511,
@@ -925,6 +991,15 @@
       }
     ],
     "docs/runbooks/harness-upgrade.md": [
+      {
+        "sha256": "860f8985d7b5341cdc3cc99e04f7c684febde4c244c0a1bf65e6b8d4c3db81c0",
+        "sites": [
+          [
+            14122,
+            "SECURITY_OWNERS"
+          ]
+        ]
+      },
       {
         "sha256": "ce4af0de1e6143487fa22be9eb9b8fac17cec5f38c193b8076d863b0aeae845d",
         "sites": [
@@ -1779,6 +1854,9 @@
     ],
     "tools/lib/git-diff.mjs": [
       {
+        "sha256": "88b1242e2d8ca9a52ec85a7eb5edee2d6d7977f6708924bb67604fb7518b73f2"
+      },
+      {
         "sha256": "e3d1aef752afc00e2ecb4e63c08c9fef364d2fab4b0b929bba334942f69c6bc6"
       }
     ],
@@ -1880,6 +1958,14 @@
     "tools/lib/query-shapes.mjs": [
       {
         "sha256": "8ec831df180a771a53d5a0ca7d4845e18edc20f5e79b00ea86f3cd77467d03a8"
+      }
+    ],
+    "tools/lib/review-files.mjs": [
+      {
+        "sha256": "75cf9f7ee357677ac02f8fce4d32675d1154f3aebc26ef3681b783a6afdf0bda"
+      },
+      {
+        "sha256": "8c0defc09c3821dc09e39fd182e167f299ed903ca03cdce965c5218cadeae91b"
       }
     ],
     "tools/lib/reviewer-verdicts.mjs": [

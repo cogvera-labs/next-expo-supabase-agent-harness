@@ -78,8 +78,20 @@ entry dated 2.1.0. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
   its vendor supports, and SDK 58's `expo-font` no longer depends on `fontfaceobserver`. For a
   project still on SDK 57 the register keeps both entries, dated 2.2.0.
 
+### Added
+
+- **A reviewer is told what changed by the harness, not by the thread it reviews** (#151). Before
+  each dispatch a new hook, `.claude/hooks/pretool-review-files.mjs`, writes
+  `.harness/review/<agent>/changes.md`: every changed file, the reviewer's own first, with the line
+  ranges that changed. It covers the files the `reviewer-verdicts` step judges by. It is a list and
+  not the diff, so removed lines are counted and not shown. The hook never blocks a dispatch: with
+  no list, the reviewer says so and reviews the files its prompt names.
+
 ### Fixed
 
+- **No reviewer is told to run a command it cannot run** (#151). Seven reviewers hold no shell, by
+  design, and their instructions began with `git diff`. They now read the list above. A test holds
+  every reviewer without a shell to it.
 - **`pnpm install` exits 0 with jest 30.** Its file watcher brings `@parcel/watcher`, whose install
   script pnpm skips and reports as an error unless the project says so. `allowBuilds` now records
   the skip: the script only compiles from source, and the prebuilt binary arrives without it.

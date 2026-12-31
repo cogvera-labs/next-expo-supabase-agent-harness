@@ -630,7 +630,7 @@ test('a KEPT-fork settings.json: the new hook it does not wire is parked beside 
 
   const w = runWiring(dir)
   assert.equal(w.code, 0, w.out)
-  assert.match(w.out, /8 hooks wired/)
+  assert.match(w.out, /9 hooks wired/)
 })
 
 test('a PRISTINE settings.json: update writes both the settings and the hook, and `wiring` stays green', async () => {
@@ -650,7 +650,7 @@ test('a PRISTINE settings.json: update writes both the settings and the hook, an
 
   const w = runWiring(dir)
   assert.equal(w.code, 0, w.out)
-  assert.match(w.out, /9 hooks wired/)
+  assert.match(w.out, /10 hooks wired/)
 })
 
 test('a kept fork that ALREADY wires the hook (the entry merged by hand): update writes the hook and records it', async () => {
@@ -671,7 +671,7 @@ test('a kept fork that ALREADY wires the hook (the entry merged by hand): update
   assert.ok(!existsSync(join(dir, '.harness', 'pending', BRIEF)))
   const w = runWiring(dir)
   assert.equal(w.code, 0, w.out)
-  assert.match(w.out, /9 hooks wired/)
+  assert.match(w.out, /10 hooks wired/)
 })
 
 test('a --dry-run reports the parked hook exactly as the real run does, and writes nothing', async () => {

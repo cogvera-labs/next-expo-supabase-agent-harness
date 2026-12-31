@@ -168,7 +168,7 @@ rules; hooks, gate scripts and CI enforce them.
   hash-pinned copy of the gate list (the CI floor), so a project cannot quietly remove a
   gate. A gate missing its database or toolchain skips loudly on a laptop and fails in CI.
 
-Nine hooks ship in all; the
+Ten hooks ship in all; the
 [hook map](template/base/docs/harness/README.md#the-hook-map-deterministic-enforcement) says
 when each runs and what it enforces.
 

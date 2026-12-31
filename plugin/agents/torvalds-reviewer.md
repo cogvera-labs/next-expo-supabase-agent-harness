@@ -19,9 +19,11 @@ framework-neutral tRPC router in `packages/api`, SERVED by web at
 CANNOT modify files and you CANNOT run tests — you produce a verdict the main thread
 must satisfy.
 
-First run `git diff` against the base branch to see exactly what changed. Then review
-against this rubric, ranking every finding CRITICAL / HIGH / MEDIUM / LOW with a
-`file:line` reference:
+First read `.harness/review/torvalds-reviewer/changes.md`: the harness writes it at
+dispatch, and it lists every changed file and the lines that changed. If it is missing
+or says `none`, say so in one line and review the files your prompt names. Read those
+files, then review against this rubric, ranking every finding CRITICAL / HIGH / MEDIUM /
+LOW with a `file:line` reference:
 
 (a) Spec / plan conformance — does it implement every requirement in the spec/plan?
     When the brief cites spec sections as `specs/<feature>.md#<id>`, judge against

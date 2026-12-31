@@ -11,11 +11,13 @@ the invariant a two-row test DB and a passing static scan both miss.
 
 List the files changed in the working tree with `git diff --name-only HEAD`.
 
-Run the `torvalds-reviewer` subagent over that diff (it runs `git diff` against the
-base itself, ranks every finding CRITICAL / HIGH / MEDIUM / LOW with a `file:line`
-ref, and ends `VERDICT: PASS` or `VERDICT: BLOCK`). Then RECONCILE its findings against
-each invariant family below — a `VERDICT: PASS` is necessary but not sufficient; you own
-the final call, and a weakened invariant the reviewer under-ranked is still a FAIL.
+Run the `torvalds-reviewer` subagent over the change. The harness hands it its own list
+of changed files at dispatch, which also holds untracked files and the branch's commits,
+so yours is for the reconciliation below and not the reviewer's scope. It ranks every
+finding CRITICAL / HIGH / MEDIUM / LOW with a `file:line` ref, and ends `VERDICT: PASS`
+or `VERDICT: BLOCK`). Then RECONCILE its findings against each invariant family below —
+a `VERDICT: PASS` is necessary but not sufficient; you own the final call, and a
+weakened invariant the reviewer under-ranked is still a FAIL.
 
 - **RLS scoped by `org_id` is THE authorization boundary.** Every tenant table carries a
   NOT NULL, trigger-frozen `org_id` and ships `ENABLE` + `FORCE ROW LEVEL SECURITY` in the

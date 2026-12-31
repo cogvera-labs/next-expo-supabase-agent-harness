@@ -2871,10 +2871,10 @@ tools, pinned model, fallback list and body are hashed in
 `tools/agents.lock.json` (its `models` map records the pin alone; the model a
 verdict RAN on is recorded in the ledger and judged, below) — whether it was
 a GOOD review is not a property any file can hold.
-**The reviewer ledger v2 (1.1.0, behind a ramp until 2.1.0).** Everything
-above is the 1.0.x judgement. On an install whose `baseVersion` predates 1.1.0
-it stays the verdict, and v2's findings print as NOTEs; where v2 is live, v2
-decides. v2 judges the BRANCH. Its owed set is `reviewChanges()` in
+**The reviewer ledger v2 (1.1.0; live on every install from 2.1.0).** Everything
+above is the 1.0.x judgement. It still decides where the branch has no merge
+base; everywhere else v2 decides. (Until 2.1.0 an install whose `baseVersion`
+predates 1.1.0 met v2's findings as NOTEs.) v2 judges the BRANCH. Its owed set is `reviewChanges()` in
 `tools/lib/git-diff.mjs`: the diff from the merge base with the branch's
 upstream (the PR base in CI) to the working tree, plus untracked files, with
 deletions and both sides of a rename included and `.harness/` left out. So a
@@ -2928,8 +2928,8 @@ skipped with a NOTE and the ledger is judged as if it were absent. With no
 prompt id the step cannot date such a line, and fails closed on it. It never
 authorizes anything either way. The round budget counts entries of every
 format: a round an earlier hook recorded stays spent.
-**The model a verdict ran on (1.1.0; the security finding behind a ramp until
-2.1.0).** A reviewer can run off the model its agent file pins: a per-invocation
+**The model a verdict ran on (1.1.0; the security finding is live on every
+install from 2.1.0).** A reviewer can run off the model its agent file pins: a per-invocation
 `model`, `CLAUDE_CODE_SUBAGENT_MODEL` (and `_FORCE`), an `availableModels`
 substitution, a `fallbackModel` chain (`design/CONTROL-PLANE-FACTS.md` Fact 16
 in the harness repository). The SubagentStop hook records `model`, read from the
@@ -2951,9 +2951,7 @@ and `mobile-security-reviewer` (`SECURITY_REVIEWERS` in
 that PASS does not count, and the finding names both remedies, running on the pin
 or a listed model, or adding the model to the list in a reviewed diff, because a
 configuration that forces a model lands a re-run on the same one. An entry with
-no `model` field, as every pre-1.1.0 entry is, is judged exactly as before. On an
-install whose `baseVersion` predates 1.1.0 the finding prints as a NOTE until
-2.1.0. A reviewer whose pin cannot run ends before SubagentStop and writes no
+no `model` field, as every pre-1.1.0 entry is, is judged exactly as before. A reviewer whose pin cannot run ends before SubagentStop and writes no
 entry, so its "did not run" finding, under both judgements, says it may be
 dispatched with the Agent tool's `model` set to a listed model. Where the
 transcript holds the model was probed at Claude Code 2.1.285 (Fact 16). Honest
@@ -3036,9 +3034,7 @@ finding, a BLOCK is never bounced on this ground, and neither is a body with no
 Each ledger entry also records `blocking`, the finding lines at a blocking severity
 (each capped at 200 characters, null with no contract), and `round`, the verdict's
 round in its reviewer's review loop in this session, with `overBudget` past the budget,
-where the hook still exits 0. The step judges the budget, behind its own ramp until
-2.1.0 (a hook has no NOTE channel to carry one; 2.0.0 moved it from 1.2.0 to the
-reviewer ledger v2's deadline, because the budget judges v2's change set by v2's rule). A BLOCK opens a review loop; every
+where the hook still exits 0. The step judges the budget, on every install from 2.1.0. A BLOCK opens a review loop; every
 later verdict of that reviewer in the session is its next round, whichever run returns
 it; the loop closes when each BLOCK in it is cleared by a PASS from the same run over a
 tree that did not move under it. A loop still open after `ROUND_BUDGET` rounds (3, in

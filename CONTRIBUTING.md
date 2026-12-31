@@ -304,7 +304,7 @@ line when you change the code around it.
 
 1. Add a `## [x.y.z] — YYYY-MM-DD` section to `CHANGELOG.md`.
 2. Bump the version everywhere the lockstep gate looks: `package.json`,
-   `plugin/.claude-plugin/plugin.json`, `CITATION.cff`, and the **nine**
+   `plugin/.claude-plugin/plugin.json`, `CITATION.cff`, and the **ten**
    `HARNESS_HOOK_VERSION` stamps under `template/base/.claude/hooks/` (the gate
    iterates the directory, so a new hook brings a new stamp, and
    `scripts/check-claims.mjs` keeps this count true). The bump also starts the

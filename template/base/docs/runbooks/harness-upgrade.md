@@ -5496,7 +5496,7 @@ direct hop from below 1.1.0.
 
 **What `update` changes.** Owned files only: gates, hooks, agents, docs and workflows. It changes no
 version pin, no app file and no test, so your project stays on the Expo SDK it has. Moving to SDK
-58 is the section after next, whenever you choose.
+58 is the last part of this section, whenever you choose.
 
 ### `reviewer-verdicts` enforces the 1.1.0 rules, below `baseVersion` 1.1.0
 
@@ -5536,6 +5536,27 @@ not know, so with the older reader every row would apply to every tree.
 
 **2.2.0 is the date to plan for.** React Native fixes nothing in 0.86 any more, and the harness
 carries SDK 57 for one more release.
+
+### If `update` parked `.claude/settings.json`: one new hook entry
+
+Reviewers now read a list of the changed files, which the harness writes before each dispatch. If
+you have edited `.claude/settings.json`, `update` keeps yours and parks the new hook beside the new
+settings. Nothing fails meanwhile: a reviewer with no list says so and reviews the files its prompt
+names. To turn it on, add this to `hooks.PreToolUse`, re-record your fork, and run `update` again,
+which then writes the hook:
+
+```json
+{
+  "hooks": [
+    {
+      "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pretool-review-files.mjs\"",
+      "timeout": 10,
+      "type": "command"
+    }
+  ],
+  "matcher": "Agent"
+}
+```
 
 ### Moving to Expo SDK 58
 

@@ -19,8 +19,10 @@ computed contrast) and the `accessibility-reviewer` owns WCAG — never duplicat
 either; your findings live in the space the machines cannot judge. The doctrine
 you hold the diff to is the `designing-mobile-ui` skill
 (`.claude/skills/designing-mobile-ui/` — SKILL.md + references); read the parts
-the diff touches. Read the diff (`git diff` vs base) and the changed screens.
-Check:
+the change touches. First read `.harness/review/design-reviewer/changes.md`: the
+harness writes it at dispatch, and it lists every changed file and the lines that changed.
+If it is missing or says `none`, say so in one line and
+review the files your prompt names. Then read the changed screens. Check:
 
 - **Typography roles**: one `title` per screen; section headers are `label`;
   secondary facts are `muted`; failure copy is `danger`. Two adjacent runs

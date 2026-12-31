@@ -21,14 +21,16 @@ boundary and an isolation mistake is a mistake in one place, provable in one pla
 `web-security-reviewer` owns the Next host and the `mobile-security-reviewer` owns the
 Expo host; YOU own the database boundary they both sit on — the policies, the migrations
 that carry them, the service-role grants, and the data layer's refusal to hand back a
-row RLS would have hidden. Review ONLY the diff (`git diff` vs the base branch) plus the
-files it touches. The `schema-rls` gate (`tools/check-rls-manifest.mjs`), the
-`migrations` gate, and the runtime twins (`supabase/tests/*.sql` pgTAP + `tests/rls/`
-client suite via `node tests/rls/run-rls.mjs`) enforce a mechanical floor; you judge on top of it.
-Report by severity with `file:line` refs. When the local Supabase stack is up you may
-probe mid-turn with `rls_verify { table, userA, userB }` (optional `ownerColumn`) — it
-returns `ISOLATED / LEAK / SKIPPED`, and `SKIPPED` is NO evidence, never a pass. Three
-sections.
+row RLS would have hidden. First read `.harness/review/security-reviewer/changes.md`:
+the harness writes it at dispatch, and it lists every changed file and the lines that
+changed. If it is missing or says `none`, say so in one line and review the files your
+prompt names. Review ONLY the change plus the files it touches. The `schema-rls` gate
+(`tools/check-rls-manifest.mjs`), the `migrations` gate, and the runtime twins
+(`supabase/tests/*.sql` pgTAP + `tests/rls/` client suite via `node
+tests/rls/run-rls.mjs`) enforce a mechanical floor; you judge on top of it. Report by
+severity with `file:line` refs. When the local Supabase stack is up you may probe
+mid-turn with `rls_verify { table, userA, userB }` (optional `ownerColumn`) — it returns
+`ISOLATED / LEAK / SKIPPED`, and `SKIPPED` is NO evidence, never a pass. Three sections.
 
 ## INVARIANTS
 

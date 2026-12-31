@@ -120,6 +120,117 @@ export function reviewChanges({ cwd = process.cwd(), env = process.env } = {}) {
   for (const args of sources) {
     for (const line of lines(gitIn(cwd, args))) out.add(line)
   }
-  const files = [...out].filter((f) => f !== '.harness' && !f.startsWith('.harness/')).sort()
+  const files = [...out].filter(reviewed).sort()
   return { files, base: base?.ref ?? null }
+}
+
+/** .harness/ is the harness's own state, never part of a reviewed change. @param {string} f */
+const reviewed = (f) => f !== '.harness' && !f.startsWith('.harness/')
+
+// ---- where each reviewed file changed (2.1.0, #151) ------------------------------------
+// A second reading of the same four sources, for the list a reviewer is given at dispatch
+// (tools/lib/review-files.mjs). reviewChanges() stays as it is, because the reviewer ledger
+// digests its list. This one reads with `-z`, so git never quotes a name, and adds the
+// status, the line counts and the new-side line ranges.
+
+/** Git's default output cap is 1 MiB, which one lockfile's patch passes. */
+const PATCH_BUFFER = 256 * 1024 * 1024
+/** A patch git cannot print in this time costs the ranges, never the list. Three sources at
+ *  this limit still fit the hook's own 10 seconds. */
+const PATCH_TIMEOUT_MS = 2000
+
+/** @typedef {{ start: number, count: number }} HunkRange a new-side range; `count` 0 is a deletion after line `start` */
+/**
+ * @typedef {{ path: string, status: 'added' | 'modified' | 'deleted' | 'untracked',
+ *             added: number | null, removed: number | null, ranges: HunkRange[] | null }} HunkFile
+ *   the counts are null for a binary file, and `ranges` is null when the patch could not be read
+ */
+
+/** @param {string} letter @returns {HunkFile['status']} */
+const statusOf = (letter) => (letter === 'A' ? 'added' : letter === 'D' ? 'deleted' : 'modified')
+
+/**
+ * The new-side ranges of a `-U0` patch, one list per file, in the patch's own order. Only
+ * header lines are read: every content line starts with `+`, `-`, a space or `\`, so neither
+ * header can be forged by a file's text.
+ * @param {string} patch @returns {HunkRange[][]}
+ */
+export function patchRanges(patch) {
+  /** @type {HunkRange[][]} */
+  const files = []
+  for (const line of patch.split('\n')) {
+    if (line.startsWith('diff --')) files.push([])
+    const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line)
+    if (m !== null) files.at(-1)?.push({ start: Number(m[1]), count: Number(m[2] ?? 1) })
+  }
+  return files
+}
+
+/**
+ * One `git diff` source as records. `git diff` prints the files of `--numstat`,
+ * `--name-status` and the patch in one order, so the three are joined by position, and a
+ * patch that lists a different number of files (an unmerged index) gives no ranges.
+ * @param {string} cwd @param {string[]} against @returns {HunkFile[]}
+ */
+function diffRecords(cwd, against) {
+  const flags = ['--no-renames', '--no-ext-diff', '--no-textconv', '--no-color']
+  const stats = gitIn(cwd, ['diff', ...flags, '--numstat', '-z', ...against]).split('\0').filter(Boolean)
+  const names = gitIn(cwd, ['diff', ...flags, '--name-status', '-z', ...against]).split('\0').filter(Boolean)
+  /** @type {Map<string, HunkFile['status']>} */
+  const status = new Map()
+  for (let i = 0; i + 1 < names.length; i += 2) status.set(names[i + 1], statusOf(names[i][0]))
+  /** @type {HunkRange[][] | null} */
+  let ranges = null
+  try {
+    const patch = execFileSync('git', ['diff', ...flags, '-U0', ...against], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: PATCH_BUFFER,
+      timeout: PATCH_TIMEOUT_MS,
+    })
+    const read = patchRanges(patch)
+    if (read.length === stats.length) ranges = read
+  } catch {
+    // too large or too slow: the list stands without its line numbers
+  }
+  return stats.map((row, i) => {
+    const [added, removed, ...rest] = row.split('\t')
+    const path = rest.join('\t')
+    const count = (/** @type {string} */ n) => (n === '-' ? null : Number(n))
+    return {
+      path,
+      status: status.get(path) ?? 'modified',
+      added: count(added),
+      removed: count(removed),
+      ranges: ranges?.[i] ?? null,
+    }
+  })
+}
+
+/**
+ * The files of reviewChanges(), each with what changed in it, sorted by path. A file two
+ * sources name keeps the first one's record: the diff from the merge base, then from HEAD,
+ * then the index, then untracked files (whose every line is new).
+ * @param {{ cwd?: string, env?: Record<string, string | undefined> }} [opts]
+ * @returns {{ files: HunkFile[], base: string | null, mergeBase: string | null }}
+ * @throws as reviewChanges() does
+ */
+export function reviewHunks({ cwd = process.cwd(), env = process.env } = {}) {
+  const base = reviewBase(cwd, env)
+  /** @type {Map<string, HunkFile>} */
+  const out = new Map()
+  const sources = [['HEAD'], ['--cached']]
+  if (base !== null) sources.unshift([base.mergeBase])
+  for (const against of sources) {
+    for (const f of diffRecords(cwd, against)) if (!out.has(f.path)) out.set(f.path, f)
+  }
+  for (const path of gitIn(cwd, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0')) {
+    if (path === '' || out.has(path)) continue
+    out.set(path, { path, status: 'untracked', added: null, removed: null, ranges: null })
+  }
+  const files = [...out.values()]
+    .filter((f) => reviewed(f.path))
+    .sort((a, b) => (a.path < b.path ? -1 : 1))
+  return { files, base: base?.ref ?? null, mergeBase: base?.mergeBase ?? null }
 }

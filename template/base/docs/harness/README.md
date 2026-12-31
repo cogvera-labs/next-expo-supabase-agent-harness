@@ -88,6 +88,7 @@ Exit-code semantics (the crux of the design):
 | PreToolUse | `Bash\|Monitor\|PowerShell` | `.claude/hooks/pretool-bash-guard.mjs` | denies destructive shell, secret access, migration bypasses — on **all three** command-executing tools (0.6.0) |
 | PreToolUse | `Edit\|Write\|MultiEdit\|NotebookEdit` | `.claude/hooks/pretool-write-guard.mjs` | blocks invariant-violating file **content** before it lands; denies edits to harness-owned paths |
 | PreToolUse | `mcp__.*` | `.claude/hooks/pretool-mcp-guard.mjs` | default-deny over `tools/approved-tools.json`: unregistered servers, tools outside a server's list, and write-shaped tool names on a `readOnly` server |
+| PreToolUse | `Agent` | `.claude/hooks/pretool-review-files.mjs` | (2.1.0) enforces nothing: before a reviewer is dispatched it writes `.harness/review/<agent>/changes.md`, the changed files and line ranges the reviewer reads; exits 0 on every path and prints nothing |
 | PostToolUse | `Edit\|Write\|MultiEdit` | `.claude/hooks/posttool-fast-check.mjs` | fast per-file feedback (Biome), non-blocking |
 | PostToolUse | `Edit\|Write\|MultiEdit` | `.claude/hooks/posttool-source-check.mjs` | flags decision sites lacking `// SOURCE:`: exits 2 when a site in a mandatory class is uncited (its stderr also lists the file's advisory-class sites, marked advisory); for advisory-class sites alone (`vector-index`, `llm-sampling`, `tuning-constants`, 1.1.0) exits 0 with a `hookSpecificOutput.additionalContext` note on stdout |
 | Stop | — | `.claude/hooks/stop-validate-gate.mjs` | runs the UNION of `STOP_HOOK_STEPS` and the frozen `tools/stop.floor.json`; exits 2 with failures on stderr until green; on a green turn shows the user any `FALLBACK MODEL` lines (1.1.0), the first ten gate `NOTE` lines with every one in `.harness/stop-output/_notes.log` when the message cannot hold them all, and the hook's own notes (2.0.3) as one JSON `systemMessage`, because stderr from a hook that exits 0 reaches only the debug log; a red turn's block lists a green step's `NOTE` lines too |
@@ -99,10 +100,11 @@ Seven guard hooks, each invoked through the fail-closed launcher (1.0.0:
 `node "$CLAUDE_PROJECT_DIR/.claude/hooks/launch.mjs" <hook>.mjs` — a hook that cannot
 LOAD exits 2 and blocks, instead of the exit-1 fail-open a torn `lib/hookio.mjs`
 produced, which disarmed every guard at once; a torn `launch.mjs` itself is the stated
-residual, one tiny import-free file wide). The session-start brief is the one hook invoked
-directly (`node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-brief.mjs"`): SessionStart cannot
-block, so the launcher's "failing closed, action blocked" would be false there, and the
-brief exits 0 on every path instead. **Every command is
+residual, one tiny import-free file wide). Two hooks guard nothing and are invoked directly
+(`node "$CLAUDE_PROJECT_DIR/.claude/hooks/session-brief.mjs"`): the session-start brief and,
+since 2.1.0, the reviewer's change list. The launcher's exit 2 would be wrong for both.
+SessionStart cannot block, and a change list that cannot be built must not stop a reviewer
+from being dispatched. Both exit 0 on every path instead. **Every command is
 `node "$CLAUDE_PROJECT_DIR/…"`** (0.3.0). Before that
 the commands were bare paths relying on the executable bit, and `check-gate-integrity`
 hashes CONTENT and never MODE — so `chmod -x` on the Stop hook silently disarmed the turn
@@ -646,6 +648,24 @@ and reds a reviewer holding anything outside the read-only allowlist or missing
 `disallowedTools: Write, Edit`, or an agent whose `harnessFallbackModels` list names
 nothing or repeats an entry.
 
+**What a reviewer reads (2.1.0).** With no shell, a reviewer cannot run `git diff`, and its
+dispatch prompt is written by the thread under review. So the harness gives it the list
+itself. Before each dispatch, `pretool-review-files.mjs` writes
+`.harness/review/<agent>/changes.md`: every file that differs from the merge base with the
+branch's upstream, uncommitted and untracked files included, with the line ranges that
+changed. The files the reviewer's own triggers name come first. It is the list the
+`reviewer-verdicts` step judges by. The limits:
+
+- It is a list, not the diff. Removed lines are counted and not shown.
+- On a branch with no upstream there is no merge base, so commits already made are not in it,
+  and the file says so.
+- Past 9,000 characters a file keeps its path and status and loses its line ranges.
+- If the list cannot be built, the reviewer says it had none and reviews the files its prompt
+  names. That is never a reason to BLOCK.
+
+The guards refuse the main thread's writes under `.harness/`, with the limits this page gives
+for them.
+
 - `security-reviewer` — MUST run on any change to RLS SQL, migrations, the
   server-only data layer (tRPC procedures / Server Actions / a vertical's
   `./client`), or `service_role` usage.
@@ -711,8 +731,7 @@ in `tools/agents.lock.json` covers the list, and the lock's `models` map keeps t
 the pin's family when the pin is an alias; a listed model counts and is named; any other
 model is named on a `FALLBACK MODEL` line, which the Stop hook shows you on a green turn
 too. For `security-reviewer`, `web-security-reviewer` and `mobile-security-reviewer` a
-model off the list, or `null`, does not count, and the step reds (a NOTE until 2.1.0 on
-an install whose `baseVersion` predates 1.1.0). `docs-sync` reds a list that names
+model off the list, or `null`, does not count, and the step reds. `docs-sync` reds a list that names
 nothing or repeats an entry.
 
 ## Stop-hook cost
