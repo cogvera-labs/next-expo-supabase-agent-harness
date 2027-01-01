@@ -116,6 +116,9 @@
         "sha256": "969ca2eb595f5684fccce0a6dd5f153861475e6208f98b67df1309b3196928f3"
       },
       {
+        "sha256": "a33aa942748087a78d4d8e1e278a5466ebc8db00c5f8be5e0dd582c2001ecbbb"
+      },
+      {
         "sha256": "a930d706cf9ace633f6432e14c9fc9504d3fe92438673aec3dbe8f47b717bef1"
       },
       {
@@ -144,6 +147,11 @@
         "sha256": "92cda86eee4a2ea33cf6b216b5a6c767915b9c4c33332b7df897935019eda14c"
       }
     ],
+    "tools/exports-walls.project.json": [
+      {
+        "sha256": "fec4b4c915a525312bf8486adc9b93badeed5838727daf9a7f1a55743c5df073"
+      }
+    ],
     "tools/i18n-allow.json": [
       {
         "sha256": "9b3b1268efaf9d927f5dbb88d960b888304e581ac2390191eec72cd65cb014e3"
@@ -158,6 +166,9 @@
     "tools/interaction-budget.json": [
       {
         "sha256": "1f19e95047d25c8ce7bc322c9e01239cb4798a541bbc55fba55724540c1c857e"
+      },
+      {
+        "sha256": "2f15e3ddadd483ef3f4bc5ba4f6f31fa0cf1fcbd5ae885834ce84023521b2803"
       }
     ],
     "tools/license-exceptions.json": [
@@ -182,6 +193,9 @@
       },
       {
         "sha256": "72f9e9f9aea340d9add23c6374a1cb3a81a94a87591f11434d3765fafd79c651"
+      },
+      {
+        "sha256": "b1eda10e8a88147bf0510d2971c62fe7bee8646f3143f49b66bbff03f2dbbeea"
       }
     ],
     "tools/mutation-scope-extra.json": [
@@ -248,6 +262,9 @@
     "tools/reviewer-triggers.json": [
       {
         "sha256": "18386b812d5e850d5c9cfa41834b701c5e8073fb0ec4fd063ec76157333c0b46"
+      },
+      {
+        "sha256": "3cf07404f55fcf30fe509415fc1ffa5bb903a7e4c8ebf8db108e6989c80bd290"
       },
       {
         "sha256": "41aa1a7b15d9017388c474c5f250df90720bced50850dde12252d7c8f8412b50"

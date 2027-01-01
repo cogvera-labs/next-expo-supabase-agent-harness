@@ -1,13 +1,31 @@
 #!/usr/bin/env node
 // next-expo-supabase-agent-harness installer.
-//   npx --yes github:<owner>/next-expo-supabase-agent-harness#<tag> <command> [flags]
+//   npx --yes next-expo-supabase-agent-harness@<latest|version> <command> [flags]
 // Commands: init | update | doctor | graduate | enable <module> | disable <module> |
 //           eject | apply-proposal [<id>]
 // Reference: docs/cli.md (held to this file by tests/gates/cli-docs-sync.test.mjs)
 import { parseArgs } from 'node:util'
 import { resolve } from 'node:path'
+import { installerVersion } from './lib/manifest.mjs'
 
-const { values, positionals } = parseArgs({
+/**
+ * An argument parseArgs cannot read is the caller's typo, not a fault here: one line that
+ * names it, never a stack trace (#341). Node adds a sentence on passing a positional that
+ * starts with a dash, which no command takes, so it is dropped.
+ * @template T @param {() => T} parse @returns {T}
+ */
+function readArgs(parse) {
+  try {
+    return parse()
+  } catch (err) {
+    if (!String(err.code).startsWith('ERR_PARSE_ARGS_')) throw err
+    const [message] = err.message.split('. To specify a positional argument')
+    console.error(`error: ${message}\nRun it with --help to see every command and option.`)
+    process.exit(1)
+  }
+}
+
+const { values, positionals } = readArgs(() => parseArgs({
   allowPositionals: true,
   options: {
     dir: { type: 'string', default: '.' },
@@ -24,8 +42,9 @@ const { values, positionals } = parseArgs({
     clean: { type: 'boolean', default: false },
     'with-demo': { type: 'boolean', default: false },
     help: { type: 'boolean', default: false },
+    version: { type: 'boolean', default: false },
   },
-})
+}))
 
 const command = positionals[0]
 const opts = {
@@ -75,6 +94,7 @@ Usage:
            edit an agent staged in harness-proposals/: shows the reason and
            the diff, asks you to type the target path, writes it; no id lists
            them. Needs a terminal. There is no --yes)
+  --version  (print the version of this CLI)
 
 Placeholders: PROJECT_NAME PROJECT_SLUG APP_IDENTIFIER APP_SCHEME WEB_ORIGIN
               DESIGN_TOKENS(default|metal) SUPABASE_PROJECT_REF GITHUB_OWNER
@@ -83,7 +103,9 @@ Placeholders: PROJECT_NAME PROJECT_SLUG APP_IDENTIFIER APP_SCHEME WEB_ORIGIN
 
 try {
   let code = 0
-  if (values.help || command === undefined || command === 'help') {
+  if (values.version) {
+    console.log(installerVersion())
+  } else if (values.help || command === undefined || command === 'help') {
     console.log(USAGE)
   } else if (command === 'init') {
     const { init } = await import('./commands/init.mjs')

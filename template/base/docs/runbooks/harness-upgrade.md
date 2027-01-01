@@ -5486,6 +5486,290 @@ The Claude Code advisory snapshot was re-taken on 2026-12-31. The required versi
 and the recommended one 2.1.311. The file is harness-owned, so `update` refreshes it and your
 scheduled `floor-review` job stops reporting the lapsed one.
 
+## 2.1.0 — Expo SDK 58, and the reviewer rules in force
+
+**Who meets something that fails.** A project whose `baseVersion` is below 1.1.0 meets three rules
+of `reviewer-verdicts` as failures, in the Stop chain. 1.1.0 introduced them as notes with this
+deadline. A project at or above 1.1.0 has been held to them all along, and nothing in this release
+fails for it that passed before. The 1.1.0 and 2.0.0 sections above are still the sweep for a
+direct hop from below 1.1.0.
+
+**What `update` changes.** Owned files: gates, hooks, agents, docs and workflows. It also adds one
+register, `tools/exports-walls.project.json`, which starts empty. It changes no version pin, no app
+file and no test, so your project stays on the Expo SDK it has. Moving to SDK 58 is the last part of
+this section, whenever you choose.
+
+### `reviewer-verdicts` enforces the 1.1.0 rules, below `baseVersion` 1.1.0
+
+The step has printed these as notes since 1.1.0. `pnpm validate` does not show them, because the
+step runs in the Stop chain only.
+
+1. **The verdict ledger.** A reviewer's PASS counts only for the tree it was dispatched on, a BLOCK
+   stands until the same reviewer passes, and `torvalds-reviewer` and `citation-verifier` are owed
+   on every non-empty diff. If you have not done it yet, take steps 2 and 3 of the 1.1.0 section's
+   reviewer list: the `SubagentStart` block in a `.claude/settings.json` you have edited, and the
+   `wholeTurn` class in `tools/reviewer-triggers.json`. Then run each owed reviewer once.
+2. **The round budget.** A review loop still open after three rounds fails and says to hand the
+   findings to a person. There is nothing to edit; a new session starts a new count.
+3. **The model check.** A PASS from `security-reviewer`, `web-security-reviewer` or
+   `mobile-security-reviewer` counts only on the model its agent file pins, or on one its
+   `harnessFallbackModels` line names. If your setup forces another model, add that model to the
+   line in a reviewed diff.
+
+### `version-sync` prints a note on `tools/eol.json`
+
+The two entries 2.0.15 dated 2.1.0, `fontfaceobserver` and React Native 0.86, have arrived. You see
+a note until 2.2.0, and a failure from then on. Both entries are still true of a project on Expo SDK
+57, and neither is needed on SDK 58. The harness's own copy now holds the rows for both SDK lines
+and applies each to the tree it describes, so it is right before and after you move:
+
+```
+# if you have never edited tools/eol.json: take the harness's register
+# (overwrites when untouched, parks on drift)
+npx next-expo-supabase-agent-harness@latest update --refresh-seeded tools/eol.json
+
+# if you have your own rows: move removalTarget on the two entries to 2.2.0, or to a release you
+# mean, and record what you re-checked
+```
+
+Run `update` first. The new copy uses a field, `appliesWhen`, that an older `tools/lib/eol.mjs` does
+not know, so with the older reader every row would apply to every tree.
+
+**2.2.0 is the date to plan for.** React Native fixes nothing in 0.86 any more, and the harness
+carries SDK 57 for one more release.
+
+### `contracts` prints a note on `apps/web/tsconfig.json`
+
+The gate compares each package's project references with its `workspace:*` dependencies. It now
+does so for `packages/*/*` too, and the web app depends on three platform packages it never
+referenced. You see a note until 2.2.0, and a failure from then on. Add the three lines to
+`references` in `apps/web/tsconfig.json`, above `packages/platform/supabase`:
+
+```jsonc
+    { "path": "../../packages/platform/env" },
+    { "path": "../../packages/platform/observability" },
+    { "path": "../../packages/platform/ratelimit" },
+```
+
+With the worked example (`init --with-demo`), add one to `packages/verticals/notes/tsconfig.json`
+as well: `{ "path": "../../platform/supabase" }`. The note names any other reference that is
+missing, from a package of your own or from the root `tsconfig.json`. `update` keeps a line you add
+to the root file and parks its own copy of it, as it does for any harness file you have edited.
+
+### `boundaries` prints a note on your own `packages/shared/*`
+
+Only if you made a shared package: the template has none. Every export of one now needs at least two
+importing workspaces, tests excluded. The note becomes a failure at 2.2.0, and there is no allow
+file. Move an export with one importing workspace into that workspace, and delete an export with
+none.
+
+### Your own verticals are approved in your own census
+
+**Optional, unless you forked `tools/exports-walls.json`.** Every vertical needs an entry there for
+its `./client` barrel, and that file is the harness's, so approving one of yours meant forking it.
+`update` then keeps your fork, parks each later change to the census, and exits 2 while anything is
+parked. Your entries now go in `tools/exports-walls.project.json`, and `boundaries` reads the two
+files as one list. An entry has a `package` under `packages/verticals/` and a `reason`, and may not
+repeat one the harness lists. An agent cannot write the file: it stages the whole proposed file as
+`harness-proposals/<id>.json`, and a person applies it with `apply-proposal <id>`.
+
+If you forked the harness's census, move your entries and end the fork:
+
+1. Copy each of your entries into the `entries` of `tools/exports-walls.project.json`.
+2. Take the shipped census back. If `update` parked one at
+   `.harness/pending/tools/exports-walls.json`, copy it over yours and delete the parked copy.
+   Otherwise delete the entries you added.
+3. A person re-records the file's sha256 in `.harness/manifest.json`, in the same reviewed commit.
+   It matches a released copy again, so `update` treats the file as the harness's and `doctor`
+   stops listing it as a fork.
+
+Between steps 1 and 2, `node tools/check-exports-walls.mjs` names every entry that is in both files.
+
+### A vertical can import the error table instead of copying it
+
+**Optional: nothing prints or fails if you skip it.** `@app/supabase` owns the table that turns a
+SQLSTATE into an `AppError`, and a vertical may now import it, by exactly one path. If a vertical
+of yours carries its own copy, as the worked example did, replace the copy:
+
+1. In `packages/platform/supabase/package.json`, add `"./errors": "./src/errors.ts"` to `exports`.
+   Without it the import does not resolve, and `boundaries` says so. That `errors.ts` may import
+   nothing but `@app/errors`.
+2. Give the vertical `"@app/supabase": "workspace:*"` in its `package.json` and
+   `{ "path": "../../platform/supabase" }` in its `tsconfig.json`, then run `pnpm install`.
+3. Handle the codes your vertical reads differently, and pass the rest on. In the worked example,
+   `packages/verticals/notes/src/data/errors.ts`, that is all of it:
+
+   ```ts
+   import { mapPostgresError } from '@app/supabase/errors'
+
+   export function mapPostgrestFailure(failure: PostgrestFailure, operation: NoteOperation): AppError {
+     if (failure.code === FOREIGN_KEY_VIOLATION || failure.code === CHECK_VIOLATION) {
+       return appError.conflict({
+         resource: 'note',
+         message: `the ${operation} conflicts with the current state of the note`,
+       })
+     }
+     return mapPostgresError(failure, { relation: NOTES_TABLE, resource: 'note' })
+   }
+   ```
+
+**If you take the harness's copy of that file,** with `update --refresh-seeded` or because the
+0.7.0 export surface names it, steps 1 and 2 come with it: from 2.1.0 the copy imports the table.
+Without them `boundaries` names the missing line.
+
+**What changes for a caller.** The example's copy answered `unknown` for four codes the platform
+knows: `23502` and `22P02` become `validation`, and `40001` and `40P01` become `conflict`. The
+messages are the platform's too, so a test that pins one needs the new text. If you ran the
+mutation lane over the old copy, delete the baseline rows it leaves without a mutant.
+
+### If `update` parked `.claude/settings.json`: one new hook entry
+
+Reviewers now read a list of the changed files, which the harness writes before each dispatch. If
+you have edited `.claude/settings.json`, `update` keeps yours and parks the new hook beside the new
+settings. Nothing fails meanwhile: a reviewer with no list says so and reviews the files its prompt
+names. To turn it on, add this to `hooks.PreToolUse`, re-record your fork, and run `update` again,
+which then writes the hook:
+
+```json
+{
+  "hooks": [
+    {
+      "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pretool-review-files.mjs\"",
+      "timeout": 10,
+      "type": "command"
+    }
+  ],
+  "matcher": "Agent"
+}
+```
+
+### Keeping `next dev` from writing an `AGENTS.md`
+
+**Optional.** From Next 16.4, `next dev` writes agent instructions into `apps/web/AGENTS.md`, under
+two options that are both on by default. The harness ships its own `AGENTS.md`, so a new project
+turns both off. `apps/web/next.config.ts` is yours, so add them there:
+
+```ts
+agentRules: false,
+experimental: { agentUpgrade: false },
+```
+
+The first stops the rules block. The second stops the upgrade reminder, which also interrupts an
+agent's first `next dev` or `next build`. Advisories still reach you through
+`.github/workflows/osv-scan.yml` and Renovate. If you never edited the file,
+`update --refresh-seeded apps/web/next.config.ts` takes the harness's copy. Delete an
+`apps/web/AGENTS.md` that Next already wrote, unless you have added to it.
+
+### If you use an opt-in module
+
+- **`e2ee`**: with gitleaks installed, the first commit after `enable e2ee` was refused, because the
+  module's own test holds a published AES-GCM test key. `.gitleaks.toml` now exempts that one value
+  and nothing else. If you added an exemption of your own for the file, remove it: a `paths` entry
+  exempts everything in it.
+- **`eval-live`**: its package was missing from the root `tsconfig.json`, so `pnpm typecheck` never
+  built it. `update` adds it unless you have changed that file. Then add
+  `{ "path": "packages/eval" }` yourself. The `resilience` row the module needs is in
+  `docs/modules/eval-live/README.md`.
+- **`gate-a11y-deep`**: from 2.0.0 its sweep looked screens up by position and tested the wrong
+  ones. Take the new one with `update --refresh-seeded apps/mobile/__tests__/a11y-deep.test.tsx`. It
+  looks them up by id, and names each route of yours that its `DRIVERS` table has no entry for.
+- **`observability`**: its `span-routes.test.ts` listed the example's procedures by hand and failed
+  everywhere else. Take the new one with
+  `update --refresh-seeded packages/api/src/observability/span-routes.test.ts`.
+
+### If you kept the worked example: a title of only spaces
+
+The mobile composer accepted a title made only of spaces, showed the note, and then took it back
+with an error the user could not act on. In `apps/mobile`:
+
+1. In `src/features/notes/useCreateNote.ts`, import `CreateNoteSchema` from `@app/notes/client` and
+   parse with it instead of `NewNoteInput`.
+2. Add `"@app/notes": "workspace:*"` to `package.json` and
+   `{ "path": "../../packages/verticals/notes" }` to `tsconfig.json`, and run `pnpm install`.
+
+If you never edited `useCreateNote.ts` and `tsconfig.json`, `update --refresh-seeded <file>` does
+those two. Add the `package.json` line by hand: the harness's copy is SDK 58's, and once you have
+moved to SDK 58 your own copy is an edited one, which `update` keeps.
+
+### Moving to Expo SDK 58
+
+Do this in its own pull request, with nothing else in it. It changes native code, so an
+over-the-air update cannot deliver it: it needs new builds, and a new `version`, because
+`runtimeVersion` follows it.
+
+**Before you start:** iOS 16.4 is the oldest version SDK 58 supports, and an iOS build needs Xcode
+26.4 or later. Read [Expo's SDK 58 release notes](https://expo.dev/changelog/sdk-58) for anything
+your own code uses, and
+[Expo Router's migration guide](https://docs.expo.dev/router/migrate/sdk-57-to-58/) if you have added
+screens. The template's own screens needed no change for it. Yours might: a tab shows only when the
+layout declares it, `initialRouteName`, `initialParams` and `redirect` are gone from layouts, and a
+native header on iOS 26 is transparent unless you say otherwise.
+
+1. **The catalog.** In `pnpm-workspace.yaml`, set the versions below. `expo install` cannot do it:
+   it writes to `package.json`, and here the catalog holds every version.
+
+   ```yaml
+   # overrides:
+     react-native-reanimated: 4.7.1
+     react-native-worklets: 0.13.3
+     '@react-native/metro-config': 0.88.2
+   # allowBuilds:
+     '@parcel/watcher': false
+   # catalog:
+     react: 19.3.0
+     react-dom: 19.3.0
+     '@types/react': ^19.3.4
+     '@types/react-dom': ^19.3.0
+     expo: 58.1.5
+     expo-constants: ~58.0.16
+     expo-crypto: ~58.0.9
+     expo-haptics: ~58.0.8
+     expo-linking: ~58.0.18
+     expo-localization: ~58.0.5
+     expo-router: 58.1.2
+     expo-secure-store: ~58.0.4
+     expo-splash-screen: ~58.0.16
+     expo-sqlite: ~58.0.20
+     expo-status-bar: ~58.0.6
+     expo-system-ui: ~58.0.7
+     expo-web-browser: ~58.1.0
+     babel-preset-expo: 58.0.32
+     jest-expo: 58.0.18
+     react-native: 0.88.2
+     '@react-native/jest-preset': 0.88.2
+     react-native-safe-area-context: ~5.11.1
+     react-native-screens: ~4.31.0
+     react-native-svg: 15.16.0
+     jest: ~30.5.2
+     '@types/jest': 30.0.0
+     '@testing-library/react-native': ~14.2.0
+     test-renderer: ~1.3.4          # replaces the react-test-renderer line
+   ```
+
+   An Expo package you added yourself moves to its own 58 line. `pnpm --filter mobile exec expo
+   install --check` names every one that is off.
+2. **`apps/mobile/package.json`.** Replace `"react-test-renderer": "catalog:"` with
+   `"test-renderer": "catalog:"`. Then run `pnpm install`.
+3. **The mobile tests.** From Testing Library 14 on, `render`, `renderRouter`, `renderHook`,
+   `rerender`, `unmount`, `fireEvent` and `act` return promises. Make each test `async` and `await`
+   every one of those calls. `pnpm lint` names each call you missed. If you have never edited a
+   mobile test file, `update --refresh-seeded <file>` takes the harness's converted copy.
+   With the worked example, the converted `notes-flow.test.tsx` and `useCreateNote.test.ts` also
+   test the fix in "If you kept the worked example: a title of only spaces" below, and fail until
+   you make it.
+4. **`tools/eol.json`.** Take the harness's copy, as above. With your own rows: delete `abab`,
+   `domexception` and `fontfaceobserver` and the React Native 0.86 exception, and set `glob` to
+   majors 7, 10 and 13 and `whatwg-encoding` to 3.
+5. **Check it.**
+
+   ```
+   pnpm validate
+   pnpm test:mobile
+   ```
+
+   Then make a development build for each platform and open the app. No gate in the chain compiles
+   native code.
+
 ## RECOVERY — when an `update` is interrupted or fails
 
 Every real `update` (0.9.0+) records the pre-update state of every path it

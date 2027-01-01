@@ -30,7 +30,8 @@
 //                         tools/interaction-budget.json and runs it — the flow asserts
 //                         the screen's self-measured `perf-pass` leaf marker, so the
 //                         assertion IS the interaction-budget verdict. After a pass it
-//                         prints the values the screen measured (2.0.4).
+//                         prints the values the screen measured (2.0.4). On an emulator
+//                         the dropped-frame count is reported, not enforced (2.1.0).
 //
 // Discipline carried from the source harness's lanes: per-flow hard timeout (a wedged
 // emulator must red the lane, never hang it), evidence on failure (Maestro debug
@@ -39,12 +40,11 @@
 // and anti-vacuity (an invocation that executed ZERO flows exits red; a lane
 // that ran nothing must never read as device coverage).
 // SOURCE: docs/harness/gates-catalog.md (CI-only lanes — the Maestro device lane) [corpus: harness/doctrine]
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import process from 'node:process'
-import { fail, MAX_BUFFER, ok, skipOrFail } from './lib/gate.mjs'
+import { fail, ok, skipOrFail } from './lib/gate.mjs'
 import {
   budgetsFromInteractionFile,
   buildPerfHarnessYaml,
@@ -53,6 +53,7 @@ import {
   summarizeHierarchy,
 } from './lib/maestro-flows.mjs'
 import { parseRoutes, readAppIdentity } from './lib/mobile-app-meta.mjs'
+import { deviceCommand, runTool } from './lib/spawn-tool.mjs'
 
 const GATE = 'e2e-device'
 const ROUTES_FILE = 'apps/mobile/src/routes.ts'
@@ -63,6 +64,13 @@ const TAIL_LINES = 60
 // Generous per-flow wall clock: emulator boots are already behind us, but a cold JS
 // bundle load on a shared 2-core runner is minutes, not seconds.
 const FLOW_TIMEOUT_MS = Number(process.env.HARNESS_FLOW_TIMEOUT_MS ?? '') || 8 * 60 * 1000
+// Every other call to the device is bounded too. A flow is killed because the emulator is
+// wedged, and the evidence is then asked of that same emulator: unbounded, the run hung there
+// and never printed its verdict.
+const DEVICE_CALL = /** @type {const} */ ({
+  timeout: Math.min(FLOW_TIMEOUT_MS, 3 * 60 * 1000),
+  killSignal: 'SIGKILL',
+})
 
 const args = process.argv.slice(2)
 const valueOf = (name) => {
@@ -77,26 +85,13 @@ const flowEnv = args.flatMap((arg, at) =>
   arg === '--env' && at + 1 < args.length ? [args[at + 1]] : [],
 )
 
-// Every external tool runs through a SHELL command string (never bare spawnSync of a
-// name): maestro and the test suite's stub tools are .cmd shims on Windows, which only
-// a shell resolves — the exact portability lesson check-e2e.mjs carries for pnpm.
-const quoted = (s) => JSON.stringify(String(s))
-function sh(command, opts = {}) {
-  return spawnSync(command, {
-    shell: true,
-    encoding: 'utf8',
-    maxBuffer: MAX_BUFFER,
-    ...opts,
-  })
-}
-
 // Maestro is a CI-lane toolchain: absent locally -> loud skip; absent in CI -> the
 // lane is broken and must fail, not skip-green (the same asymmetry every gate keeps).
 function resolveMaestro() {
-  const probe = sh('maestro --version')
+  const probe = runTool('maestro', ['--version'])
   if (probe.error === undefined && probe.status === 0) return 'maestro'
   const home = join(homedir(), '.maestro', 'bin', 'maestro')
-  if (existsSync(home)) return quoted(home)
+  if (existsSync(home)) return home
   skipOrFail(GATE, 'maestro CLI not found (PATH or ~/.maestro/bin) — the device lane cannot run')
   return '' // unreachable: skipOrFail exits
 }
@@ -114,11 +109,18 @@ function describeScreen(flowFile, { ids, texts }) {
 }
 
 /** Best-effort failure evidence: screenshot + logcat tail + view hierarchy into the artifact dir. */
-function captureEvidence(name, flowFile) {
+function captureEvidence(maestroBin, name, flowFile) {
   let tree = ''
   try {
-    sh(`adb exec-out screencap -p > ${quoted(join(outDir, `${name}-failure.png`))}`)
-    const log = sh('adb logcat -d -t 400')
+    // latin1 maps each byte to one character and back, so the image survives as a string.
+    const shot = runTool('adb', ['exec-out', 'screencap', '-p'], {
+      encoding: 'latin1',
+      ...DEVICE_CALL,
+    })
+    if (shot.status === 0) {
+      writeFileSync(join(outDir, `${name}-failure.png`), shot.stdout, 'latin1')
+    }
+    const log = runTool('adb', ['logcat', '-d', '-t', '400'], DEVICE_CALL)
     if (log.status === 0) {
       writeFileSync(join(outDir, `${name}-logcat.txt`), log.stdout ?? '')
     }
@@ -126,7 +128,7 @@ function captureEvidence(name, flowFile) {
     // mis-labeled" — the one question a black screenshot cannot (learned from
     // the first mutation-journey red, where the screenshot was black but the
     // tree showed the tab bar mounted).
-    const hierarchy = sh('maestro hierarchy')
+    const hierarchy = runTool(maestroBin, ['hierarchy'], DEVICE_CALL)
     if (hierarchy.status === 0) {
       tree = hierarchy.stdout ?? ''
       writeFileSync(join(outDir, `${name}-hierarchy.txt`), tree)
@@ -145,15 +147,10 @@ function captureEvidence(name, flowFile) {
 // ProbeMeasurements keys in apps/mobile/src/lib/perf-probes.ts), which the catalog never
 // translates, so the line is found in any locale.
 const PERF_VALUE = /\b(?:tabSwitchMs|actionsOpenMs|droppedFrames)\b/
-// The flow has already passed, so a wedged `maestro hierarchy` must not hang the lane.
-const HIERARCHY_TIMEOUT_MS = 2 * 60 * 1000
 
 /** The ids and text on screen now; empty lists when `maestro hierarchy` printed no JSON. */
 function readScreen(maestroBin) {
-  const tree = sh(`${maestroBin} hierarchy`, {
-    timeout: HIERARCHY_TIMEOUT_MS,
-    killSignal: 'SIGKILL',
-  })
+  const tree = runTool(maestroBin, ['hierarchy'], DEVICE_CALL)
   return summarizeHierarchy(tree.status === 0 ? (tree.stdout ?? '') : '')
 }
 
@@ -175,12 +172,39 @@ function describePerfValues(flowFile, { ids, texts }) {
   return `${head} ${values.map((text) => JSON.stringify(text)).join(' · ')}`
 }
 
+// The dropped-frame count is enforced on a physical device and only REPORTED on an emulator
+// (2.1.0, #322). On a shared CI runner it says how busy the runner was: 2 to 17 on unchanged
+// trees, against a cap of 12, so the lane was red on nights when nothing about scrolling had
+// changed. The two latencies keep their caps everywhere; they have the headroom.
+//
+// The screen judges by the caps in its link, so an emulator's link carries one no count
+// reaches, and the run stays fail-closed: a frame probe that never ran still measures NaN,
+// which is over any cap. adb names an emulator `emulator-<port>`, and anything else, a serial
+// it would not give included, is judged as a device.
+// SOURCE: https://developer.android.com/tools/adb (Query for devices: the serial number)
+const UNREACHABLE_FRAME_CAP = 1_000_000
+const onEmulator = () =>
+  (runTool('adb', ['get-serialno'], DEVICE_CALL).stdout ?? '').trim().startsWith('emulator-')
+
+/** The line an emulator run prints when the count it was not failed for is over the file's cap. */
+function noteDroppedFrames({ texts }, cap) {
+  const shown = texts.find((text) => text.startsWith('droppedFrames'))
+  // A whole number, with its thousands grouped the way the device's locale does it: 1,031.
+  const digits = /\d[\d.,\s]*/.exec(shown ?? '')?.[0].replace(/\D/g, '')
+  const count = Number(digits ?? Number.NaN)
+  if (!(count > cap)) return
+  console.log(
+    `${GATE}: NOTE — ${String(count)} dropped frames in the median window; listScrollFrameDropMax is ${String(cap)}. Reported, not enforced on an emulator: run the phase on a physical device to judge it`,
+  )
+}
+
 function runFlow(maestroBin, flowFile) {
   const name = basename(flowFile).replace(/\.ya?ml$/, '')
   console.log(`${GATE}: running ${flowFile}`)
-  const envArgs = flowEnv.map((pair) => `-e ${quoted(pair)}`).join(' ')
-  const res = sh(
-    `${maestroBin} test ${envArgs}${envArgs === '' ? '' : ' '}--debug-output ${quoted(join(outDir, name))} ${quoted(flowFile)}`,
+  const envArgs = flowEnv.flatMap((pair) => ['-e', pair])
+  const res = runTool(
+    maestroBin,
+    ['test', ...envArgs, '--debug-output', join(outDir, name), flowFile],
     { timeout: FLOW_TIMEOUT_MS, killSignal: 'SIGKILL' },
   )
   const out = `${res.stdout ?? ''}${res.stderr ?? ''}`
@@ -190,7 +214,7 @@ function runFlow(maestroBin, flowFile) {
     /** @type {NodeJS.ErrnoException} */ (res.error).code === 'ETIMEDOUT'
   ) {
     console.error(tail)
-    captureEvidence(name, flowFile)
+    captureEvidence(maestroBin, name, flowFile)
     fail(
       GATE,
       `${flowFile} KILLED after ${String(Math.round(FLOW_TIMEOUT_MS / 60000))} minutes — a wedged flow must red the lane, never hang it (evidence in ${outDir}/)`,
@@ -198,7 +222,7 @@ function runFlow(maestroBin, flowFile) {
   }
   if (res.status !== 0) {
     console.error(tail)
-    captureEvidence(name, flowFile)
+    captureEvidence(maestroBin, name, flowFile)
     fail(
       GATE,
       `${flowFile} FAILED (exit ${String(res.status)}) — last ${String(TAIL_LINES)} lines above; Maestro debug output, screenshot and logcat tail in ${outDir}/`,
@@ -262,8 +286,10 @@ if (phase === 'flows') {
   } catch (e) {
     fail(GATE, e instanceof Error ? e.message : String(e))
   }
+  const emulator = onEmulator()
+  const enforced = emulator ? { ...budgets, frameDropMax: UNREACHABLE_FRAME_CAP } : budgets
   const journeyFile = join(outDir, 'perf-harness.yaml')
-  writeFileSync(journeyFile, buildPerfHarnessYaml(identity, budgets))
+  writeFileSync(journeyFile, buildPerfHarnessYaml(identity, enforced))
   // COLD-START by construction: force-stop first, so the deep link always takes
   // the initial-URL path into a FRESH process that fetches the current bundle
   // and measures exactly once. A warm delivery re-lands on an already-mounted
@@ -272,7 +298,8 @@ if (phase === 'flows') {
   // stalled run's exact perf-fail metrics because nothing had remounted the
   // screen; whether a dev-client reload re-measures depends on HMR push
   // semantics this runner must not depend on.
-  const stop = sh(`adb shell am force-stop ${quoted(identity.appId)}`)
+  const forceStop = deviceCommand(['am', 'force-stop'], identity.appId)
+  const stop = runTool('adb', ['shell', forceStop], DEVICE_CALL)
   if (stop.status !== 0) {
     fail(
       GATE,
@@ -282,11 +309,12 @@ if (phase === 'flows') {
   // The runner delivers the deep link itself: this is the one link with a query
   // string, and Maestro's openLink passes the URL through the device shell
   // unquoted — it splits at the first '&' and the intent never fires (proven
-  // live: openLink reported COMPLETED while the hierarchy showed Home). The
-  // inner single quotes survive `adb shell` onto the device shell, so the full
-  // data string reaches `am start`.
-  const url = perfHarnessUrl(identity, budgets)
-  const nav = sh(`adb shell "am start -W -a android.intent.action.VIEW -d '${url}'"`)
+  // live: openLink reported COMPLETED while the hierarchy showed Home).
+  // deviceCommand quotes it for that shell, so the full data string reaches
+  // `am start`.
+  const url = perfHarnessUrl(identity, enforced)
+  const view = ['am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d']
+  const nav = runTool('adb', ['shell', deviceCommand(view, url)], DEVICE_CALL)
   if (nav.status !== 0) {
     fail(
       GATE,
@@ -294,7 +322,9 @@ if (phase === 'flows') {
     )
   }
   runFlow(maestroBin, journeyFile)
-  console.log(describePerfValues(journeyFile, readScreen(maestroBin)))
+  const screen = readScreen(maestroBin)
+  console.log(describePerfValues(journeyFile, screen))
+  if (emulator) noteDroppedFrames(screen, budgets.frameDropMax)
   executed = 1
 } else {
   fail(

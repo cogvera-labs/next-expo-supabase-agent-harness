@@ -89,7 +89,7 @@
 // thing this release has learned repeatedly is that two copies of a list drift.
 // SOURCE: design/CONTROL-PLANE-FACTS.md (the observed SubagentStop payload)
 // SOURCE: docs/harness/README.md (hooks are the enforcement; memory files are advisory)
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { changedFiles } from '../../tools/lib/git-diff.mjs'
@@ -112,7 +112,7 @@ import * as hookio from './lib/hookio.mjs'
 import * as roster from '../../tools/lib/agent-roster.mjs'
 import { TURN_LOG, recordTurnOutcome } from './lib/turn-outcomes.mjs'
 
-export const HARNESS_HOOK_VERSION = '2.0.15'
+export const HARNESS_HOOK_VERSION = '2.1.0'
 
 const AGENTS_DIR = '.claude/agents'
 const LEDGER = '.harness/reviewer-ledger.jsonl'
@@ -433,4 +433,14 @@ const record = {
 mkdirSync(dirname(LEDGER), { recursive: true })
 // The round (1.1.0, #71). Past the budget this still exits 0: the Stop step judges it.
 appendFileSync(LEDGER, `${JSON.stringify({ ...record, ...roundsOf(record) })}\n`)
+// The list this reviewer was dispatched with is spent (2.1.0, #151). A bounced reviewer never
+// reaches this line, so it keeps the list for its next try.
+try {
+  rmSync(join(process.env.CLAUDE_PROJECT_DIR ?? '.', '.harness/review', agentType), {
+    recursive: true,
+    force: true,
+  })
+} catch {
+  // pretool-review-files.mjs deletes it again before the next dispatch
+}
 process.exit(0)

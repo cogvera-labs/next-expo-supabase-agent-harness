@@ -71,7 +71,10 @@ the first run):
    so "you may not see it" and "it does not exist" arrive identically and BOTH map
    to `notFound` — reporting a denial turns every id into an existence oracle. This
    read/write asymmetry lives in `data/errors.ts` (`mapPostgrestFailure` +
-   `missingNote`); reuse it, never re-derive it.
+   `missingNote`); reuse it, never re-derive it. The SQLSTATE table itself is
+   `mapPostgresError` from `@app/supabase/errors`, the one value import of that
+   package a vertical may make: wrap it for the codes your operation reads
+   differently, and never copy it.
 5. **Return DTOs, never rows.** Parse ONCE at the row boundary and rename
    (`data/rows.ts`): no `select('*')` — name an explicit column projection so an
    internal column added later cannot silently grow the wire payload past its
@@ -103,11 +106,11 @@ the first run):
    what the vertical's `./client` barrel carries, so its census reason is a
    `{{SECURITY_OWNERS}}` security-census decision. The census entry itself is not a
    Class-A opt-in: every vertical needs one, Class-B included, because the anatomy law
-   requires the `./client` key. `tools/exports-walls.json` is harness-OWNED and
-   hash-pinned, so you never write it (the write guard denies the edit). List the
-   `{package, reason}` entry in your report as a human step: a human adds it under that
-   review and re-records the file's sha256 in `.harness/manifest.json` in the same
-   reviewed commit.
+   requires the `./client` key. The entry goes in the project census,
+   `tools/exports-walls.project.json`, never the harness-owned `tools/exports-walls.json`,
+   and you never write either (the write guard denies the edit). List the
+   `{package, reason}` entry in your report as a human step: it is staged as a proposal under
+   `harness-proposals/`, and a human applies it under that review with `apply-proposal`.
 9. **Routers are three lines.** A procedure picks a rung of the ladder
    (`publicProcedure` → `authedProcedure` → `orgProcedure`), names an input
    schema, and hands the call to `@app/<x>` (`routers/notes.ts` is the shape).

@@ -31,6 +31,10 @@
       "restore": true
     },
     {
+      "file": "apps/mobile/package.json",
+      "jsonPointer": "/dependencies/@app~1notes"
+    },
+    {
       "file": "apps/web/package.json",
       "jsonPointer": "/dependencies/@app~1notes"
     },
@@ -258,10 +262,6 @@
     {
       "file": "tools/mutation-baseline.json",
       "jsonPointer": "/survivors/78"
-    },
-    {
-      "file": "tools/mutation-baseline.json",
-      "jsonPointer": "/survivors/79"
     },
     {
       "file": "tools/perf-budget.json",

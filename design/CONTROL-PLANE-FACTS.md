@@ -740,6 +740,31 @@ model to write a file and then quote any context a hook had added to the tool re
 show the note to the user; the hook does not rely on the user seeing it, since the gate
 prints the same finding as an ADVISORY line.
 
+## Fact 19 — a PreToolUse hook on `Agent` finishes before the subagent starts: observed in print mode
+
+Probed 2026-12-31 at Claude Code 2.1.355, macOS, print mode, `--setting-sources project,local`,
+in a scratch project whose only hooks were the probe's. Issue #151 asks for it: the reviewer's
+change list (`template/base/.claude/hooks/pretool-review-files.mjs`) is only useful if it is on
+disk at the subagent's first Read.
+
+**The method.** A PreToolUse entry with matcher `Agent` waited 1.5 seconds, wrote a random value
+to a file, and logged it. The subagent held `Read, Grep, Glob` and was told to read that file
+first. Hooks on SubagentStart and on the subagent's own Read logged what the file held at each
+moment. The session dispatched the same agent type twice, one after the other.
+
+**What was observed, both times.**
+1. The PreToolUse payload has `tool_name: "Agent"` and `tool_input.subagent_type`, the agent's
+   name. `tool_input` also held `description`, `prompt` and `run_in_background`.
+2. SubagentStart fired about 40 ms after the hook had finished, so the delay held the dispatch.
+3. The file held that dispatch's value at SubagentStart and at the subagent's Read, and the
+   subagent's transcript shows the same value as the result of its Read.
+
+**Not observed:** the interactive terminal, the VS Code extension and the desktop app; two
+dispatches at the same moment; a subagent with `isolation: worktree`, whose working directory
+is another checkout and holds no list. In each of these a missing list sends the reviewer to
+the files its prompt names, so a different answer costs the list and nothing else.
+SOURCE: https://code.claude.com/docs/en/hooks (PreToolUse runs before the tool call)
+
 ## Fact 5 — no CI lane in this repository spawns Claude at all
 
 Searched `.github/workflows/` and `template/base/github/workflows/` for `claude -p`,

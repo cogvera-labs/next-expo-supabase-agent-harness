@@ -55,6 +55,16 @@
           }
         ],
         "matcher": "mcp__.*"
+      },
+      {
+        "hooks": [
+          {
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pretool-review-files.mjs\"",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "Agent"
       }
     ],
     "SessionStart": [

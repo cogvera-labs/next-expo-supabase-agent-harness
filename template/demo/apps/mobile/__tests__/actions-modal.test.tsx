@@ -41,7 +41,7 @@ const RECENTS_KEY = 'actions.recents'
 async function pressFirst(testId: string): Promise<void> {
   const [first] = await screen.findAllByTestId(testId)
   if (first === undefined) throw new Error(`no element with testID ${testId}`)
-  fireEvent.press(first)
+  await fireEvent.press(first)
 }
 
 const emptyPage = () => ({ ok: true as const, data: { items: [], nextCursor: null } })
@@ -70,7 +70,7 @@ function optionTitles(): readonly string[] {
 describe('actions modal sections + ranking', () => {
   it('renders group headers and commands in registration order on the empty query', async () => {
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
     await screen.findByTestId('actions-screen')
 
     expect(screen.getByText(en['actions.group.navigation'])).toBeTruthy()
@@ -88,8 +88,8 @@ describe('actions modal sections + ranking', () => {
 
   it('re-ranks as the user types — pinned in fuzzyScore.test.ts: boundary hits beat scattered', async () => {
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
-    fireEvent.changeText(await screen.findByTestId('actions-search'), 'tm')
+    await renderRouter('./app', { initialUrl: '/actions' })
+    await fireEvent.changeText(await screen.findByTestId('actions-search'), 'tm')
 
     expect(optionTitles()).toEqual([en['command.goMatrix'], en['command.goHome']])
     // Groups with no surviving member disappear.
@@ -98,8 +98,8 @@ describe('actions modal sections + ranking', () => {
 
   it('shows the empty state when nothing matches — the route manifest testID lands here', async () => {
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
-    fireEvent.changeText(await screen.findByTestId('actions-search'), 'zzzz')
+    await renderRouter('./app', { initialUrl: '/actions' })
+    await fireEvent.changeText(await screen.findByTestId('actions-search'), 'zzzz')
 
     expect(await screen.findByTestId('actions-empty')).toBeTruthy()
     expect(screen.queryAllByTestId(/^action-/)).toHaveLength(0)
@@ -110,7 +110,7 @@ describe('actions modal recents', () => {
   it('pins a Recents section first on the empty query, duplicating the command in its home group', async () => {
     kvBacking.set(RECENTS_KEY, JSON.stringify(['session.signOut']))
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
     await screen.findByTestId('actions-screen')
 
     expect(screen.getByText(en['actions.group.recents'])).toBeTruthy()
@@ -123,18 +123,18 @@ describe('actions modal recents', () => {
   it('replaces Recents with ranked results as soon as the user types', async () => {
     kvBacking.set(RECENTS_KEY, JSON.stringify(['session.signOut']))
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
-    fireEvent.changeText(await screen.findByTestId('actions-search'), 'go')
+    await renderRouter('./app', { initialUrl: '/actions' })
+    await fireEvent.changeText(await screen.findByTestId('actions-search'), 'go')
 
     expect(screen.queryByText(en['actions.group.recents'])).toBeNull()
-    fireEvent.changeText(screen.getByTestId('actions-search'), '')
+    await fireEvent.changeText(screen.getByTestId('actions-search'), '')
     expect(await screen.findByText(en['actions.group.recents'])).toBeTruthy()
   })
 
   it('filters recents ids whose command no longer exists (stale build) without dropping storage', async () => {
     kvBacking.set(RECENTS_KEY, JSON.stringify(['ghost.command', 'nav.home']))
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
     await screen.findByText(en['actions.group.recents'])
 
     // Only the live command surfaces; the ghost id stays in storage untouched.
@@ -145,7 +145,7 @@ describe('actions modal recents', () => {
   it('running a command records it at the front of the persisted recents', async () => {
     kvBacking.set(RECENTS_KEY, JSON.stringify(['nav.home']))
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
 
     await pressFirst('action-nav.matrix')
 
@@ -157,7 +157,7 @@ describe('actions modal recents', () => {
   it('survives a corrupt recents payload without a Recents section', async () => {
     kvBacking.set(RECENTS_KEY, '[[[corrupt')
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
     await screen.findByTestId('actions-screen')
 
     expect(screen.queryByText(en['actions.group.recents'])).toBeNull()
@@ -167,7 +167,7 @@ describe('actions modal recents', () => {
 describe('actions modal commands', () => {
   it('a navigation command closes the modal and lands on its target screen', async () => {
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
 
     await pressFirst('action-nav.matrix')
 
@@ -176,7 +176,7 @@ describe('actions modal commands', () => {
 
   it('create-note lands on Home with the composer focused', async () => {
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
 
     await pressFirst('action-notes.create')
 
@@ -187,7 +187,7 @@ describe('actions modal commands', () => {
 
   it('sign-out drops the session and returns to the sign-in screen', async () => {
     installAppNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
 
     await pressFirst('action-session.signOut')
 
@@ -221,7 +221,7 @@ describe('actions modal account deletion (Apple 5.1.1(v))', () => {
   it('the command asks for native confirmation first — cancel sends NOTHING', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
     installDeletionNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
 
     await pressFirst('action-session.deleteAccount')
 
@@ -238,7 +238,7 @@ describe('actions modal account deletion (Apple 5.1.1(v))', () => {
   it('confirm deletes on the server, drops the session, and lands on sign-in', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
     installDeletionNetwork()
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
 
     await pressFirst('action-session.deleteAccount')
     const buttons = (alert.mock.calls.at(-1)?.[2] ?? []) as readonly AlertButton[]
@@ -256,7 +256,7 @@ describe('actions modal account deletion (Apple 5.1.1(v))', () => {
   it('a failed server deletion keeps the session and surfaces the error toast', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
     installDeletionNetwork('deletion exploded')
-    renderRouter('./app', { initialUrl: '/actions' })
+    await renderRouter('./app', { initialUrl: '/actions' })
 
     await pressFirst('action-session.deleteAccount')
     const buttons = (alert.mock.calls.at(-1)?.[2] ?? []) as readonly AlertButton[]

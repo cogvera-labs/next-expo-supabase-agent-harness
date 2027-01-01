@@ -49,7 +49,7 @@ const KEPT = {
  * @typedef {{ title: string, written: string[], skipped: string[], conflicts: Array<{ path: string, detail: string }>,
  *             drift: Array<{ path: string, pending: string }>, notes: string[], removed: string[] }} EjectReport
  * @typedef {{ targetDir: string, answers: Record<string, unknown>, dryRun: boolean, report: EjectReport,
- *             files: Record<string, FileRecord>, defaults: Map<string, { sourcePath: string }>,
+ *             files: Record<string, FileRecord>, defaults: Map<string, { sourcePath: string }>, packages: string[],
  *             releasedDemo: Record<string, Record<string, Array<{ sha256: string, sites?: Array<[number, string]> }>>>,
  *             provenance: { isFork: (ip: string, recordedSha: string, current: Buffer) => boolean, close: () => void },
  *             rows: Array<{ file: string, jsonPointer?: string, rowKey?: string, restore?: boolean }>,
@@ -71,6 +71,28 @@ function refusalOf(manifest) {
     return 'this install has no demo: it was created without --with-demo, so there is nothing to eject'
   }
   return 'this install records no demo choice: it was created before 2.0.0, when the worked example was part of every scaffold and its rails were written into the spine migrations, so it cannot be removed file by file. docs/runbooks/harness-upgrade.md (2.0.0) says how to remove it by hand.'
+}
+
+/**
+ * The registers eject edits row by row that are not valid JSON, each with its parse error.
+ * Asked before the first deletion: a run that stopped at one of them had already deleted
+ * files and recorded nothing, and a second run could not finish the job.
+ *
+ * @param {string} targetDir @param {Ctx['rows']} rows
+ * @returns {string[]}
+ */
+function unreadableRegisters(targetDir, rows) {
+  const registers = new Set(rows.filter((r) => r.jsonPointer !== undefined).map((r) => r.file))
+  return [...registers].flatMap((ip) => {
+    const dest = join(targetDir, ip)
+    if (!existsSync(dest)) return []
+    try {
+      JSON.parse(readFileSync(dest, 'utf8'))
+      return []
+    } catch (e) {
+      return [`${ip}: ${/** @type {Error} */ (e).message}`]
+    }
+  })
 }
 
 /**
@@ -143,6 +165,37 @@ function trimOrPark(ctx, ip, current, shipped, restored) {
 }
 
 /**
+ * The demo's workspace packages, by directory and by name: what a file eject keeps could
+ * still point at once they are gone.
+ *
+ * @param {Pick<Ctx, 'defaults' | 'answers'>} ctx
+ * @returns {string[]}
+ */
+function demoPackages({ defaults, answers }) {
+  return walkDemo()
+    .filter((e) => /^packages\/.+\/package\.json$/.test(e.installPath) && !defaults.has(e.installPath))
+    .flatMap((e) => [dirname(e.installPath), JSON.parse(String(renderEntry(e, answers))).name])
+}
+
+/**
+ * Whether a shared file that is not the demo's holds nothing of it (2.1.0, #145). The demo can
+ * gain its own copy of a file in a later release; an install from before that has the default
+ * there, and `update` keeps it, so there is nothing to take back, whatever the project has
+ * changed in it since. Two things say so: some released demo has no copy of the file, and the
+ * file names no package eject deletes. A row added by hand, as the runbook asks, fails the
+ * second. A file every released demo replaced is always judged: it can use the demo's code
+ * without naming a package.
+ *
+ * @param {Ctx} ctx @param {string} ip @param {Buffer} current
+ */
+function cameFromDefault(ctx, ip, current) {
+  const text = current.toString('utf8')
+  // A release before 2.0.0 shipped no demo: its table is empty and says nothing about a file.
+  const demos = Object.values(ctx.releasedDemo).filter((table) => Object.keys(table).length > 0)
+  return demos.some((table) => table[ip] === undefined) && !ctx.packages.some((name) => text.includes(name))
+}
+
+/**
  * One demo entry: delete it, restore the default over it, trim its rows, or keep it.
  *
  * @param {Ctx} ctx @param {{ installPath: string, sourcePath: string }} entry
@@ -165,7 +218,7 @@ function ejectEntry(ctx, entry) {
   }
   const restored = bytes(renderEntry(fallback, ctx.answers))
   if (verdict === 'demo') writeShared(ctx, ip, restored)
-  else trimOrPark(ctx, ip, current, bytes(renderEntry(entry, ctx.answers)), restored)
+  else if (!cameFromDefault(ctx, ip, current)) trimOrPark(ctx, ip, current, bytes(renderEntry(entry, ctx.answers)), restored)
 }
 
 /**
@@ -239,9 +292,15 @@ export async function eject(opts, { releasedShas = readReleasedShas(), releasedD
     console.error(`error: ${refusal}`)
     return 1
   }
+  const unreadable = unreadableRegisters(targetDir, index.rows)
+  if (unreadable.length > 0) {
+    console.error(`error: eject takes the demo's rows out of these files, and they are not valid JSON. Nothing was changed: correct them and run it again.\n  ${unreadable.join('\n  ')}`)
+    return 1
+  }
   const answers = { DESIGN_TOKENS: 'default', ...(manifest.answers ?? {}) }
   /** @type {EjectReport} */
   const report = { title: 'harness eject', written: [], skipped: [], conflicts: [], drift: [], notes: [], removed: [] }
+  const defaults = new Map([...walkTemplate('base'), ...walkStack(answers)].map((e) => [e.installPath, e]))
   /** @type {Ctx} */
   const ctx = {
     targetDir,
@@ -249,7 +308,8 @@ export async function eject(opts, { releasedShas = readReleasedShas(), releasedD
     dryRun: opts.dryRun === true,
     report,
     files: { ...manifest.files },
-    defaults: new Map([...walkTemplate('base'), ...walkStack(answers)].map((e) => [e.installPath, e])),
+    defaults,
+    packages: demoPackages({ defaults, answers }),
     releasedDemo,
     provenance: createProvenance({ tables: releasedShas, manifest, report }),
     rows: index.rows,

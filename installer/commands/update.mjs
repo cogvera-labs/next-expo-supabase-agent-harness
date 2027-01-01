@@ -112,14 +112,15 @@ function notePackageJsonDrift({ targetDir, incoming, report }) {
 // ratchet, the same reason as resolveConflict above.
 /**
  * @param {{ targetDir: string, manifest: { harnessVersion: string, files?: Record<string, unknown> },
- *           plan: Array<{ installPath: string }>, report: { notes: string[] }, dryRun: boolean }} args
+ *           plan: Array<{ installPath: string }>, entries: any[], report: { notes: string[] }, dryRun: boolean }} args
  */
-function recordRollbackPoint({ targetDir, manifest, plan, report, dryRun }) {
+function recordRollbackPoint({ targetDir, manifest, plan, entries, report, dryRun }) {
   if (!dryRun) {
     writeRollbackSnapshot({
       targetDir,
       manifest,
       plan,
+      entries,
       from: manifest.harnessVersion,
       to: installerVersion(),
     })
@@ -370,7 +371,9 @@ export async function update(
   const plan = planned.map((e) => ({ ...e, content: renderEntry(e, answers) }))
   const sweep = parkingUnwiredHooks({ provenance, targetDir, manifest, plan, releasedShas, force: opts.force, report })
 
-  recordRollbackPoint({ targetDir, manifest, plan, report, dryRun: opts.dryRun })
+  const pendingVersions = versionsBetween(migrations, manifest.harnessVersion, installerVersion())
+  const migrationEntries = pendingVersions.map((v) => migrations[v])
+  recordRollbackPoint({ targetDir, manifest, plan, entries: migrationEntries, report, dryRun: opts.dryRun })
   // Same closure as init: an enabled module's workspace package must be in the root
   // solution file. `tsconfig.json` is an OWNED file, so update rewrites it from the
   // template on every run — without this the reference would be planted at init and
@@ -381,8 +384,6 @@ export async function update(
   // Version migrations FIRST: removals/renames prune stale files before the
   // plan loop writes the current tree, and gate promotions must reach the
   // consumer's harness.config.mjs (the Stop hook), not only CI's --min-floor.
-  const pendingVersions = versionsBetween(migrations, manifest.harnessVersion, installerVersion())
-  const migrationEntries = pendingVersions.map((v) => migrations[v])
   // The paths a `removed` or `renamed` record deleted (on a dry run, would have): the plan
   // loop reads each as absent, so a dry run reports the re-plant the real run performs.
   let migratedAway = new Set()

@@ -21,6 +21,9 @@ import { useEffect, useRef, useState } from 'react'
 //                   list-scroll stall class). A median, like the two latencies: one window
 //                   is ~0.5s, and a single host stall on a shared emulator (one 300ms delta
 //                   counts 16 frames) decided the verdict when it was the only sample.
+//                   Even so an emulator that renders in software drops frames for the host's
+//                   reasons, so the device lane reports the count there and holds a physical
+//                   device to it (tools/check-e2e-device.mjs).
 // Wall clock on an emulator is a STEP-FUNCTION detector, never a drift ratchet — same
 // doctrine as the startup budgets (tools/startup-budget.json).
 // SOURCE: RAIL interaction-latency model — respond within ~100ms, animate at frame budget

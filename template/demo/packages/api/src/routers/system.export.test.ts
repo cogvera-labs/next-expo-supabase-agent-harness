@@ -526,7 +526,7 @@ describe('the store-failure taxonomy for the export’s own reads (mutation kill
       ok: false,
       error: appError.rlsDenied({
         relation: 'notes',
-        message: 'a row-security policy refused the export',
+        message: 'a row-security policy refused the write',
       }),
     })
   })

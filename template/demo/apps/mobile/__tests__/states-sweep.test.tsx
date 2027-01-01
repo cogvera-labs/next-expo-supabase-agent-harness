@@ -64,7 +64,7 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
   (_id, route) => {
     it(`held query renders ${route.states.loading} as a progressbar skeleton, never prose`, async () => {
       installFor('held')
-      renderRouter('./app', { initialUrl: route.path })
+      await renderRouter('./app', { initialUrl: route.path })
       const loading = await screen.findByTestId(route.states.loading)
       // The loading surface is a Skeleton/Spinner (announced progressbar with the
       // catalog's loading copy) — a bare "Loading…" text line reds here.
@@ -74,13 +74,13 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
 
     it(`zero items render ${route.states.empty}`, async () => {
       installFor('empty')
-      renderRouter('./app', { initialUrl: route.path })
+      await renderRouter('./app', { initialUrl: route.path })
       expect(await screen.findByTestId(route.states.empty)).toBeTruthy()
     })
 
     it(`a failure envelope renders ${route.states.error} CONTAINING a retry that recovers`, async () => {
       installFor('error')
-      renderRouter('./app', { initialUrl: route.path })
+      await renderRouter('./app', { initialUrl: route.path })
       const surface = await screen.findByTestId(route.states.error)
       expect(surface).toBeTruthy()
       // The manifest contract: the error surface CONTAINS the retry affordance,
@@ -88,7 +88,7 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
       // so recovery is observable).
       uninstallMockServer()
       installFor('empty')
-      fireEvent.press(screen.getByRole('button', { name: en['common.retry'] }))
+      await fireEvent.press(screen.getByRole('button', { name: en['common.retry'] }))
       expect(await screen.findByTestId(route.states.empty)).toBeTruthy()
     })
   },
@@ -97,8 +97,8 @@ describe.each(NETWORK_ROUTES.map((route) => [route.id, route] as const))(
 describe('route actions canonical states', () => {
   it(`a no-match query renders ${ACTIONS.states.empty} (loading/error are honestly unreachable)`, async () => {
     installFor('empty')
-    renderRouter('./app', { initialUrl: ACTIONS.path })
-    fireEvent.changeText(await screen.findByTestId('actions-search'), 'zzzz no such action')
+    await renderRouter('./app', { initialUrl: ACTIONS.path })
+    await fireEvent.changeText(await screen.findByTestId('actions-search'), 'zzzz no such action')
     expect(await screen.findByTestId(ACTIONS.states.empty)).toBeTruthy()
   })
 })

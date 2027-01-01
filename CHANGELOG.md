@@ -47,6 +47,156 @@ holds it:
 | [0.1.1](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#011--2026-07-19) | 2026-07-19 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 | [0.1.0](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md#010--2026-07-18) | 2026-07-18 | [docs/changelog/0.x.md](https://github.com/cogvera-labs/next-expo-supabase-agent-harness/blob/main/docs/changelog/0.x.md) |
 
+## [2.1.0] — 2026-12-31
+
+**The template moves to Expo SDK 58**, with React Native 0.88, React 19.3 and jest 30. An existing
+project stays on the SDK it has until you move it: `update` changes no pin, no app file and no
+test, and the runbook's 2.1.0 section has the steps.
+
+**Upgrade reds**, each with its remedy in docs/runbooks/harness-upgrade.md:
+- `reviewer-verdicts`, in the Stop chain, on a project whose `baseVersion` is below 1.1.0. The
+  three reviewer rules 1.1.0 introduced as notes are enforced from this release.
+
+Three gates print a note until 2.2.0, and then fail: `version-sync` on a `tools/eol.json` that
+still holds an entry dated 2.1.0, `contracts` on a `tsconfig.json` that does not reference a
+`packages/*/*` package it depends on, and `boundaries` on an export of your own `packages/shared/*`
+that fewer than two workspaces import. `scripts/lib/ramp-sites.mjs` `VINTAGES` grows by `2.0.15`.
+
+### Changed
+
+- **Expo SDK 58.** `expo` 58.1.5, `react-native` 0.88.2, `react` and `react-dom` 19.3.0 for both
+  apps, and every `expo-*` package on its 58 line. Android compiles against API 37 and still
+  targets 36. iOS needs 16.4 or later, and Xcode 26.4 or later to build.
+- **The mobile tests run on jest 30 and Testing Library 14.** `render`, `renderRouter`,
+  `renderHook`, `fireEvent` and `act` return promises there, so every mobile test awaits them, and
+  `test-renderer` replaces `react-test-renderer`. The `perf-budget` gate measures through whichever
+  of the two an app declares.
+- **`tools/eol.json` can say which tree an entry is for.** SDK 57 with jest 29 and SDK 58 with jest
+  30 resolve different deprecated packages, and the harness's copy of the register reaches projects
+  on both. A row or an exception may carry `appliesWhen: { package, majors }`, judged against the
+  lockfile. Where it does not apply it accepts nothing. A register without the field is judged as
+  before.
+- **A vertical may import the platform's error table** (#159). `boundaries` refused every value
+  import of `@app/supabase` from a vertical, so the SQLSTATE-to-`AppError` table could only be
+  copied. Exactly `@app/supabase/errors` is now allowed, while the package exports it from
+  `src/errors.ts` and that file imports nothing but `@app/errors`. Every other path into the
+  package still fails, and a failure on this one says which condition broke. The gate reads the
+  file as text and does not resolve modules.
+- **`contracts` compares every workspace package** (#158). Its project-reference check stopped at
+  `packages/*`, so the platform packages and the verticals were never compared. It now covers
+  `packages/*/*`, and `apps/web` references the three packages it was missing: `env`,
+  `observability` and `ratelimit`. On a project from before 2.1.0 these findings are the note above.
+- **Dropped frames on an emulator are reported, not enforced** (#322). An emulator on a shared runner
+  renders in software, so the count measured the host and failed the device lane at random. The
+  runner now prints a NOTE there. A physical device, or one whose serial cannot be read, is held to
+  `listScrollFrameDropMax` as before, and so are both latency budgets everywhere. The runner is
+  owned, so `update` brings this with no edit to your budget file. On an emulator the lane now
+  misses a stall that stays under both latency budgets, which only the frame count showed.
+- **`next dev` writes no agent files into a new project** (#316). Next 16.4 and later write their own
+  `apps/web/AGENTS.md` when the dev server starts. `next.config.ts` now sets `agentRules: false`, and
+  `experimental.agentUpgrade: false`, without which Next writes the file all the same.
+- **React Native 0.86 and `fontfaceobserver` leave a new project.** React Native 0.88 is on a line
+  its vendor supports, and SDK 58's `expo-font` no longer depends on `fontfaceobserver`. For a
+  project still on SDK 57 the register keeps both entries, dated 2.2.0.
+
+### Added
+
+- **A reviewer is told what changed by the harness, not by the thread it reviews** (#151). Before
+  each dispatch a new hook, `.claude/hooks/pretool-review-files.mjs`, writes
+  `.harness/review/<agent>/changes.md`: every changed file, the reviewer's own first, with the line
+  ranges that changed. It covers the files the `reviewer-verdicts` step judges by. It is a list and
+  not the diff, so removed lines are counted and not shown. The hook never blocks a dispatch: with
+  no list, the reviewer says so and reviews the files its prompt names.
+- **`boundaries` holds shared code to the rule of two** (#176). Every export of a `packages/shared/*`
+  package needs at least two importing workspaces, tests excluded. With one, the gate says to inline
+  it into its consumer, and with none, to delete it. There is no allow list. The template ships no
+  `packages/shared`, so a new project has nothing to judge. On a project from before 2.1.0 the
+  findings are the note above.
+- **A project approves its own verticals without forking a harness file** (#160). Every vertical needs
+  an entry in the `./client` census, and the only census was harness-owned, so each project had to
+  fork it, and `update` then parked every later change to it. `tools/exports-walls.project.json` is
+  yours: `boundaries` reads both files as one list. An entry may name only a package under
+  `packages/verticals/`, with a reason, and not one the harness lists. An agent still cannot write
+  the file: it stages the entry under `harness-proposals/`, and a person runs `apply-proposal`.
+  `update` plants it empty, which changes no verdict.
+- **CI enables every opt-in module** (`modules` in `selftest.yml`), on a default scaffold and on one
+  with the example. It commits through the hooks with gitleaks installed, runs the whole chain and
+  the unit tests, breaks the accessibility sweep on purpose, and disables everything again. No lane
+  had enabled a module before, and the five module defects under Fixed are what that let through.
+- **`--version`** prints the CLI's version (#341).
+
+### Fixed
+
+- **No reviewer is told to run a command it cannot run** (#151). Seven reviewers hold no shell, by
+  design, and their instructions began with `git diff`. They now read the list above. A test holds
+  every reviewer without a shell to it.
+- **The worked example and the push slice use one error table** (#147). Each had its own copy of
+  the platform's, and the copies had drifted. Both now wrap `mapPostgresError` and keep two answers
+  of their own: `23503` and `23514` are a `conflict`. Four codes that notes reported as `unknown`
+  now say what happened: `23502` and `22P02` are `validation`, `40001` and `40P01` are `conflict`.
+  If you take the harness's copy of the example's error file, add the export it imports: the runbook
+  has the line.
+  The developer-facing messages are the platform's, and `23505` carries the code
+  `unique_violation`.
+- **`pnpm install` exits 0 with jest 30.** Its file watcher brings `@parcel/watcher`, whose install
+  script pnpm skips and reports as an error unless the project says so. `allowBuilds` now records
+  the skip: the script only compiles from source, and the prebuilt binary arrives without it.
+- **One Metro in the tree.** `@react-native/metro-config` is a peer that nothing declares, so it
+  resolved to the newest React Native's and brought a second Metro. An override ties it to the
+  catalog's React Native.
+- **`enable` and `disable` keep the root `tsconfig.json` in step** (#343). Only `init` and `update`
+  wrote a module's package there, so until the next `update` one enabled later was not type-checked
+  by `tsc -b`, and a disabled one left a reference to a folder that was gone. A file you have changed
+  is left alone and the line is printed. `enable eval-live` also says which `resilience` row a person
+  has to add, and its README shows it.
+- **The first commit after `enable e2ee` is no longer refused** (#344). The module's test holds the
+  published key of two AES-GCM test cases, and gitleaks read it as a credential. `.gitleaks.toml`
+  exempts that value, not the file: a different key beside it is still reported.
+- **The deep accessibility sweep tests the screens it names** (#342). It looked routes up by position,
+  and the order changed in 2.0.0. It also needed the example's types, so a default scaffold with the
+  module on did not type-check. It now looks routes up by id, runs on both scaffolds, sweeps the
+  security screen too, and fails by name on a route it has no entry for.
+- **The `observability` module's own test passes.** It listed the example's procedures by hand. It now
+  compares the router with the committed action inventory.
+- **A parked file no longer fails `lint`.** `enable` and `update` park an incoming file under
+  `.harness/pending/` when yours has changed, and a `.ts` or `.tsx` there was reported as belonging
+  to no project.
+- **The device tools pass arguments, not command lines** (#288). `check-e2e-device` and
+  `measure-startup` built shell strings from the app's identifier, scheme, routes and flow names, so
+  a value holding `$(…)` ran as a command. They now start `adb` and Maestro with an argument list, and
+  quote what `adb shell` hands to the device's own shell. `rate-limits` also matches an action whose
+  name holds a `$`.
+- **A device that stops answering no longer hides the verdict.** `check-e2e-device` kills a flow that
+  hangs, and then asked the same device for a screenshot, a log and the screen's contents with no
+  time limit. Each call to the device has one now.
+- **`measure-startup` measures in a folder whose name holds a space.** It did nothing there and
+  exited 0.
+- **A mobile note title of only spaces is refused inline** (#145). The composer checked the wire
+  bounds alone, so it showed the note, and the server's refusal then removed it. It parses with the
+  router's own schema now, and the web composer uses the same rule. `eject` leaves the two files this
+  adds to the example alone in a project that never had them.
+- **`eject` checks every register before it deletes anything.** One that was not valid JSON, for
+  example with a merge marker left in it, stopped the command after it had already deleted files. It
+  recorded nothing, so a second run could not finish. It now names the file and changes nothing.
+- **An unknown option is an error message, not a stack trace** (#341), and `--help` shows commands that
+  run as printed (#273).
+- **`update --rollback` restores `tools/agents.lock.json`** (#271). `update` rewrites it with the
+  reviewers, and a rollback left the new one beside the old bodies, which reds `prompts`. It also
+  restores a file a release retired that was on disk with no manifest record.
+- **`check-plugin-manifest` reads more of what a shipped prompt can grant** (#289). It now refuses a
+  broad grant in a file spelled `.MD` or `skill.md`; a `hooks` key, and in an agent `permissionMode`
+  or `mcpServers`; a `plugin.json` field that runs a command; a `:*` rule on anything but a script
+  the scaffold ships or a fixed subcommand; a write rule on a folder; and a path that starts at the
+  disk's root or the home directory. It also reads an agent in a sub-folder, the marketplace's entry
+  for the plugin, and commands written inside `plugin.json`. Nothing shipped used any of them. The
+  check guards against a mistake: it is not a sandbox.
+
+### What stays open
+
+- **The Supabase CLI stays at 2.118.0, and so the ask-the-CLI config check waits.** Supabase CLI
+  3.2.0 added `supabase config validate`, the subcommand that check needed. CLI 3 is a major with
+  breaking changes, so the move is its own change, and the deferral is re-dated to 2.2.0.
+
 ## [2.0.15] — 2026-12-31
 
 **A security patch.** The `next` floor moves to 16.5.2 for eight advisories. The dependencies this

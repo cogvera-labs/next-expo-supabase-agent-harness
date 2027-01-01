@@ -27,6 +27,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const spec = JSON.parse(readFileSync(join(here, 'behavior.json'), 'utf8'))
 const tool = process.argv[2]
 const args = process.argv.slice(3)
+// A wedged device: the call does not answer for a minute, longer than the runner may wait.
+if ((spec.wedged ?? []).includes(args[0])) await new Promise((done) => setTimeout(done, 60_000))
 if (tool === 'maestro') {
   if (args.includes('--version')) { console.log('stub 0.0.0'); process.exit(0) }
   if (args[0] === 'hierarchy') { console.log(spec.hierarchy ?? ''); process.exit(0) }
@@ -41,6 +43,7 @@ if (tool === 'maestro') {
 }
 if (tool === 'adb') {
   appendFileSync(join(here, 'invocations.log'), 'adb ' + args.join(' ') + '\\n')
+  if (args[0] === 'get-serialno') { console.log(spec.serial ?? 'R5CT10ABCDE'); process.exit(0) }
   if (args.join(' ').startsWith('logcat -d')) { console.log(spec.logcat ?? 'stub logcat line'); process.exit(0) }
   process.exit(0)
 }
@@ -109,8 +112,10 @@ function fixture({ behavior = {}, flows = ['home', 'matrix'], files = {} } = {})
   return dir
 }
 
-function run(dir, args, { ci = false, shims = true } = {}) {
-  const env = { ...process.env }
+/** @param {string} dir @param {string[]} args @param {{ ci?: boolean, shims?: boolean, extra?: Record<string, string> }} [opts] */
+function run(dir, args, { ci = false, shims = true, extra = {} } = {}) {
+  /** @type {NodeJS.ProcessEnv} */
+  const env = { ...process.env, ...extra }
   delete env.CI
   delete env.GITHUB_ACTIONS
   delete env.HARNESS_REQUIRE_TOOLCHAINS
@@ -165,6 +170,15 @@ test('RED: a failing flow propagates AND leaves evidence (logcat tail artifact)'
   const logcat = join(dir, 'artifacts/maestro/matrix-logcat.txt')
   assert.ok(existsSync(logcat), r.out)
   assert.ok(readFileSync(logcat, 'utf8').includes('FATAL EXCEPTION'), r.out)
+})
+
+test('RED: a device that stops answering while the evidence is taken cannot hold up the verdict', () => {
+  const dir = fixture({ behavior: { failFlows: ['matrix.yaml'], wedged: ['logcat', 'hierarchy'] } })
+  const started = Date.now()
+  const r = run(dir, ['--phase', 'flows'], { extra: { HARNESS_FLOW_TIMEOUT_MS: '4000' } })
+  assert.equal(r.code, 1, r.out)
+  assert.ok(r.out.includes('maestro/flows/matrix.yaml FAILED'), r.out)
+  assert.ok(Date.now() - started < 50_000, 'the runner waited for the wedged calls to end by themselves')
 })
 
 test('RED: a failed flow prints what was on screen, so the log alone names the state it failed in', () => {
@@ -361,6 +375,73 @@ test('GREEN --phase perf-harness: the values the passing screen measured reach t
   ])
   assert.equal(red.code, 1, red.out)
   assert.ok(!red.out.includes('on screen after'), red.out)
+})
+
+test('--phase perf-harness on an emulator reports the dropped-frame count and never fails on it (#322)', () => {
+  // The count is noise on a shared CI emulator: 2 to 17 on unchanged trees, against a cap of
+  // 12, so the lane was red on nights when nothing about scrolling had changed. The screen
+  // judges by the caps in its link, so an emulator gets one no count reaches, and the runner
+  // compares the measured count with the file's cap itself.
+  const screen = (dropped) =>
+    JSON.stringify({
+      attributes: { 'resource-id': 'perf-pass' },
+      children: [
+        { attributes: { text: 'tabSwitchMs: measured 27' }, children: [] },
+        { attributes: { text: `droppedFrames: measured ${dropped}` }, children: [] },
+      ],
+    })
+  const perf = (behavior) => {
+    const dir = fixture({ behavior })
+    const r = run(dir, ['--phase', 'perf-harness'])
+    assert.equal(r.code, 0, r.out)
+    return { out: r.out, link: /perf-harness\?[^']*/.exec(invocations(dir))?.[0] ?? '' }
+  }
+  const over = perf({ serial: 'emulator-5554', hierarchy: screen(17) })
+  assert.ok(over.link.includes('tabSwitchMs=400&actionsOpenMs=600&frameDropMax=1000000&runs=7'), over.link)
+  assert.match(over.out, /NOTE — .*17 dropped frames.*listScrollFrameDropMax is 12.*not enforced on an emulator/)
+  assert.ok(!perf({ serial: 'emulator-5554', hierarchy: screen(9) }).out.includes('NOTE'))
+  // The screen groups thousands, and 1,031 read as 1 printed no note for the worst count of all.
+  const grouped = perf({ serial: 'emulator-5554', hierarchy: screen('1,031') })
+  assert.match(grouped.out, /NOTE — .*\b1031 dropped frames/)
+  // A physical device keeps the cap, and so does a serial adb would not name.
+  for (const serial of ['R5CT10ABCDE', '']) {
+    assert.ok(perf({ serial, hierarchy: screen(9) }).link.includes('frameDropMax=12&'), serial)
+  }
+})
+
+test('a project value holding shell syntax reaches the tools as written, and nothing in it runs (#288)', () => {
+  // Through 2.0.x each command was one string for a shell, with these values in double
+  // quotes, which stop neither `$(…)` nor backticks.
+  const dir = fixture({
+    files: {
+      'maestro/journeys/a$(touch ran-file).yaml': 'appId: com.example.stub\n---\n- launchApp\n',
+      'tools/identity.lock.json': JSON.stringify({
+        appIdentifier: 'com.example.$(touch ran-id)',
+        scheme: 'stub`touch ran-scheme`',
+        easProjectId: 'x',
+      }),
+    },
+  })
+  const journey = run(dir, [
+    '--phase',
+    'journey',
+    '--file',
+    'maestro/journeys/a$(touch ran-file).yaml',
+    '--env',
+    'NAME=$(touch ran-env)',
+  ])
+  assert.equal(journey.code, 0, journey.out)
+  const perf = run(dir, ['--phase', 'perf-harness'])
+  assert.equal(perf.code, 0, perf.out)
+  const log = invocations(dir)
+  assert.ok(log.includes('-e NAME=$(touch ran-env)'), log)
+  assert.ok(log.includes('a$(touch ran-file).yaml'), log)
+  // `adb shell` hands its text to the DEVICE's shell, so the quotes go with it.
+  assert.ok(log.includes("adb shell am force-stop 'com.example.$(touch ran-id)'"), log)
+  assert.ok(log.includes("-d 'stub`touch ran-scheme`://perf-harness?"), log)
+  for (const ran of ['ran-file', 'ran-env', 'ran-id', 'ran-scheme']) {
+    assert.ok(!existsSync(join(dir, ran)), `${ran}: the value ran as a command`)
+  }
 })
 
 test('RED --phase perf-harness: a malformed budget file fails closed, never relaxes', () => {

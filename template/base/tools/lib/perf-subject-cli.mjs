@@ -4,14 +4,14 @@
 // bin shims). The desktop-era original rendered its subject to an HTML string with
 // a server renderer and searched the markup; this host has no server renderer, so
 // the subject is a react-native COMPONENT and one measurement is one full
-// react-test-renderer mount of its element tree. Same doctrine, different renderer:
+// test-renderer mount of its element tree. Same doctrine, different renderer:
 // a RELATIVE render canary — it times React building the subject's tree, not
 // Fabric, not a device — cheap enough for the validate chain, honest about what it
 // is (the absolute UX numbers live in the CI device lane).
 //
 // HOW THE SUBJECT ACTUALLY RENDERS UNDER PLAIN NODE (the module-mock layer):
 //   1. The nearest package.json above the subject file is the app package; a
-//      createRequire anchored there resolves react, react-test-renderer and
+//      createRequire anchored there resolves react, the test renderer and
 //      babel-preset-expo at the APP's versions — ONE React instance, or every
 //      hook call would be invalid.
 //   2. @babel/core is reached THROUGH babel-preset-expo's own resolution context:
@@ -79,7 +79,7 @@ function findAppDir(dir) {
 
 /**
  * The minimal react-native surface a PURE perf subject may import. Host-component
- * names render as host tags (react-test-renderer keeps their props verbatim, so
+ * names render as host tags (the test renderer keeps their props verbatim, so
  * marker counting sees exactly what the subject declared); the handful of
  * utilities are inert stand-ins. Anything else throws by name: the subject
  * contract is an island — no lists, no navigation, no native modules.
@@ -124,6 +124,39 @@ function reactNativeMock() {
       )
     },
   })
+}
+
+/**
+ * The app's test renderer, behind the one shape the measurement uses. A scaffold on Expo
+ * SDK 58 declares `test-renderer`, the peer of React Native Testing Library 14; an install on
+ * an earlier SDK declares `react-test-renderer`. This file is harness-owned and reaches both,
+ * so it takes whichever the app has, the newer first. Both draw the same host tree, and both
+ * need act() around every render.
+ * @param {NodeJS.Require} appRequire
+ * @param {any} React
+ * @returns {{ act: (work: () => void) => void, create: (element: unknown) => { toJSON: () => unknown, update: (next: unknown) => void, unmount: () => void } }}
+ */
+function loadRenderer(appRequire, React) {
+  let entry
+  try {
+    entry = appRequire.resolve('test-renderer')
+  } catch {
+    // Not declared by this app: its renderer is react-test-renderer, and a missing one throws.
+    return appRequire('react-test-renderer')
+  }
+  const { createRoot } = appRequire(entry)
+  return {
+    act: React.act,
+    create(element) {
+      const root = createRoot()
+      root.render(element)
+      return {
+        toJSON: () => root.container.toJSON(),
+        update: (next) => root.render(next),
+        unmount: () => root.unmount(),
+      }
+    },
+  }
 }
 
 /** Compile-on-require for the subject's TS/TSX closure, through the app's own preset. */
@@ -189,7 +222,7 @@ function main() {
   const presetPath = appRequire.resolve('babel-preset-expo')
   const babel = createRequire(presetPath)('@babel/core')
   const React = appRequire('react')
-  const TestRenderer = appRequire('react-test-renderer')
+  const TestRenderer = loadRenderer(appRequire, React)
 
   // Plant the mock under react-native's RESOLVED entry before anything imports it.
   const rnEntry = appRequire.resolve('react-native')
@@ -230,7 +263,7 @@ function main() {
     const mounted = renderer
     if (mounted === undefined) {
       throw new Error(
-        'perf-subject: renderer never mounted — act() did not run its callback; check the react-test-renderer install and the module-mock layer',
+        'perf-subject: renderer never mounted — act() did not run its callback; check the test renderer install and the module-mock layer',
       )
     }
     return mounted

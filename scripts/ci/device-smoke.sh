@@ -131,15 +131,19 @@ git checkout -q -- 'apps/mobile/app/(tabs)/index.tsx'
 await_bundle absent 'home-screen-broken' 'CANARY 19 (revert)'
 echo 'canary OK: jest lane green, device sweep red — the on-device floor is real'
 
-# Canary 20: a 300ms busy-loop on the actions ranking path → the perf-harness marker must go RED
-# (same in-script placement as Canary 19: the emulator must be running.)
+# Canary 20: a 1s busy-loop on the actions ranking path → the perf-harness marker must go RED
+# (same in-script placement as Canary 19: the emulator must be running.) The stall has to be
+# over both latency budgets (400 and 600 in tools/interaction-budget.json): an emulator only
+# reports dropped frames (#322), and a 300ms stall reddened nothing else. It covers the first
+# 20 calls, more than the two latency probes make, because the frame windows re-render 210
+# times and a stall on each would outlast the flow's own wait, a red for the wrong reason.
 node -e '
   const fs = require("node:fs");
   const f = "apps/mobile/src/features/actions/fuzzyScore.ts";
   let s = fs.readFileSync(f, "utf8");
   const anchor = "  if (query === \x27\x27) return commands";
   if (!s.includes(anchor)) { console.error("::error::canary injection did not apply — rankCommands moved"); process.exit(1); }
-  s = s.replace(anchor, "  const blockUntil = globalThis.performance.now() + 300\n  while (globalThis.performance.now() < blockUntil) {\n    // selftest perf canary: stall the ranking path 300ms per call\n  }\n" + anchor);
+  s = s.replace(anchor, "  globalThis.stalledCalls = (globalThis.stalledCalls ?? 0) + 1\n  const blockUntil = globalThis.performance.now() + (globalThis.stalledCalls > 20 ? 0 : 1000)\n  while (globalThis.performance.now() < blockUntil) {\n    // selftest perf canary: stall the ranking path 1s on each of its first calls\n  }\n" + anchor);
   fs.writeFileSync(f, s);
 '
 # `blockUntil` (an identifier, not the comment — Babel strips comments) is the
@@ -147,10 +151,16 @@ node -e '
 await_bundle present 'blockUntil' 'CANARY 20'
 if node tools/check-e2e-device.mjs --phase perf-harness --out-dir artifacts/maestro/c20 > c20.log 2>&1; then
   cat c20.log
-  echo '::error::CANARY 20: the perf marker PASSED with a 300ms stall on every ranking call — the interaction floor cannot fail, so it is decoration'
+  echo '::error::CANARY 20: the perf marker PASSED with a 1s stall on the ranking path — the interaction floor cannot fail, so it is decoration'
   exit 1
 fi
-grep -E 'perf-pass|FAILED|Assertion' c20.log | tail -n 5 || true
+grep -E 'perf-pass|FAILED|Assertion|on screen' c20.log | tail -n 6 || true
+# The screen groups thousands: "tabSwitchMs: measured 1,031, budget 400".
+if ! grep -Eq '(tabSwitchMs|actionsOpenMs): measured [0-9][0-9.,]*, budget' c20.log; then
+  cat c20.log
+  echo '::error::CANARY 20: the perf marker reddened WITHOUT naming a latency budget — wrong failure path (log above)'
+  exit 1
+fi
 git checkout -q -- apps/mobile/src/features/actions/fuzzyScore.ts
 await_bundle absent 'blockUntil' 'CANARY 20 (revert)'
 # Restore sanity: the marker is green again on clean source.

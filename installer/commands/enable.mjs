@@ -2,16 +2,12 @@
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { planTree } from '../lib/copy.mjs'
-import { MODULES, RETIRED_MODULES } from '../lib/layout.mjs'
+import { MODULES, moduleHints, RETIRED_MODULES } from '../lib/layout.mjs'
 import { fileMode, readManifest, sha256, writeManifest } from '../lib/manifest.mjs'
 import { refuseOlderCli } from '../lib/migrations.mjs'
 import { createProvenance, readReleasedShas } from '../lib/provenance.mjs'
+import { addProjectReferences, dropProjectReferences, packageDirs } from '../lib/tsconfig-references.mjs'
 import { writeInstallFile } from '../lib/write-file.mjs'
-
-// Modules whose gate ships dormant until a config line is activated (none today —
-// the styleguide/perf-budget gates were promoted to defaults in 0.1.3; the pattern
-// stays for future gate modules).
-const GATE_MODULES_NEEDING_CONFIG = new Map([])
 
 // After a module's files are removed, its now-empty directory skeleton
 // (docs/modules/<name>/…, apps/mobile/src/crash/, …) is git-invisible litter.
@@ -66,6 +62,34 @@ function keptOnDisable({ dest, ip, meta, provenance }) {
 }
 
 /**
+ * Keep the root solution file naming exactly the module packages on disk (2.1.0, #343).
+ * `init`, `update` and `eject` always did; enabling a module later left its package out, and
+ * `contracts` red. The record moves with the file, as it does in `eject`. A file the project
+ * changed is the project's: it is left alone, and the line to edit is printed.
+ *
+ * @param {{ targetDir: string, files: Record<string, { sha256: string }>, installPaths: string[],
+ *           on: boolean, dryRun: boolean | undefined }} args
+ */
+function syncSolutionFile({ targetDir, files, installPaths, on, dryRun }) {
+  const dirs = packageDirs(installPaths)
+  const dest = join(targetDir, 'tsconfig.json')
+  if (dirs.length === 0 || !existsSync(dest)) return
+  const current = readFileSync(dest, 'utf8')
+  const next = on ? addProjectReferences(current, dirs).content : dropProjectReferences(current, dirs)
+  if (next === current) return
+  const recorded = files['tsconfig.json']
+  if (recorded === undefined || recorded.sha256 !== sha256(current)) {
+    console.warn(
+      `  tsconfig.json: kept as you changed it — ${on ? 'add' : 'remove'} the project reference(s) for ${dirs.join(', ')} by hand, or \`${on ? 'contracts' : 'tsc -b'}\` fails`,
+    )
+    return
+  }
+  if (!dryRun) writeInstallFile(dest, next)
+  files['tsconfig.json'] = { ...recorded, sha256: sha256(next) }
+  console.log(`  ~ tsconfig.json: project reference(s) ${on ? 'added' : 'removed'} for ${dirs.join(', ')}${dryRun ? ' (dry-run)' : ''}`)
+}
+
+/**
  * @param {{ harnessVersion?: unknown }} manifest
  * @param {string} moduleName
  * @param {boolean} on
@@ -113,9 +137,9 @@ export async function enable(opts, moduleName, on, { releasedShas = readReleased
       files[entry.installPath] = { mode: fileMode(entry.installPath), sha256: sha256(entry.content), module: moduleName }
       console.log(`  + ${entry.installPath}${opts.dryRun ? ' (dry-run)' : ''}`)
     }
+    syncSolutionFile({ targetDir, files, installPaths: plan.map((e) => e.installPath), on, dryRun: opts.dryRun })
     modules.add(moduleName)
-    const hint = GATE_MODULES_NEEDING_CONFIG.get(moduleName)
-    if (hint) console.log(`\nTo activate the gate: ${hint} (harness-protected — a human sets HARNESS_ALLOW_SELF_EDIT=1 or edits outside an agent session).`)
+    for (const hint of moduleHints([moduleName])) console.log(`\n${hint}`)
   } else {
     const removed = []
     for (const [ip, meta] of Object.entries(files)) {
@@ -127,15 +151,14 @@ export async function enable(opts, moduleName, on, { releasedShas = readReleased
           delete files[ip]
           continue
         }
-        if (!opts.dryRun) {
-          rmSync(dest)
-          removed.push(ip)
-        }
+        if (!opts.dryRun) rmSync(dest)
+        removed.push(ip)
       }
       delete files[ip]
       console.log(`  - ${ip}${opts.dryRun ? ' (dry-run)' : ''}`)
     }
     pruneEmptyDirs(targetDir, removed, opts.dryRun)
+    syncSolutionFile({ targetDir, files, installPaths: removed, on, dryRun: opts.dryRun })
     modules.delete(moduleName)
   }
 

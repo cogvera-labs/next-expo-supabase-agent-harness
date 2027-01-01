@@ -7,8 +7,8 @@
 // measurement while both sides stayed individually green.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
@@ -54,12 +54,13 @@ test('parseFullyDrawnMs handles +XsYms, bare +Yms, and absence', () => {
 // End-to-end against the stub adb.
 // ---------------------------------------------------------------------------
 
-const IMPL = `import { readFileSync, writeFileSync } from 'node:fs'
+const IMPL = `import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const spec = JSON.parse(readFileSync(join(here, 'behavior.json'), 'utf8'))
 const args = process.argv.slice(2).join(' ')
+appendFileSync(join(here, 'invocations.log'), args + '\\n')
 if (args === 'get-state') { console.log(spec.device === false ? 'unknown' : 'device'); process.exit(spec.device === false ? 1 : 0) }
 if (args.startsWith('shell am start')) {
   let out = spec.amOutput
@@ -105,7 +106,8 @@ function fixture(behavior) {
   return dir
 }
 
-function run(dir, { ci = false } = {}) {
+/** @param {string} dir @param {{ ci?: boolean, script?: string }} [opts] */
+function run(dir, { ci = false, script = SCRIPT } = {}) {
   const env = { ...process.env }
   delete env.CI
   delete env.HARNESS_REQUIRE_TOOLCHAINS
@@ -113,7 +115,7 @@ function run(dir, { ci = false } = {}) {
   env.HARNESS_SETTLE_MS = '1'
   const pathKey = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH'
   env[pathKey] = `${join(dir, 'fakebin')}${delimiter}${env[pathKey] ?? ''}`
-  const res = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: 'utf8', env })
+  const res = spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8', env })
   return { code: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}` }
 }
 
@@ -142,6 +144,20 @@ test('GREEN: 3 cold starts (median) + 1 warm start per route, writes the perf-re
     },
   })
   assert.ok(r.out.includes('2 route(s) cold-started ×3 (median) + 1 warm start each'), r.out)
+})
+
+test('it measures in a folder whose name a URL spells differently', () => {
+  // The script asks whether it was started or imported. It compared a path with the text of a
+  // URL, which spells a space as %20, so here it did nothing and exited 0.
+  const dir = fixture({ amOutput: AM_OUTPUT })
+  const tools = join(dir, 'My Project #1', 'tools')
+  mkdirSync(tools, { recursive: true })
+  const script = join(tools, 'measure-startup.mjs')
+  cpSync(SCRIPT, script)
+  cpSync(join(dirname(SCRIPT), 'lib'), join(tools, 'lib'), { recursive: true })
+  const r = run(dir, { script })
+  assert.equal(r.code, 0, r.out)
+  assert.ok(existsSync(join(dir, 'artifacts/perf-results.json')), `nothing was measured: ${r.out}`)
 })
 
 const amOut = (ms) =>
@@ -206,6 +222,29 @@ test('RED: am output without TotalTime reds naming the route — unmeasured must
   assert.ok(r.out.includes("route 'home'"), r.out)
   assert.ok(r.out.includes('no TotalTime'), r.out)
   assert.ok(!existsSync(join(dir, 'artifacts/perf-results.json')), 'no partial artifact on red')
+})
+
+test('an identifier, scheme or path holding shell syntax reaches adb quoted, and nothing in it runs (#288)', () => {
+  const dir = fixture({ amOutput: AM_OUTPUT, logcat: '' })
+  writeFileSync(
+    join(dir, 'tools/identity.lock.json'),
+    JSON.stringify({ appIdentifier: 'com.example.$(touch ran-id)', scheme: 'stub`touch ran-scheme`', easProjectId: 'x' }),
+  )
+  writeFileSync(
+    join(dir, 'apps/mobile/src/routes.ts'),
+    "export const ROUTES = [\n  { id: 'home', titleKey: 'route.home', path: '/$(touch ran-path)', states: {} },\n] as const satisfies readonly RouteEntry[]\n",
+  )
+  const r = run(dir)
+  assert.equal(r.code, 0, r.out)
+  const log = readFileSync(join(dir, 'fakebin/invocations.log'), 'utf8')
+  assert.ok(log.includes("shell am force-stop 'com.example.$(touch ran-id)'"), log)
+  assert.ok(
+    log.includes("-d 'stub`touch ran-scheme`://$(touch ran-path)' 'com.example.$(touch ran-id)'"),
+    log,
+  )
+  for (const ran of ['ran-id', 'ran-scheme', 'ran-path']) {
+    assert.ok(!existsSync(join(dir, ran)), `${ran}: the value ran as a command`)
+  }
 })
 
 test('no device: loud SKIP locally, FAIL CLOSED in CI', () => {

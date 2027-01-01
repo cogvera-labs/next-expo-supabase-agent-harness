@@ -223,6 +223,72 @@ test('FAULT INJECTION: a mid-sweep write failure is fully reverted by rollback',
   }
 })
 
+// The agent-surface lock is outside the plan and the manifest, and `update` writes it: it
+// adopts one where there is none, and re-records the entries of the agent files it rewrote.
+// Through 2.0.x the snapshot did not hold it, so a rollback put the agent files back and left
+// the new hashes, and `prompts` red on a tree nobody had edited (#271).
+const LOCK = 'tools/agents.lock.json'
+
+/** One owned agent file at an earlier release's bytes, recorded so in the manifest and the lock. */
+function ageAgentFixture(dir) {
+  const path = '.claude/agents/dal-author.md'
+  const stale = 'a stale agent body from the previous vintage\n'
+  writeFileSync(join(dir, path), stale)
+  for (const file of ['.harness/manifest.json', LOCK]) {
+    const doc = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+    assert.ok(doc.files[path], `fixture precondition: ${file} records ${path}`)
+    if (file === LOCK) doc.files[path] = sha256(stale)
+    else doc.files[path].sha256 = sha256(stale)
+    writeFileSync(join(dir, file), `${JSON.stringify(doc, null, 2)}\n`)
+  }
+  return tablesWith({ [path]: [{ sha256: sha256(stale) }] })
+}
+
+test('rollback restores the agent-surface lock the update re-recorded (#271)', async () => {
+  const dir = initFixture()
+  const releasedShas = ageAgentFixture(dir)
+  const before = readFileSync(join(dir, LOCK), 'utf8')
+  assert.equal(await update({ dir, dryRun: false }, { releasedShas }), 0)
+  assert.notEqual(readFileSync(join(dir, LOCK), 'utf8'), before, 'the update must have re-recorded it')
+  assert.equal(rollbackUpdate({ dir }), 0)
+  assert.equal(readFileSync(join(dir, LOCK), 'utf8'), before)
+})
+
+test('rollback removes an agent-surface lock the update created (#271)', async () => {
+  const dir = initFixture()
+  const releasedShas = ageAgentFixture(dir)
+  rmSync(join(dir, LOCK))
+  assert.equal(await update({ dir, dryRun: false }, { releasedShas }), 0)
+  assert.ok(existsSync(join(dir, LOCK)), 'the update must have adopted one')
+  assert.equal(rollbackUpdate({ dir }), 0)
+  assert.ok(!existsSync(join(dir, LOCK)))
+})
+
+test('rollback restores a retired file that had no manifest record', async () => {
+  // A migration record can name a path that is on disk with a release's bytes and no record in
+  // the manifest. `update` deletes it, and the snapshot held only recorded and planned paths.
+  const dir = initFixture()
+  const [removed, renamed] = ['tools/retired-gate.mjs', 'tools/old-name.mjs']
+  const bytes = '// a gate an earlier release shipped and a later one retired\n'
+  for (const path of [removed, renamed]) writeFileSync(join(dir, path), bytes)
+  const manifest = JSON.parse(readFileSync(join(dir, '.harness/manifest.json'), 'utf8'))
+  const to = manifest.harnessVersion
+  writeFileSync(join(dir, '.harness/manifest.json'), `${JSON.stringify({ ...manifest, harnessVersion: '0.0.1' }, null, 2)}\n`)
+  const before = treeDigest(dir)
+  const shipped = [{ sha256: sha256(bytes) }]
+  const code = await update(
+    { dir, dryRun: false },
+    {
+      migrations: { [to]: { removed: [removed], renamed: { [renamed]: 'tools/new-name.mjs' } } },
+      releasedShas: tablesWith({ [removed]: shipped, [renamed]: shipped }),
+    },
+  )
+  assert.equal(code, 0)
+  for (const path of [removed, renamed]) assert.ok(!existsSync(join(dir, path)), `${path}: the update must have deleted it`)
+  assert.equal(rollbackUpdate({ dir }), 0)
+  assert.deepEqual(diffDigests(before, treeDigest(dir)), [])
+})
+
 test('a clean update records a snapshot and a second update is idempotent (written==0)', async () => {
   const dir = initFixture()
   ageFixture(dir)

@@ -9,7 +9,7 @@ import * as Haptics from 'expo-haptics'
 // without a haptic engine (web preview, jest, many Android devices) simply
 // stays quiet — haptics are a redundant channel, never load-bearing.
 // SOURCE: expo-haptics selection/notification API surface
-// https://docs.expo.dev/versions/v57.0.0/sdk/haptics/
+// https://docs.expo.dev/versions/v58.0.0/sdk/haptics/
 export type HapticKind = 'selection' | 'success' | 'warning'
 
 function invoke(kind: HapticKind): Promise<void> {

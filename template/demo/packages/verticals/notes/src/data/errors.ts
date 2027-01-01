@@ -1,4 +1,5 @@
 import { type AppError, appError } from '@app/errors'
+import { mapPostgresError } from '@app/supabase/errors'
 import type { PostgrestFailure } from './port.js'
 import { NOTES_TABLE } from './rows.js'
 
@@ -15,53 +16,28 @@ import { NOTES_TABLE } from './rows.js'
 // the transport, the `kind` discriminant becomes prose, and the exhaustive
 // switch on the other side degrades into string sniffing no compiler checks.
 //
-// NOTE ON DUPLICATION: @app/supabase owns a general `mapPostgresError` for the
-// SQLSTATE-to-kind half of this. What CANNOT live there is everything below that
-// depends on knowing which OPERATION ran — above all the read/write asymmetry,
-// which is a vertical's judgement call about its own data, not a driver detail.
+// THE SQLSTATE TABLE IS NOT HERE. @app/supabase/errors owns it (`mapPostgresError`),
+// and this file wraps it with the two answers only this vertical can give: here a
+// broken reference and a failed CHECK mean the note moved under the caller, so both
+// are a `conflict`, where the general table calls them bad input. Never copy the
+// table back: the copy this replaced had drifted from it on five codes.
 // ---------------------------------------------------------------------------
 
 /** What the caller was doing. Appears in developer-facing messages and codes only. */
 export type NoteOperation = 'create' | 'delete' | 'export' | 'list' | 'read' | 'update'
 
 // ---------------------------------------------------------------------------
-// SQLSTATE classes and PostgREST codes.
+// The two codes this vertical reads differently from the platform's table.
 // SOURCE: https://www.postgresql.org/docs/current/errcodes-appendix.html
-// SOURCE: https://docs.postgrest.org/en/v12/references/errors.html
 // ---------------------------------------------------------------------------
 
-/** RLS refused a WRITE: the row failed a policy's USING / WITH CHECK clause. */
-const INSUFFICIENT_PRIVILEGE = '42501'
-/** A uniqueness constraint rejected the row. */
-const UNIQUE_VIOLATION = '23505'
 /** A referenced row is gone — a race with a concurrent delete, not a client error. */
 const FOREIGN_KEY_VIOLATION = '23503'
 /** A CHECK constraint rejected the row: the table's bound disagreed with the contract's. */
 const CHECK_VIOLATION = '23514'
-/**
- * The per-org quota trigger on public.notes refused the insert. Matched on its own
- * because its class, 53, is in RETRYABLE_CLASSES: without this case a create past
- * the quota reports `unavailable`, and waiting never frees a quota.
- */
-const QUOTA_EXCEEDED = '53400'
-/** PostgREST could not satisfy a single-row expectation. */
-const PGRST_NO_ROWS = 'PGRST116'
-/** PostgREST rejected the JWT (expired, wrong key, malformed). */
-const PGRST_BAD_JWT = 'PGRST301'
 
 /**
- * SQLSTATE classes where retrying the identical request is a sane response:
- * 08 connection exception, 53 insufficient resources, 57 operator intervention.
- * 53400, a quota, has its own case (QUOTA_EXCEEDED) and never reaches this set.
- * Everything else that is unrecognised is a bug report, not a retry hint —
- * telling a client to retry a permanent failure just multiplies the load that
- * caused it.
- */
-const RETRYABLE_CLASSES: ReadonlySet<string> = new Set(['08', '53', '57'])
-
-/**
- * The critical asymmetry, and the reason this is a named function rather than
- * four inline branches:
+ * The critical asymmetry behind every failure this DAL reports:
  *
  *   A denied WRITE raises 42501. A denied READ raises NOTHING — RLS is a filter
  *   on SELECT, so an unauthorised read returns zero rows, indistinguishable
@@ -74,56 +50,14 @@ const RETRYABLE_CLASSES: ReadonlySet<string> = new Set(['08', '53', '57'])
  * no "denied read" branch below — see `missingNote` for the read side.
  */
 export function mapPostgrestFailure(failure: PostgrestFailure, operation: NoteOperation): AppError {
-  switch (failure.code) {
-    case INSUFFICIENT_PRIVILEGE:
-      // `rlsDenied`, not `forbidden`. The distinction is for the OPERATOR: one
-      // means the application said no, the other means the database said no,
-      // and they have completely different fixes.
-      return appError.rlsDenied({
-        relation: NOTES_TABLE,
-        message: `a row-security policy refused the ${operation}`,
-      })
-    case PGRST_BAD_JWT:
-      // Recoverable by re-authenticating, so it must be distinguishable from
-      // the policy denial above — which re-authenticating cannot fix, and where
-      // telling a client to retry a login it already has loops it forever.
-      return appError.unauthorized({
-        code: 'session_expired',
-        message: 'the access token was rejected',
-      })
-    case PGRST_NO_ROWS:
-      return missingNote()
-    case UNIQUE_VIOLATION:
-    case FOREIGN_KEY_VIOLATION:
-    case CHECK_VIOLATION:
-      // Constraint and concurrency outcomes the client can act on by refetching
-      // — distinct from the unclassified kinds, which it cannot act on at all.
-      return appError.conflict({
-        resource: 'note',
-        message: `the ${operation} conflicts with the current state of the note`,
-      })
-    case QUOTA_EXCEEDED:
-      // Only deleting notes or raising the ceiling clears this, so it must not
-      // reach the class-53 retry below. The sentence is @app/supabase's own for
-      // this code; the driver message, which quotes the org id and the counts,
-      // never crosses.
-      return appError.quotaExceeded({ message: 'a per-org quota refused the write' })
-    default:
-      return unclassified(failure, operation)
+  if (failure.code === FOREIGN_KEY_VIOLATION || failure.code === CHECK_VIOLATION) {
+    // Outcomes the client can act on by refetching the note.
+    return appError.conflict({
+      resource: 'note',
+      message: `the ${operation} conflicts with the current state of the note`,
+    })
   }
-}
-
-function unclassified(failure: PostgrestFailure, operation: NoteOperation): AppError {
-  // The driver's message is NEVER forwarded: PostgREST error details quote
-  // column names, constraint definitions and sometimes the offending value.
-  // Only OUR sentence crosses the wire.
-  const sqlstateClass = failure.code?.slice(0, 2) ?? ''
-  return RETRYABLE_CLASSES.has(sqlstateClass)
-    ? appError.unavailable({ message: `the notes store was unreachable during the ${operation}` })
-    : appError.unknown({
-        code: 'notes_store_rejected',
-        message: `the notes store rejected the ${operation}`,
-      })
+  return mapPostgresError(failure, { relation: NOTES_TABLE, resource: 'note' })
 }
 
 /**

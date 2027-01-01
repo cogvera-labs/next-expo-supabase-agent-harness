@@ -24,7 +24,7 @@ against. SOURCE: https://docs.expo.dev/eas/metadata/
 | `.github/workflows/store-metadata-push.yml` | dispatch-only: validate → `eas metadata:push`, honest degrade without `EXPO_TOKEN` |
 | `docs/store/app-review-notes.md` | App Review notes template, distilled into `apple.review.notes` per submission |
 | `docs/store/play-data-safety.md` | Play Data-safety checklist mirroring `tools/expo-permissions.json` |
-| `docs/store/ios-privacy-manifests.md` | app-level `PrivacyInfo` scaffolding: what Expo SDK 57 self-declares, what you must copy app-level |
+| `docs/store/ios-privacy-manifests.md` | app-level `PrivacyInfo` scaffolding: what Expo SDK 58 self-declares, what you must copy app-level |
 
 ## Prerequisites
 

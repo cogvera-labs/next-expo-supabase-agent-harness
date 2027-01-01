@@ -1,4 +1,5 @@
 import { appError } from '@app/errors'
+import { mapPostgresError } from '@app/supabase/errors'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { decodeNotesCursor, encodeNotesCursor } from '../domain/cursor.js'
 import type { NoteEvent } from '../events.js'
@@ -275,7 +276,7 @@ describe('listNotes', () => {
     expect(outcome.error).toEqual(
       appError.rlsDenied({
         relation: 'notes',
-        message: 'a row-security policy refused the list',
+        message: 'a row-security policy refused the write',
       }),
     )
   })
@@ -347,7 +348,7 @@ describe('getNote', () => {
     // SQLSTATE class 08 is a connection exception: retrying the identical
     // request IS sane, so it maps to the one retryable kind.
     expect(outcome.error).toEqual(
-      appError.unavailable({ message: 'the notes store was unreachable during the read' }),
+      appError.unavailable({ message: 'the database was unreachable or shedding load' }),
     )
   })
 
@@ -360,8 +361,8 @@ describe('getNote', () => {
     if (outcome.ok) return
     expect(outcome.error).toEqual(
       appError.unknown({
-        code: 'notes_store_rejected',
-        message: 'the notes store rejected the read',
+        code: 'database_rejected',
+        message: 'the database rejected the request',
       }),
     )
   })
@@ -471,7 +472,7 @@ describe('createNote', () => {
     expect(outcome.error).toEqual(
       appError.rlsDenied({
         relation: 'notes',
-        message: 'a row-security policy refused the create',
+        message: 'a row-security policy refused the write',
       }),
     )
     expect(emitted).toEqual([])
@@ -583,8 +584,9 @@ describe('updateNote', () => {
     if (outcome.ok) return
     expect(outcome.error).toEqual(
       appError.conflict({
+        code: 'unique_violation',
         resource: 'note',
-        message: 'the update conflicts with the current state of the note',
+        message: 'a row with those values already exists',
       }),
     )
   })
@@ -633,7 +635,7 @@ describe('deleteNote', () => {
     expect(outcome.error).toEqual(
       appError.rlsDenied({
         relation: 'notes',
-        message: 'a row-security policy refused the delete',
+        message: 'a row-security policy refused the write',
       }),
     )
     expect(emitted).toEqual([])
@@ -684,7 +686,7 @@ describe('mutation kills — SQLSTATE taxonomy (errors.ts)', () => {
     expect(outcome.ok).toBe(false)
     if (outcome.ok) return
     expect(outcome.error).toEqual(
-      appError.unavailable({ message: 'the notes store was unreachable during the read' }),
+      appError.unavailable({ message: 'the database was unreachable or shedding load' }),
     )
   })
 
@@ -694,7 +696,7 @@ describe('mutation kills — SQLSTATE taxonomy (errors.ts)', () => {
     expect(outcome.ok).toBe(false)
     if (outcome.ok) return
     expect(outcome.error).toEqual(
-      appError.unavailable({ message: 'the notes store was unreachable during the read' }),
+      appError.unavailable({ message: 'the database was unreachable or shedding load' }),
     )
   })
 
@@ -708,10 +710,65 @@ describe('mutation kills — SQLSTATE taxonomy (errors.ts)', () => {
     if (outcome.ok) return
     expect(outcome.error).toEqual(
       appError.unknown({
-        code: 'notes_store_rejected',
-        message: 'the notes store rejected the read',
+        code: 'database_rejected',
+        message: 'the database rejected the request',
       }),
     )
+  })
+})
+
+describe('the SQLSTATE table is the platform’s, but for two codes (#147)', () => {
+  const ref = { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' }
+
+  // Every code the platform's table names, plus one of each retryable class, one it does
+  // not know and none at all. A case added here by hand is a second table: change
+  // `mapPostgresError` instead.
+  const INHERITED = [
+    '42501',
+    '53400',
+    'PGRST116',
+    '23505',
+    '23502',
+    '22P02',
+    '40001',
+    '40P01',
+    'PGRST301',
+    'PGRST202',
+    '08006',
+    '53300',
+    '57014',
+    '42P01',
+    undefined,
+  ]
+
+  it.each(INHERITED)('%s is answered by mapPostgresError, unchanged', async (code) => {
+    const failure = { ...(code === undefined ? {} : { code }), message: 'driver text' }
+    const { db } = fakeDatabase({ data: null, error: failure })
+    const outcome = await getNote(db, scope, ref)
+    expect(outcome).toEqual({
+      ok: false,
+      error: mapPostgresError(failure, { relation: 'notes', resource: 'note' }),
+    })
+  })
+
+  // The four the copied table called `unknown`, so the web showed "something went wrong".
+  it.each([
+    ['23502', 'validation'],
+    ['22P02', 'validation'],
+    ['40001', 'conflict'],
+    ['40P01', 'conflict'],
+  ])('%s is %s, not unknown', async (code, kind) => {
+    const { db } = fakeDatabase(denied(code))
+    const outcome = await getNote(db, scope, ref)
+    expect(outcome.ok ? 'ok' : outcome.error.kind).toBe(kind)
+  })
+
+  it.each(['23503', '23514'])('%s is this vertical’s own conflict', async (code) => {
+    const failure = { code, message: 'driver text' }
+    const { db } = fakeDatabase({ data: null, error: failure })
+    const outcome = await getNote(db, scope, ref)
+    expect(outcome.ok ? 'ok' : outcome.error.kind).toBe('conflict')
+    expect(mapPostgresError(failure).kind).toBe('validation')
   })
 })
 
@@ -967,7 +1024,7 @@ describe('listAuthoredNotes (the export read)', () => {
       ok: false,
       error: appError.rlsDenied({
         relation: 'notes',
-        message: 'a row-security policy refused the export',
+        message: 'a row-security policy refused the write',
       }),
     })
   })

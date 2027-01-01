@@ -63,14 +63,14 @@ describe('matrix pagination', () => {
           ? page([note('1', 'Alpha')], SECOND_CURSOR)
           : page([note('2', 'Beta')], null),
     })
-    renderRouter('./app', { initialUrl: '/matrix' })
+    await renderRouter('./app', { initialUrl: '/matrix' })
 
     // Ready surface: the plural summary (Intl.PluralRules — "1 row", never "1 rows").
     const summary = await screen.findByTestId('matrix-summary')
     expect(summary).toHaveTextContent('1 row ×', { exact: false })
     expect(await screen.findByText('Alpha')).toBeTruthy()
 
-    fireEvent.press(screen.getByTestId('matrix-load-more'))
+    await fireEvent.press(screen.getByTestId('matrix-load-more'))
 
     await screen.findByText('Beta')
     expect(screen.getByText('Alpha')).toBeTruthy() // pages APPEND
@@ -92,10 +92,10 @@ describe('matrix pagination', () => {
           : page([note('2', 'Beta')], null)
       },
     })
-    renderRouter('./app', { initialUrl: '/matrix' })
+    await renderRouter('./app', { initialUrl: '/matrix' })
     await screen.findByText('Alpha')
 
-    fireEvent.press(screen.getByTestId('matrix-load-more'))
+    await fireEvent.press(screen.getByTestId('matrix-load-more'))
     await screen.findByText('Beta')
 
     // The token is OPAQUE to the client — its only correct handling is to send
@@ -117,10 +117,10 @@ describe('matrix pagination', () => {
           : page([note('2', 'Beta')], null)
       },
     })
-    renderRouter('./app', { initialUrl: '/matrix' })
+    await renderRouter('./app', { initialUrl: '/matrix' })
     await screen.findByText('Alpha')
 
-    fireEvent.press(screen.getByTestId('matrix-load-more'))
+    await fireEvent.press(screen.getByTestId('matrix-load-more'))
 
     // Toast: catalog sentence around the TRANSLATED envelope copy; raw server
     // text stays out of the headline.
@@ -131,7 +131,7 @@ describe('matrix pagination', () => {
     expect(screen.getByText('Alpha')).toBeTruthy()
 
     // The inline retry re-runs the SAME page request and recovers.
-    fireEvent.press(screen.getByRole('button', { name: en['common.retry'] }))
+    await fireEvent.press(screen.getByRole('button', { name: en['common.retry'] }))
     await screen.findByText('Beta')
   })
 
@@ -140,7 +140,7 @@ describe('matrix pagination', () => {
       systemHealth: HEALTH,
       notesList: () => ({ ok: false, error: appError.unauthorized() }),
     })
-    renderRouter('./app', { initialUrl: '/matrix' })
+    await renderRouter('./app', { initialUrl: '/matrix' })
 
     expect(await screen.findByTestId('matrix-error')).toBeTruthy()
     expect(screen.getByText(en['error.api.unauthorized'])).toBeTruthy()
@@ -151,7 +151,7 @@ describe('matrix pagination', () => {
       systemHealth: HEALTH,
       notesList: () => page([note('1', 'Alpha'), note('2', 'Beta')], null),
     })
-    renderRouter('./app', { initialUrl: '/matrix' })
+    await renderRouter('./app', { initialUrl: '/matrix' })
 
     const list = await screen.findByTestId('matrix-list')
     expect(list.props['accessibilityLabel'] as string).toBe(en['matrix.list'])

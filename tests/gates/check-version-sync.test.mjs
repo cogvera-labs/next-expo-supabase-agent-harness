@@ -613,27 +613,29 @@ test('RED: two React versions WITHIN one surface red naming the project + versio
   assert.ok(r.out.includes('break the hooks dispatcher'), r.out)
 })
 
-test("GREEN: a second React inside the test renderer subtree is exempt (never ships in a bundle)", () => {
-  const { dir, bin } = greenFixture('1.2.3', {
-    resolved: {
-      reactList: [
-        {
-          name: 'mobile',
-          dependencies: {
-            react: { version: '19.2.3' },
-            'react-test-renderer': {
-              version: '19.2.5',
-              dependencies: { react: { version: '19.2.5' } },
+for (const renderer of ['test-renderer', 'react-test-renderer']) {
+  test(`GREEN: a second React inside the ${renderer} subtree is exempt (never ships in a bundle)`, () => {
+    const { dir, bin } = greenFixture('1.2.3', {
+      resolved: {
+        reactList: [
+          {
+            name: 'mobile',
+            dependencies: {
+              react: { version: '19.2.3' },
+              [renderer]: {
+                version: '19.2.5',
+                dependencies: { react: { version: '19.2.5' } },
+              },
             },
           },
-        },
-      ],
-    },
+        ],
+      },
+    })
+    const r = runGate(dir, { bin })
+    assert.equal(r.code, 0, r.out)
+    assert.ok(r.out.includes('in lockstep'), r.out)
   })
-  const r = runGate(dir, { bin })
-  assert.equal(r.code, 0, r.out)
-  assert.ok(r.out.includes('in lockstep'), r.out)
-})
+}
 
 test('react walk failure: loud NOTE locally, red in CI — the invariant never silently vacates', () => {
   const local = greenFixture('1.2.3', { resolved: { reactExit: 1, reactList: '' } })

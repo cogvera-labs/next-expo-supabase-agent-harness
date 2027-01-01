@@ -24,13 +24,14 @@
     "types": []
   },
   "include": ["src"],
-  // Only what this package actually imports. @app/supabase is a manifest
-  // dependency (it is the sanctioned source of the client the DAL consumes) but
-  // is not referenced here: the DAL is typed against a structural port, so no
-  // declaration from that project is loaded. See src/data/port.ts.
+  // The workspace dependencies of package.json, one for one; the `contracts` gate
+  // holds the two equal. From @app/supabase this package imports only the error
+  // table (`@app/supabase/errors`, src/data/errors.ts). The DAL is typed against a
+  // structural port and never reaches a client. See src/data/port.ts.
   "references": [
     { "path": "../../contracts" },
     { "path": "../../platform/errors" },
-    { "path": "../../platform/events" }
+    { "path": "../../platform/events" },
+    { "path": "../../platform/supabase" }
   ]
 }

@@ -9,6 +9,7 @@ import {
   type PushDeviceTokensPageDto,
 } from '@app/contracts'
 import { type ActionOutcome, type AppError, appError, outcomeErr, outcomeOk } from '@app/errors'
+import { mapPostgresError } from '@app/supabase/errors'
 import { z } from 'zod'
 import { decodePushCursor, encodePushCursor, type PushCursor } from '../domain/cursor.js'
 import { pushTokenRowId } from '../server/push-token-id.js'
@@ -99,53 +100,26 @@ function keysetFilter(cursor: PushCursor): string {
 }
 
 // ---------------------------------------------------------------------------
-// SQLSTATE / PostgREST failure mapping. A denied WRITE raises 42501; a denied
+// Failure mapping. @app/supabase/errors owns the SQLSTATE table; this wraps it with
+// the two codes this vertical reads differently: a broken reference and a failed
+// CHECK mean the token moved under the caller, so both are a `conflict`. A denied
 // READ raises NOTHING (RLS filters SELECT), so this vertical never reports a
 // "denied read" — a read that finds nothing is `notFound`, preserving the
 // existence-oracle protection the RLS suite pins.
-// SOURCE: https://www.postgresql.org/docs/current/errcodes-appendix.html ·
-// https://docs.postgrest.org/en/v12/references/errors.html
+// SOURCE: https://www.postgresql.org/docs/current/errcodes-appendix.html
 // ---------------------------------------------------------------------------
 type PushOperation = 'register' | 'list' | 'remove'
-const RETRYABLE_CLASSES: ReadonlySet<string> = new Set(['08', '53', '57'])
+const FOREIGN_KEY_VIOLATION = '23503'
+const CHECK_VIOLATION = '23514'
 
 function mapFailure(failure: PushTokensFailure, operation: PushOperation): AppError {
-  switch (failure.code) {
-    case '42501':
-      // rlsDenied, not forbidden: one means the application said no, the other
-      // means the database said no, and they have different fixes.
-      return appError.rlsDenied({
-        relation: PUSH_TOKENS_TABLE,
-        message: `a row-security policy refused the ${operation}`,
-      })
-    case 'PGRST301':
-      return appError.unauthorized({
-        code: 'session_expired',
-        message: 'the access token was rejected',
-      })
-    case 'PGRST116':
-      return appError.notFound({ resource: 'push_token' })
-    case '23505':
-    case '23503':
-    case '23514':
-      return appError.conflict({
-        resource: 'push_token',
-        message: `the ${operation} conflicts with the current state of the token`,
-      })
-    default: {
-      // The driver's message is NEVER forwarded — PostgREST details quote column
-      // names and sometimes the offending value; only OUR sentence crosses the wire.
-      const sqlstateClass = failure.code?.slice(0, 2) ?? ''
-      return RETRYABLE_CLASSES.has(sqlstateClass)
-        ? appError.unavailable({
-            message: `the push-token store was unreachable during the ${operation}`,
-          })
-        : appError.unknown({
-            code: 'push_store_rejected',
-            message: `the push-token store rejected the ${operation}`,
-          })
-    }
+  if (failure.code === FOREIGN_KEY_VIOLATION || failure.code === CHECK_VIOLATION) {
+    return appError.conflict({
+      resource: 'push_token',
+      message: `the ${operation} conflicts with the current state of the token`,
+    })
   }
+  return mapPostgresError(failure, { relation: PUSH_TOKENS_TABLE, resource: 'push_token' })
 }
 
 function contractDrift(operation: PushOperation): AppError {

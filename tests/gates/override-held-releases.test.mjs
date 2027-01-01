@@ -1,5 +1,6 @@
 // The seeded workspace file holds two undeclared native packages at exact versions, and
-// Renovate never proposes the releases recorded as broken.
+// Renovate never proposes the releases recorded as broken. It also holds React Native's Metro
+// config at the catalog's React Native version (the last case).
 //
 // No workspace package declares react-native-reanimated or react-native-worklets. The first
 // is a peer of react-native-css-interop, which NativeWind brings, and the second a peer of
@@ -56,19 +57,19 @@ const HELD = [
   {
     name: 'react-native-reanimated',
     // 4.10.0 is not published. It stands for the next minor: the first rule skipped 4.8.0
-    // alone, so Renovate proposed 4.9.0, which drops 0.86 as well.
+    // alone, so Renovate proposed 4.9.0.
     broken: ['4.8.0', '4.8.1', '4.9.0', '4.10.0'],
-    hold: '4.7.2',
+    hold: '4.7.1',
     reactNative: ['0.86', '0.87', '0.88'],
-    why: "4.8 and later support React Native 0.87 and up, so on 0.86 the Android build stops at reanimated's assertMinimalReactNativeVersionTask",
+    why: "Expo SDK 58 bundles 4.7.1, and a later minor can drop the scaffold's React Native line, which stops the Android build at reanimated's assertMinimalReactNativeVersionTask",
   },
   {
     name: 'react-native-worklets',
     // 0.16.0 is not published, and stands for the next minor as above.
     broken: ['0.14.0', '0.14.3', '0.15.0', '0.16.0'],
-    hold: '0.13.1',
+    hold: '0.13.3',
     reactNative: ['0.86', '0.87', '0.88'],
-    why: '0.14 and later support React Native 0.87 and up, and react-native-reanimated 4.7.2 needs 0.13.x',
+    why: 'Expo SDK 58 bundles 0.13.3, and react-native-reanimated 4.7.1 needs 0.13.x',
   },
 ]
 
@@ -226,6 +227,29 @@ test('no shipped package declares a held package, so the override is the only pi
     const declaring = manifests.filter((rel) => read(rel).includes(`"${hold.name}"`))
     assert.deepEqual(declaring, [], `${hold.name} is named in a shipped manifest`)
   }
+})
+
+/**
+ * Why the override on React Native's Metro config does not match the catalog's React Native;
+ * empty when it does. The package is a peer of react-native's CLI plugin and of worklets that
+ * no package here declares, so with no override it resolves to the newest React Native's and
+ * brings a second Metro with it.
+ * @param {string} workspaceYaml
+ * @returns {string[]}
+ */
+function metroConfigProblems(workspaceYaml) {
+  const reactNative = catalogEntry(workspaceYaml, 'react-native')
+  const held = overrideEntry(workspaceYaml, '@react-native/metro-config')
+  if (held === reactNative) return []
+  return [`${WORKSPACE} overrides @react-native/metro-config to ${String(held)}, and the catalog pins react-native ${String(reactNative)}: they move together`]
+}
+
+test("the Metro config override is the catalog's React Native version", () => {
+  assert.deepEqual(metroConfigProblems(read(WORKSPACE)), [])
+  const pinned = (/** @type {string} */ line) => metroConfigProblems(yaml(line, '0.88.2'))
+  assert.deepEqual(pinned("  '@react-native/metro-config': 0.88.2"), [])
+  assert.match(pinned("  '@react-native/metro-config': 0.89.1").join(), /they move together/)
+  assert.match(pinned('  filler: 1.0.0').join(), /to null/)
 })
 
 const FIXTURE = {

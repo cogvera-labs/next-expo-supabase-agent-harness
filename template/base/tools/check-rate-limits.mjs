@@ -417,16 +417,21 @@ if (actionFiles.length === 0) {
   )
 }
 const actionsText = actionFiles.map((f) => readFileSync(`${ACTIONS_DIR}/${f}`, 'utf8')).join('\n')
+// The names the action modules pass, read out and compared as text: a name is data, and `$`,
+// which JavaScript allows in one, is an anchor in a pattern built from it (2.1.0, #288).
+const enforced = new Set(
+  [...actionsText.matchAll(/enforceActionRateLimit\(\s*(['"`])(.*?)\1/g)].map((m) => m[2]),
+)
 for (const name of Object.keys(budget.actions)) {
-  if (!new RegExp(`enforceActionRateLimit\\(\\s*['"\`]${name}['"\`]`).test(actionsText)) {
+  if (!enforced.has(name)) {
     errs.push(
       `${BUDGET} gives Server Action "${name}" bucket "${budget.actions[name]}", but no module under ${ACTIONS_DIR} calls enforceActionRateLimit('${name}') — a Server Action is a public HTTP endpoint with a generated id, so a budget it never consults limits nobody`,
     )
   }
 }
 // The other direction: an exported action with no budget entry.
-for (const m of actionsText.matchAll(/^export async function (\w*Action)\b/gm)) {
-  if (!Object.hasOwn(budget.actions, m[1])) {
+for (const m of actionsText.matchAll(/^export async function ([\p{ID_Continue}$]+)/gmu)) {
+  if (m[1].endsWith('Action') && !Object.hasOwn(budget.actions, m[1])) {
     errs.push(
       `${ACTIONS_DIR} exports "${m[1]}" but ${BUDGET} actions has no entry for it — every Server Action is a public endpoint, and one added without a budget is the same hole as an unmapped mutation`,
     )

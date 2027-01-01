@@ -48,7 +48,7 @@ describe('security route canonical states', () => {
     installMockSupabase({ holdListFactors: true })
     installMockServer(SHELL_API)
 
-    renderRouter('./app', { initialUrl: SECURITY.path })
+    await renderRouter('./app', { initialUrl: SECURITY.path })
 
     const loading = await screen.findByTestId(SECURITY.states.loading)
     expect(loading.props['accessibilityRole'] as string).toBe('progressbar')
@@ -59,7 +59,7 @@ describe('security route canonical states', () => {
     installMockSupabase()
     installMockServer(SHELL_API)
 
-    renderRouter('./app', { initialUrl: SECURITY.path })
+    await renderRouter('./app', { initialUrl: SECURITY.path })
 
     expect(await screen.findByTestId(SECURITY.states.empty)).toBeTruthy()
     expect(screen.getByText(en['security.enrol'])).toBeTruthy()
@@ -69,13 +69,13 @@ describe('security route canonical states', () => {
     installMockSupabase({ listFactorsFailure: 'network down' })
     installMockServer(SHELL_API)
 
-    renderRouter('./app', { initialUrl: SECURITY.path })
+    await renderRouter('./app', { initialUrl: SECURITY.path })
 
     expect(await screen.findByTestId(SECURITY.states.error)).toBeTruthy()
     // Swap the double to healthy first, so recovery is observable — the same
     // choreography the states sweep uses on the network routes.
     installMockSupabase()
-    fireEvent.press(screen.getByRole('button', { name: en['common.retry'] }))
+    await fireEvent.press(screen.getByRole('button', { name: en['common.retry'] }))
     expect(await screen.findByTestId(SECURITY.states.empty)).toBeTruthy()
   })
 })
@@ -85,10 +85,10 @@ describe('security actions', () => {
     installMockSupabase({ factors: [{ id: 'factor-1', friendly_name: 'Work phone' }] })
     installMockServer(SHELL_API)
 
-    renderRouter('./app', { initialUrl: SECURITY.path })
+    await renderRouter('./app', { initialUrl: SECURITY.path })
 
     expect(await screen.findByText('Work phone')).toBeTruthy()
-    fireEvent.press(screen.getByTestId('security-unenroll-factor-1'))
+    await fireEvent.press(screen.getByTestId('security-unenroll-factor-1'))
 
     // The double's factor list is stateful: the re-read after unenroll comes
     // back empty, so the EMPTY state appearing proves the screen re-read the
@@ -104,9 +104,9 @@ describe('security actions', () => {
     })
     installMockServer(SHELL_API)
 
-    renderRouter('./app', { initialUrl: SECURITY.path })
+    await renderRouter('./app', { initialUrl: SECURITY.path })
 
-    fireEvent.press(await screen.findByTestId('security-unenroll-factor-1'))
+    await fireEvent.press(await screen.findByTestId('security-unenroll-factor-1'))
 
     expect(await screen.findByTestId('toast-error')).toHaveTextContent(
       en['security.unenroll.failed'],
@@ -118,17 +118,17 @@ describe('security actions', () => {
     installMockSupabase()
     installMockServer(SHELL_API)
 
-    renderRouter('./app', { initialUrl: SECURITY.path })
+    await renderRouter('./app', { initialUrl: SECURITY.path })
 
     // Empty → open the ceremony.
-    fireEvent.press(await screen.findByText(en['security.enrol']))
+    await fireEvent.press(await screen.findByText(en['security.enrol']))
     const secret = await screen.findByTestId('mfa-enrol-secret')
     expect(secret).toHaveTextContent(MOCK_ENROLMENT.secret)
 
     // Verify the code; the double marks the factor verified, and the screen's
     // re-read — not a local append — is what puts the row on screen.
-    fireEvent.changeText(screen.getByTestId('mfa-enrol-code'), '123456')
-    fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
+    await fireEvent.changeText(screen.getByTestId('mfa-enrol-code'), '123456')
+    await fireEvent.press(screen.getByTestId('mfa-enrol-verify'))
 
     expect(await screen.findByText(en['security.factor.unnamed'])).toBeTruthy()
     expect(mockSupabaseCalls.verifies).toEqual([
@@ -140,10 +140,10 @@ describe('security actions', () => {
     installMockSupabase()
     installMockServer(SHELL_API)
 
-    renderRouter('./app', { initialUrl: SECURITY.path })
+    await renderRouter('./app', { initialUrl: SECURITY.path })
 
-    fireEvent.press(await screen.findByText(en['security.enrol']))
-    fireEvent.press(await screen.findByTestId('mfa-enrol-secondary'))
+    await fireEvent.press(await screen.findByText(en['security.enrol']))
+    await fireEvent.press(await screen.findByTestId('mfa-enrol-secondary'))
 
     expect(await screen.findByTestId(SECURITY.states.empty)).toBeTruthy()
     expect(mockSupabaseCalls.verifies).toHaveLength(0)

@@ -1283,6 +1283,11 @@ jobs:
             missing=1
           fi
           exit "$missing"
+      # #316: Next writes agent instructions of its own when the dev server starts, and the
+      # scaffold turns that off. The script starts the server twice; the second start, with the
+      # options taken out, must write the file, which is what lets the first one fail.
+      - name: next dev leaves apps/web as it found it
+        run: node scripts/ci/next-dev-clean.mjs .selftest/boot
       - name: RLS runner FAILS CLOSED without a database (CI=true)
         working-directory: .selftest/boot
         run: |
@@ -1894,6 +1899,133 @@ jobs:
             exit 1
           fi
           echo "OK: validate green after eject; migrations accepted $notes deletion(s) on the manifest record"
+
+  # ---------------------------------------------------------------------------
+  # THE OPT-IN MODULES, ENABLED. No lane turned one on before 2.1.0, and four defects reached
+  # a release that way: a solution file that never listed the new package (#343), a first
+  # commit the secret scan refused (#344), a sweep that looked its screens up by position and
+  # swept the wrong ones (#342), and a parked file that kept lint red. This enables every
+  # module there is on both scaffolds, commits the way a person would, through the hooks and
+  # with gitleaks installed, and holds the result to the whole chain. The module list is
+  # template/modules/ itself, so a new module joins the day it lands. No database: no module
+  # adds a table, and bootstrap-linux has the live stack.
+  # ---------------------------------------------------------------------------
+  modules:
+    strategy:
+      fail-fast: false
+      matrix:
+        scaffold: [default, with-demo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Bootstrap a project from the template
+        env:
+          SCAFFOLD: ${{ matrix.scaffold }}
+        run: |
+          flags=(--tier core --yes)
+          if [ "$SCAFFOLD" = with-demo ]; then flags+=(--with-demo); fi
+          node installer/cli.mjs init --dir "$GITHUB_WORKSPACE/.selftest/modules" "${flags[@]}"
+      - name: Git baseline + corepack (lefthook prepare and the diff-based gates need a repo)
+        working-directory: .selftest/modules
+        run: |
+          git init -q -b main
+          git config user.email selftest@localhost
+          git config user.name selftest
+          git add -A
+          git commit -qm 'chore: scaffold baseline'
+          git tag baseline
+          corepack enable
+          corepack prepare --activate
+      # The version and checksum are the ones the scaffold's own workflow pins, read from it, so
+      # there is one place to bump and this lane runs what a project runs.
+      - name: Install the gitleaks the scaffold pins
+        working-directory: .selftest/modules
+        run: |
+          version="$(sed -n 's/^ *GITLEAKS_VERSION: *//p' .github/workflows/gitleaks.yml)"
+          sum="$(sed -n 's/^ *GITLEAKS_SHA256: *//p' .github/workflows/gitleaks.yml)"
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
+          echo "${sum}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+      - name: pnpm install (the baseline lockfile, and the commit hooks)
+        working-directory: .selftest/modules
+        run: node "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.mjs" --no-frozen-lockfile
+      - name: Enable every module, and add the one register row a README asks a person for
+        working-directory: .selftest/modules
+        run: |
+          for dir in "$GITHUB_WORKSPACE"/template/modules/*/; do
+            node "$GITHUB_WORKSPACE/installer/cli.mjs" enable "$(basename "$dir")" --dir .
+          done
+          node "$GITHUB_WORKSPACE/scripts/ci/add-documented-rows.mjs" .
+          node "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.mjs" --no-frozen-lockfile
+      - name: The first commit goes through the hooks, secret scan included
+        working-directory: .selftest/modules
+        run: |
+          git add -A
+          git commit -m 'chore: enable every module' 2>&1 | tee "$RUNNER_TEMP/commit.log"
+          if grep -q 'SKIP secrets scan' "$RUNNER_TEMP/commit.log"; then
+            echo '::error::the pre-commit hook found no gitleaks, so this commit proved nothing about the scan'
+            exit 1
+          fi
+          test -z "$(git status --porcelain)" || { git status --short; echo '::error::the commit left the tree dirty'; exit 1; }
+      - name: The published test key is exempt, and a different key in the same file is not
+        env:
+          HARNESS_TEST_REQUIRE_GITLEAKS: '1'
+        run: node --test tests/gates/gitleaks-config.test.mjs
+      # env -u GITHUB_BASE_REF: the scaffold is a different repository (see THE GATE in
+      # bootstrap-linux for why a step-level empty string does not reach the child).
+      - name: Validate with every module on
+        working-directory: .selftest/modules
+        env:
+          HARNESS_REQUIRE_TOOLCHAINS: '1'
+        run: env -u GITHUB_BASE_REF node tools/validate.mjs --min-floor
+      - name: The modules' own unit tests (vitest is the Stop chain's, not validate's)
+        working-directory: .selftest/modules
+        run: pnpm exec vitest run
+      - name: 'Canary 40: rename a route id → the deep accessibility sweep must FAIL, naming it'
+        working-directory: .selftest/modules
+        run: |
+          sed -i "s/id: 'security'/id: 'safety'/" apps/mobile/src/routes.ts
+          git diff --quiet && { echo '::error::the edit changed nothing: routes.ts no longer has a security route'; exit 1; }
+          if pnpm --filter mobile exec jest __tests__/a11y-deep.test.tsx > "$RUNNER_TEMP/sweep.log" 2>&1; then
+            tail -n 40 "$RUNNER_TEMP/sweep.log"
+            echo '::error::CANARY: the sweep passed with a route it has no driver for, so a new screen would ship unswept'
+            exit 1
+          fi
+          if ! grep -q '"safety"' "$RUNNER_TEMP/sweep.log"; then
+            tail -n 60 "$RUNNER_TEMP/sweep.log"
+            echo '::error::the sweep failed, but it did not name the renamed route (log above)'
+            exit 1
+          fi
+          git checkout -q -- apps/mobile/src/routes.ts
+          echo 'canary OK: the sweep went red and named the route'
+      # What a module brought, `disable` takes away: the only files that may still differ from
+      # the baseline are the lockfile, the installer's record and the row added by hand.
+      - name: Disable every module, and the baseline is back
+        working-directory: .selftest/modules
+        run: |
+          for dir in "$GITHUB_WORKSPACE"/template/modules/*/; do
+            node "$GITHUB_WORKSPACE/installer/cli.mjs" disable "$(basename "$dir")" --dir .
+          done
+          git add -A
+          left="$(git diff --cached --name-status baseline -- . ':!pnpm-lock.yaml' ':!.harness/manifest.json' ':!tools/resilience.json')"
+          if [ -n "$left" ]; then
+            echo "$left"
+            echo '::error::disabling every module did not give the baseline back'
+            exit 1
+          fi
+          echo 'OK: with every module off again, the tree is the baseline'
 
   # ---------------------------------------------------------------------------
   # The mobile<->web integration lane, proven on a REAL scaffold: apps/web hosts
@@ -2577,7 +2709,7 @@ jobs:
   # the mutation flow against the real server, the perf-harness marker — and the
   # two device canaries no repo test can run: a broken testID must red the
   # device sweep while the agent-time jest lane stays GREEN (Canary 19, the
-  # honest-loss proof, both halves asserted), and a 300ms busy-loop on the
+  # honest-loss proof, both halves asserted), and a 1s busy-loop on the
   # ranking path must flip the perf marker (Canary 20).
   # ---------------------------------------------------------------------------
   maestro-smoke:

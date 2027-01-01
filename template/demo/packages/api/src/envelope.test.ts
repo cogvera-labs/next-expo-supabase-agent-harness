@@ -239,7 +239,7 @@ describe('domain failures are values, never throws', () => {
       // `rlsDenied`, not `forbidden`: the database said no, not the application.
       error: appError.rlsDenied({
         relation: 'notes',
-        message: 'a row-security policy refused the create',
+        message: 'a row-security policy refused the write',
       }),
     })
   })

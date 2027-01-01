@@ -97,7 +97,10 @@ initPlan shape are asserted statically by the pgTAP structural suite and the `sc
 ## Mobile (jest-expo)
 
 React Native Testing Library for feature components and screens (accessible-name/role queries;
-`renderRouter` from `expo-router/testing-library` for router-aware screens). Drive the
+`renderRouter` from `expo-router/testing-library` for router-aware screens). From
+Testing Library 14 on (Expo SDK 58), `render`, `renderRouter`, `renderHook`, `fireEvent` and
+`act` return promises: `await` each one, or `lint` reds it and the assertion after it can read a
+tree that has not rendered. On 13 they do not, and `lint` reds the `await`. Drive the
 loading/empty/error states through the testIDs the screen declares in `src/routes.ts` (the
 states-sweep pattern iterates `ROUTES`). Stub the API at the `src/testing/mock-server.ts` seam
 (`mockApiClient()` / `installMockServer(handlers)`), never a bare global `fetch` stub. Fabric

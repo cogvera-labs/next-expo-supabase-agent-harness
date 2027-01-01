@@ -408,14 +408,10 @@ if (existsSync(EOL_PATH)) {
   // version is that Expo publishes no end-of-life date in any machine-readable form, so
   // there is nothing to derive, and computing one from "approximately one year" would put
   // this file's arithmetic behind a vendor's name.
-  const support = judgeSupported({
-    register,
-    path: EOL_PATH,
-    catalogPins,
-    resolved: existsSync('pnpm-lock.yaml')
-      ? parseLockVersions(readFileSync('pnpm-lock.yaml', 'utf8'))
-      : new Map(),
-  })
+  const resolved = existsSync('pnpm-lock.yaml')
+    ? parseLockVersions(readFileSync('pnpm-lock.yaml', 'utf8'))
+    : new Map()
+  const support = judgeSupported({ register, path: EOL_PATH, catalogPins, resolved })
   eolErrs.push(...support.problems)
   // A pin kept on a line its vendor has dropped is said out loud on every run, green ones
   // included. `?? []` because a lib/eol.mjs an install edited stays at its older shape.
@@ -434,6 +430,7 @@ if (existsSync(EOL_PATH)) {
       production,
       dependents,
       haveLock: true,
+      resolved,
     })
     eolErrs.push(...census.problems)
     // The ARRIVAL half, judged against the installed release rather than a calendar. With no
@@ -452,6 +449,7 @@ if (existsSync(EOL_PATH)) {
         path: EOL_PATH,
         running,
         cmp: cmpDotted,
+        resolved,
       }),
     )
     if (eolErrs.length === 0 && arrivalErrs.length === 0) {
@@ -533,15 +531,18 @@ if (eolErrs.length > 0) {
 // re-date's channel to them.
 //
 // THE UPSTREAM DISCHARGE CAME AT 2.0.4 (2026-10-21): @expo/config-plugins 57.0.11 depends on
-// xcode ^4.0.0, which has no uuid dependency, so the template's uuid row is deleted and a
-// fresh scaffold carries no production-scope removalTarget. The ramp stays as it is until
-// 2.1.0: an install still holding the seeded row keeps its "2.1.0" date until it deletes the
-// row, which its own census asks for at its next re-resolve.
+// xcode ^4.0.0, which has no uuid dependency, so the template's uuid row is deleted. An install
+// still holding the seeded row keeps its "2.1.0" date until it deletes the row, which its own
+// census asks for at its next re-resolve.
 //
-// SINCE 2.0.15 A FRESH SCAFFOLD CARRIES TWO "2.1.0" DATES AGAIN: the fontfaceobserver row and
-// the react-native 0.86 exception. This ramp is inert for them (their installs start at
-// 2.0.15, past minVersion 2.0.0), so the 2.1.0 release either removes both, with the move to
-// Expo SDK 58, or moves both dates and re-opens the ramp at its own minVersion.
+// EXTENDED A FIFTH TIME AT 2.1.0 — to (minVersion 2.1.0, until 2.2.0) — by the standing rule,
+// for a register 2.0.15 seeded with two "2.1.0" dates: the fontfaceobserver row and the
+// react-native 0.86 exception. 2.1.0 moves the template to Expo SDK 58, where neither is
+// needed, but an install moves its own SDK, and until it does both are still true of its tree.
+// So the template keeps them for a tree on SDK 57 only (`appliesWhen` in tools/eol.json),
+// dated 2.2.0. An install that has not taken that copy meets its old date here as a NOTE for
+// one release, and the 2.1.0 record's seededSourceFixes probe on '"removalTarget": "2.1.0"'
+// names the remedy.
 //
 // THE DEFECT IT FIXES, found by the upgrade lane on the v0.11.0 tag and not before it.
 // `rampNote` is INERT when baseVersion >= minVersion, so minVersion 0.10.0 meant a
@@ -559,8 +560,8 @@ if (eolErrs.length > 0) {
 // The comment lives HERE and not inside the condition, for the reason the 0.7.0 site records.
 if (arrivalErrs.length > 0) {
   if (
-    rampNote(GATE, '2.0.0', "the arrival of tools/eol.json's removalTarget dates", {
-      until: '2.1.0',
+    rampNote(GATE, '2.1.0', "the arrival of tools/eol.json's removalTarget dates", {
+      until: '2.2.0',
     })
   ) {
     for (const e of arrivalErrs) console.log(`${GATE}: NOTE — (ramp) ${e}`)
@@ -690,7 +691,7 @@ try {
 // resolves more than one react. Test/build tooling that runs out-of-bundle (jest/metro/
 // babel + the test renderer) is exempt — its react never ships and may legitimately differ.
 const REACT_TOOL_SUBTREE =
-  /^(?:expo(?:-|$)|@expo\/|jest(?:-|$)|babel-|@babel\/|metro(?:-|$)|react-test-renderer$|@testing-library\/|react-native-css-interop$)/
+  /^(?:expo(?:-|$)|@expo\/|jest(?:-|$)|babel-|@babel\/|metro(?:-|$)|(?:react-)?test-renderer$|@testing-library\/|react-native-css-interop$)/
 try {
   const out = runCmd('pnpm list -r --depth Infinity react --json')
   const reactsIn = (node) => {

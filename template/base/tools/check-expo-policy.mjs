@@ -13,7 +13,7 @@
 //   2. runtimeVersion stays exactly { policy: 'appVersion' } — the
 //      deterministic, PR-reviewable OTA compatibility boundary
 //   3. engine floor: jsEngine absent-or-hermes, newArchEnabled absent-or-true,
-//      useHermesV1 never false (SDK 57 forces the New Architecture on — an
+//      useHermesV1 never false (the New Architecture is always on since SDK 55 — an
 //      explicit opt-out attempt still reds, because it documents wrong intent)
 //   4. transport: no NSAllowsArbitraryLoads, ATS exception domains
 //      loopback-only, no usesCleartextTraffic anywhere in the resolved config
@@ -177,7 +177,7 @@ function checkEngine() {
   // SOURCE: https://docs.expo.dev/guides/new-architecture/
   if (cfg.newArchEnabled !== undefined && cfg.newArchEnabled !== true) {
     errs.push(
-      `newArchEnabled must be absent or true (got ${JSON.stringify(cfg.newArchEnabled)}) — SDK 57 forces the New Architecture on, so an explicit opt-out is dead config documenting the wrong intent`,
+      `newArchEnabled must be absent or true (got ${JSON.stringify(cfg.newArchEnabled)}) — the New Architecture is always on since SDK 55, so an explicit opt-out is dead config documenting the wrong intent`,
     )
   }
   for (const [prefix, obj] of [
@@ -192,7 +192,7 @@ function checkEngine() {
     }
     if (obj.useHermesV1 === false) {
       errs.push(
-        `${prefix}useHermesV1: false — Hermes V1 is the SDK 57 default and the harness floor; do not opt back out`,
+        `${prefix}useHermesV1: false — Hermes V1 became the default in SDK 57 and is the harness floor; do not opt back out`,
       )
     }
   }
@@ -675,7 +675,7 @@ function checkExportCompliance(policy) {
   }
 }
 
-// 11c. Privacy manifests: never REQUIRED (SDK 57 packages self-declare their
+// 11c. Privacy manifests: never REQUIRED (Expo's packages self-declare their
 // own PrivacyInfo.xcprivacy; an empty guessed app-level block is dead config
 // documenting wrong intent) — but whatever IS declared must be well-formed and
 // in reviewed lockstep with the policy.

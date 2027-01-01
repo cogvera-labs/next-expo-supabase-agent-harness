@@ -36,7 +36,7 @@ what the agent sees. It is rendered from
 [docs/media/harness-demo.tape](docs/media/harness-demo.tape), whose commands a test
 replays on every pull request.
 
-**Status: stable (2.0.x).** CI proves the scaffold on Linux, and on macOS without
+**Status: stable (2.1.x).** CI proves the scaffold on Linux, and on macOS without
 the database gates. The installer's unit tests run on Linux, Windows and macOS.
 `pnpm validate` has never run in CI on Windows. See [Limitations](#limitations).
 
@@ -154,7 +154,7 @@ rules; hooks, gate scripts and CI enforce them.
 ```
 
 - **Before a tool runs.** PreToolUse guards check every shell command, file write and MCP
-  call against 151 guard-rule ids, and deny a match with the rule's message, which says why.
+  call against 152 guard-rule ids, and deny a match with the rule's message, which says why.
 - **Before a turn ends.** The Stop hook runs the validate chain, the RLS isolation suites,
   the unit suites with coverage and its other steps itself, and exits 2 while one is red. A
   turn still red at Claude Code's block cap ends, and the next turn is told.
@@ -162,13 +162,13 @@ rules; hooks, gate scripts and CI enforce them.
   early, row-level security and migrations in the middle, both apps' builds near the end.
   Each gate has a can-fail proof, a recorded way to make it fail
   ([gates catalog](template/base/docs/harness/gates-catalog.md)), and this repository's CI
-  refuses a gate or guard rule without one. 39 canaries, numbered CI steps, break a real
+  refuses a gate or guard rule without one. 40 canaries, numbered CI steps, break a real
   scaffold to watch the matching check go red.
 - **Before a merge.** CI runs the chain against `tools/validate.floor.json`, a frozen,
   hash-pinned copy of the gate list (the CI floor), so a project cannot quietly remove a
   gate. A gate missing its database or toolchain skips loudly on a laptop and fails in CI.
 
-Nine hooks ship in all; the
+Ten hooks ship in all; the
 [hook map](template/base/docs/harness/README.md#the-hook-map-deterministic-enforcement) says
 when each runs and what it enforces.
 
@@ -179,7 +179,7 @@ and where it stops.
 
 ```text
 apps/web               Next.js 16 App Router; serves the tRPC API to both apps
-apps/mobile            Expo SDK 57 with Expo Router, React Native 0.86
+apps/mobile            Expo SDK 58 with Expo Router, React Native 0.88
 packages/api           framework-neutral tRPC 11 router
 packages/contracts     zod schemas shared by both apps
 packages/platform/*    env, errors, events, observability, rate limiting, Supabase clients

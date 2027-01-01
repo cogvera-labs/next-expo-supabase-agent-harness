@@ -62,8 +62,8 @@ afterEach(() => {
 })
 
 async function composeNote(title: string): Promise<void> {
-  fireEvent.changeText(await screen.findByTestId('note-composer-input'), title)
-  fireEvent.press(screen.getByTestId('note-composer-submit'))
+  await fireEvent.changeText(await screen.findByTestId('note-composer-input'), title)
+  await fireEvent.press(screen.getByTestId('note-composer-submit'))
 }
 
 describe('notes optimistic create', () => {
@@ -77,7 +77,7 @@ describe('notes optimistic create', () => {
       notesList: () => listPage([EXISTING]),
       notesCreate: () => held,
     })
-    renderRouter('./app')
+    await renderRouter('./app')
     await screen.findByText('First note')
 
     await composeNote('Fresh note')
@@ -112,7 +112,7 @@ describe('notes optimistic create', () => {
         error: appError.unknown({ message: 'note storage exploded' }),
       }),
     })
-    renderRouter('./app')
+    await renderRouter('./app')
     await screen.findByText('First note')
 
     await composeNote('Doomed note')
@@ -141,7 +141,7 @@ describe('notes optimistic create', () => {
       // screen never learns there were two channels.
       notesCreate: () => ({ ok: false, error: appError.unauthorized() }),
     })
-    renderRouter('./app')
+    await renderRouter('./app')
     await screen.findByText('First note')
 
     await composeNote('Signed out note')
@@ -160,7 +160,7 @@ describe('notes optimistic create', () => {
       // Held forever: the optimistic row must stand on its own.
       notesCreate: () => new Promise<never>(() => undefined),
     })
-    renderRouter('./app')
+    await renderRouter('./app')
     await screen.findByTestId('home-empty')
 
     await composeNote('Fresh note')
@@ -177,10 +177,10 @@ describe('notes optimistic create', () => {
       notesList: () => listPage([]),
       notesCreate: creates,
     })
-    renderRouter('./app')
+    await renderRouter('./app')
     await screen.findByTestId('home-empty')
 
-    fireEvent.press(await screen.findByTestId('note-composer-submit'))
+    await fireEvent.press(await screen.findByTestId('note-composer-submit'))
 
     // Field's three-channel contract: the alert line carries the catalog copy,
     // and the same sentence rides the control's accessibilityHint.
@@ -193,12 +193,29 @@ describe('notes optimistic create', () => {
     expect(creates).not.toHaveBeenCalled()
   })
 
+  it('a title of only spaces is refused inline: no toast, and no call to the server', async () => {
+    const creates = jest.fn(() => ({ ok: true as const, data: SERVER_NOTE }))
+    installMockServer({
+      systemHealth: HEALTH,
+      notesList: () => listPage([]),
+      notesCreate: creates,
+    })
+    await renderRouter('./app')
+    await screen.findByTestId('home-empty')
+
+    await composeNote('   ')
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByTestId('toast-error')).toBeNull()
+    expect(creates).not.toHaveBeenCalled()
+  })
+
   it('the connection indicator reports the health procedure version through role=status', async () => {
     installMockServer({
       systemHealth: () => ({ ok: true as const, version: '9.9.9' }),
       notesList: () => listPage([]),
     })
-    renderRouter('./app')
+    await renderRouter('./app')
     const status = await screen.findByTestId('connection-status')
     await waitFor(() => {
       // exact:false — the version is interpolated INTO the catalog sentence.

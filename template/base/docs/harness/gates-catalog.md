@@ -414,6 +414,20 @@ commit, after which `update` parks each later upstream change to the census for 
 (the upgrade runbook's "Forking an owned file"). The write guard's `exports-walls-census` row
 denies an agent's edit with the same path, and `scaffold-slice` prints it as a `next:` line.
 No verdict changes: `gate-integrity` already redded the edit the row denies.
+**A project's own verticals are sanctioned in the project census (2.1.0, #160).**
+`tools/exports-walls.project.json` is seeded, shaped `{comment, entries: [{package,
+reason}]}`, and read as empty when absent. Both consumers read the union of the two files
+through one reader, `tools/lib/workspace-tiers.mjs`, which the duplication sweep reads too, so
+none can disagree. The project file is closed: an entry must name a package under
+`packages/verticals/`, carry a non-empty reason, appear once, and not repeat a package the
+owned census lists (that red names both files); a file that does not parse or has no `entries`
+array fails loud. It is write-guarded (`exports-walls-project`, the shared deny text) and
+proposable, so an agent stages the whole file under `harness-proposals/` and a human runs
+`apply-proposal`. The red for an unsanctioned vertical, the mobile wall's red for a vertical,
+and `scaffold-slice`'s `next:` line name this file and that flow; the owned census's human
+path remains for every other package. No verdict tightens: the file starts empty, and every
+new red is about its own contents. The dependency-cruiser rules read neither file: no rule
+there keys off the census.
 **check-workspace-deps** (the declared-dependency allow-matrix):
 apps/mobile may take a runtime `@app/*` dependency only if it is sanctioned OR
 universally-importable (the error/event kernel, the wire contracts, the RN-only design
@@ -442,7 +456,14 @@ Deliberately NOT law: the presence of `domain/` or `events.ts` at all — a thin
 read-only vertical legitimately has neither, and a directory-shaped mandate would be
 the max-lines mistake in another form; a vertical that names those two differently
 escapes their convention-keyed laws and owes the architecture-reviewer's judgment,
-while the tree-wide laws above hold whatever it is called. Escape: reviewed
+while the tree-wide laws above hold whatever it is called.
+**One client import is allowed (2.1.0, #159):** exactly `@app/supabase/errors`, the
+platform's SQLSTATE-to-`AppError` table, so that a vertical wraps `mapPostgresError`
+instead of copying it. It is allowed while `packages/platform/supabase/package.json`
+points `./errors` at `src/errors.ts` and that file imports nothing but `@app/errors`
+(`import type` aside); otherwise the import reds and names the reason. The file is read
+as text, like every source here, and an import the scan does not recognise counts
+against it. Escape from the laws: reviewed
 `tools/vertical-anatomy-allow.json` (seeded, `{package, law, path?, reason ≥ 40,
 reviewedOn}`), closed BOTH ways — a stale entry reds. Two ramps, partitioned by the
 finding's vintage: the directory keying's findings ramped for pre-0.9.5 installs until
@@ -450,10 +471,29 @@ finding's vintage: the directory keying's findings ramped for pre-0.9.5 installs
 install); the behavior keying's WIDENED findings ramped for pre-1.0.0 installs until
 1.1.0 (`boundaries-anatomy-widening-ramp-expiry`, expired — hard for every install since
 1.1.0). The allow-file shape problems and the zero-files-scanned floor are never ramped.
+**The rule of two (2.1.0, #176; law 6 of the same script).** Every export of a
+`packages/shared/*` package needs at least two importing workspaces, tests excluded. Shared
+code with one consumer is a second home one import hop from it, and knip reds only an export
+with no importer at all. The count is `tools/lib/importers.mjs`, the importer index the
+duplication sweep reads: a named or default import counts for each name it binds (`import
+type` included, so a type two workspaces import is shared), a namespace import or a literal
+`import()`/`require()` uses every export, a pure re-export is followed to the importer behind
+it, and a test file never counts. Only TypeScript files are read, so an import in a `.js`,
+`.jsx`, `.mjs` or `.cjs` file does not count. The importing workspace is the deepest `package.json`
+directory above the file; the shared package's own files are not one. One importing
+workspace reds "`<pkg>` export `<name>` is imported only by `<workspace>`: inline it into its
+one consumer"; none reds "… is imported by no workspace: delete it". There is no exemption
+and no allow file, and the advisory `single-consumer` family leaves `packages/shared/*` to
+this law. With no `packages/shared` the `ok` line says `0 shared package(s)`. Ramped for
+installs below 2.1.0 until 2.2.0 (`boundaries-rule-of-two-ramp-expiry`): an install that
+made its own `packages/shared/*` first meets it as NOTEs.
 **Anti-vacuity:** add a `./client` export to a package with no census entry → FAIL
 naming it; make `@app/api` a runtime mobile dependency → FAIL "import type only"; make one
 vertical depend on another → FAIL "verticals never import each other"; put a `node:fs`
-import in a domain file → FAIL naming file and law; hollow out every vertical's src →
+import in a domain file → FAIL naming file and law; add an `@app/env` import to the
+platform's `errors.ts` while a vertical imports `@app/supabase/errors`, or point that
+export at `src/index.ts` → FAIL naming which; add a `packages/shared/fmt` export only
+`apps/web` imports → FAIL "imported only by apps/web"; hollow out every vertical's src →
 FAIL "scanned ZERO files".
 
 **A wall the worked example provides (2.0.0).** The `@app/notes` row of
@@ -702,7 +742,8 @@ a matched major BELOW the floor reds naming both numbers, the in-force date and 
 source; and a `store-policy.json` carrying no `iosToolchain` record while `eas.json`
 exists reds, because a floor nobody reviewed is not a floor (the file is harness-owned —
 `update` restores it). The template pins the CONCRETE image `macos-tahoe-26.5-xcode-26.6`
-(the `sdk-57` alias's resolution on 2026-08-08), never the alias. Ramped for pre-0.7.0
+(the `sdk-57` alias's resolution on 2026-08-08), never the alias; its Xcode is above the 26.4
+Expo SDK 58 needs. Ramped for pre-0.7.0
 installs (their seeded `eas.json` predates the pin; the `seededSourceFixes` channel
 carries it) with dated NOTEs until 0.8.0. Honest limit: no lane runs an EAS build, so an
 image RETIRED upstream is invisible here — the pin's freshness rides the consumer's next
@@ -732,7 +773,7 @@ judged against the installed harness version, never a calendar.
 **The trap that nearly shipped, recorded because the fix is not obvious.** pnpm records a
 RESOLVED PEER as an ordinary snapshot edge, with no marker separating *I depend on this* from
 *my consumer must supply this*. `expo-router` peer-depends on `@testing-library/react-native`,
-so a naive walk dragged jest 29 — and the deprecated `glob@7` and `inflight` inside it — into
+so a naive walk dragged jest — and the deprecated `glob` and `inflight` inside it — into
 the "production" closure of a tree where the testing library is a devDependency. A control
 that reds a correct tree is a control somebody deletes. The correction is narrow on purpose:
 a peer edge is skipped only when the peer is satisfied by a **dev-declared** package, because
@@ -752,7 +793,8 @@ strongest row in the file: it publishes a numbered commitment — *"we're commit
 the latest 3 minor series"* — and a dated table naming a support tier per minor series.
 **A dated exception carries a pin on an unsupported line (2.0.15).** Two vendors can disagree:
 Expo SDK 57 requires `react-native` 0.86 and Expo still supports it, while React Native stopped
-supporting 0.86 when 0.89 shipped. Leaving 0.86 in `supported` would make the register say
+supporting 0.86 when 0.89 shipped. The template left both at 2.1.0, so a fresh scaffold is on
+supported lines, and a project still on SDK 57 needs the exception. Leaving 0.86 in `supported` would make the register say
 something false about the vendor, so a `products[]` row may carry `exceptions[]` instead, each
 one `{line, removalTarget, reason}`. The step then prints
 `UNSUPPORTED BY ITS VENDOR, carried by exception` on every run. An exception covers one line. It
@@ -761,6 +803,15 @@ vendor does support the line, and when the reason or the target is missing. The 
 release and not a calendar date, because the chain reads no clock; the 31-day review window is
 the calendar bound. An exception changes what the gate accepts and nothing about the risk: a
 fault in the unsupported version still gets no fix from its vendor.
+**An entry can say which tree it is for (2.1.0).** The harness's own copy of the register reaches
+projects on Expo SDK 57 with jest 29 and on SDK 58 with jest 30, and the two resolve different
+deprecated packages. A `deprecated[]` row or an `exceptions[]` entry may therefore carry
+`appliesWhen: {package, majors}`, judged against the lockfile (and, for a `products[]` pin, the
+catalog). Where it applies, the entry is judged as any other. Where it does not, it accepts
+nothing, is never stale and has no date, so the register stays strict on both kinds of tree.
+**Anti-vacuity:** a package whose only row is for another tree reds as unlisted; a row that
+applies and names nothing the lockfile resolves reds as stale; a condition without a package name
+or with an empty `majors` reds as malformed.
 **The upgrade cost, paid in the same diff.** `tools/eol.json` is seeded and **deliberately
 planted**, so an existing install receives the harness's own rows on its next `update` — and a
 consumer's lockfile is a *superset* of the harness's, so those rows will not cover everything
@@ -1351,7 +1402,7 @@ project's posture lives in its `[remotes]` blocks or the Dashboard, and neither 
 here. `auth.email.enable_confirmations` is where that gap is loudest — `false` is correct
 locally and wrong in production — and `tools/auth-posture.json` says so in writing.
 
-**Deferred to 2.1.0: asking the CLI directly** (deferral ledger: `auth-posture-cli-census`).
+**Deferred to 2.2.0: asking the CLI directly** (deferral ledger: `auth-posture-cli-census`).
 A check that read the CLI's own deprecation
 warnings was built, worked, and found a real defect — the harness shipped `[inbucket]` against a
 CLI that renamed it to `[local_smtp]` and warns on every command, with nothing reading the
@@ -1360,38 +1411,13 @@ effects: `config push` needs a project ref, `functions list` needs an access tok
 `status` — the one that works — binds to whatever stack holds the default ports (it reported
 *another project's* containers during the spike) and prints `SECRET_KEY` and `JWT_SECRET` into
 output the gate would then handle. A control that reads a neighbour's stack and handles their
-credentials is not a control. The `[inbucket]` defect itself is fixed; the standing check waits
-on an UPSTREAM condition — a side-effect-free `config lint`-shaped subcommand, re-checked at
-every CLI pin bump — and the date is no longer decoration: this sentence, the twin notes in
-`tools/auth-posture.json` and `tools/check-auth-posture.mjs`, and the `tools/deferrals.json`
-entry are closed both ways by the `docs-sync` deferral scan, which reds the release the target
-arrives. The first deferral of this check rolled past its own date with nothing reading it;
-this one cannot — and the mechanism has now fired THREE times as designed: at 0.8.0 the arrival
-forced the re-check (CLI 2.113.0, config group still push-only, the ask open as
-supabase/cli#5894) and a reviewed four-site move to 0.9.0; at 0.9.0 it fired again against an
-unchanged upstream (latest still 2.113.0, the v2.114.0 betas' only config-adjacent change a
-docker image bump, #5894 still open with no milestone and no linked PR) and moved to 0.10.0;
-at 0.10.0 (2026-08-13) it fired against a REAL pin bump for the first time — latest moved to
-2.114.0 (GA 2026-08-12), the CLI became a pnpm/nx monorepo and the Go CLI moved to
-`apps/cli-go`, and `apps/cli-go/cmd/config.go` at tag v2.114.0 STILL registers `push` alone
-(read at the tag, not inferred from the release notes, whose config-adjacent entries are
-`--project-ref`, skip-vault-sync and stack persistence); #5894 remains open with no milestone,
-no linked PR and zero comments, so the date moved to 0.11.0. Re-checked again at the 0.11.0
-arrival (2026-08-15) against the issue itself: still open, still no milestone, still no
-linked PR, so the standing rule moved it to 0.12.0 — a release that was never cut, so the date
-arrived at the 1.0.0 cut and was re-checked there (2026-08-16): #5894 still open, still zero
-comments, still no milestone, npm latest still 2.114.0, so it moved to 1.1.0. At the 1.1.0
-cut (2026-09-29) it arrived again: #5894 still open with no milestone, no linked PR and zero
-comments, the CLI reference still documenting `config push` as the only `config` subcommand,
-and npm latest at 2.118.0, the version the catalog pins exactly, so it moved to 1.2.0.
-1.2.0 was never cut, so the date arrived at the 2.0.0 cut (2026-09-30): #5894 still open with
-no milestone, no linked PR and no comments, the reference still listing `config push` alone,
-and npm latest at 2.119.0 while the catalog pin stayed at 2.118.0, so it moved to 2.1.0.
-The 0.8.0 move licensed itself "once"; the second firing proved the shape recurs, so the rule
-is now standing: each arrival with the upstream condition unmet forces the re-check and a
-one-release move in a reviewed diff — the discharge happens only when the side-effect-free
-subcommand actually ships. The third firing is the one that tested the rule's own premise: the
-re-check clause says "at every CLI pin bump", and this is the first bump it has actually met.
+credentials is not a control. The `[inbucket]` defect itself is fixed. The subcommand the check
+needs now exists: Supabase CLI 3.2.0 added `supabase config validate`, which modifies nothing
+and does not contact the Supabase API. No 2.x release has it and the catalog pins 2.118.0, so
+the check waits for the template's own move to CLI 3, a major with breaking changes. This
+sentence, the twin notes in `tools/auth-posture.json` and `tools/check-auth-posture.mjs`, and
+the `tools/deferrals.json` entry are closed both ways by the `docs-sync` deferral scan, which
+reds the release the target arrives.
 
 Static, <100ms, no Docker, no install: a hand-written TOML reader
 (`tools/lib/toml.mjs`) over the committed file, for the same reason every other gate hand-parses
@@ -1725,12 +1751,19 @@ adding OR removing an action, event or query without `pnpm gen` reds. Needs an
 install (tsx, to walk the runtime router/catalogs/DALs); skips loudly without one,
 fails closed in CI.
 (2) tsconfig project references mirror the pnpm workspace dependency graph —
-parallel topologies desynchronize into confusing type errors otherwise. (3) Bounded
+parallel topologies desynchronize into confusing type errors otherwise. The rule
+compares manifests, not imports: every `workspace:*` dependency of a package is one
+of its references, and every package is one of the solution file's. From 2.1.0 that
+covers `packages/*/*` too, the platform packages and the verticals, which no
+comparison saw before (#158); on an install whose `baseVersion` is below 2.1.0 those
+findings are a NOTE until 2.2.0. (3) Bounded
 wire strings (G18): every `z.string()` in `@app/contracts` carries `.max(N)`, or a
 reviewed entry in `tools/dto-bounds-allow.json` — an unbounded wire string is a
 memory-amplification vector.
 **Anti-vacuity:** add a procedure without regenerating → FAIL stale; delete a
-`references` entry from a package tsconfig → FAIL naming the missing ref; add an
+`references` entry from a package tsconfig → FAIL naming the missing ref, a
+platform package's included, and delete `packages/platform/events` from the root
+`tsconfig.json` → FAIL naming it; add an
 unbounded `z.string()` to a wire DTO → FAIL naming the site.
 
 ### 25. query-shapes — `node tools/check-query-shapes.mjs`
@@ -2081,7 +2114,7 @@ home file → FAIL naming the base; name a non-existent token in `accentTokens` 
 
 Source: [`tools/check-perf-budget.mjs`](../../tools/check-perf-budget.mjs)
 
-Median-of-N full react-test-renderer mount time over REAL feature subjects,
+Median-of-N full test-renderer mount time over REAL feature subjects,
 asserted against `tools/perf-budget.json` (write-guard-protected; raising a budget
 is a reviewed human decision). A red requires TWO independent over-budget medians
 (one automatic re-measure), so scheduler noise cannot fail a turn while a genuine
@@ -2885,10 +2918,10 @@ tools, pinned model, fallback list and body are hashed in
 `tools/agents.lock.json` (its `models` map records the pin alone; the model a
 verdict RAN on is recorded in the ledger and judged, below) — whether it was
 a GOOD review is not a property any file can hold.
-**The reviewer ledger v2 (1.1.0, behind a ramp until 2.1.0).** Everything
-above is the 1.0.x judgement. On an install whose `baseVersion` predates 1.1.0
-it stays the verdict, and v2's findings print as NOTEs; where v2 is live, v2
-decides. v2 judges the BRANCH. Its owed set is `reviewChanges()` in
+**The reviewer ledger v2 (1.1.0; live on every install from 2.1.0).** Everything
+above is the 1.0.x judgement. It still decides where the branch has no merge
+base; everywhere else v2 decides. (Until 2.1.0 an install whose `baseVersion`
+predates 1.1.0 met v2's findings as NOTEs.) v2 judges the BRANCH. Its owed set is `reviewChanges()` in
 `tools/lib/git-diff.mjs`: the diff from the merge base with the branch's
 upstream (the PR base in CI) to the working tree, plus untracked files, with
 deletions and both sides of a rename included and `.harness/` left out. So a
@@ -2942,8 +2975,8 @@ skipped with a NOTE and the ledger is judged as if it were absent. With no
 prompt id the step cannot date such a line, and fails closed on it. It never
 authorizes anything either way. The round budget counts entries of every
 format: a round an earlier hook recorded stays spent.
-**The model a verdict ran on (1.1.0; the security finding behind a ramp until
-2.1.0).** A reviewer can run off the model its agent file pins: a per-invocation
+**The model a verdict ran on (1.1.0; the security finding is live on every
+install from 2.1.0).** A reviewer can run off the model its agent file pins: a per-invocation
 `model`, `CLAUDE_CODE_SUBAGENT_MODEL` (and `_FORCE`), an `availableModels`
 substitution, a `fallbackModel` chain (`design/CONTROL-PLANE-FACTS.md` Fact 16
 in the harness repository). The SubagentStop hook records `model`, read from the
@@ -2965,9 +2998,7 @@ and `mobile-security-reviewer` (`SECURITY_REVIEWERS` in
 that PASS does not count, and the finding names both remedies, running on the pin
 or a listed model, or adding the model to the list in a reviewed diff, because a
 configuration that forces a model lands a re-run on the same one. An entry with
-no `model` field, as every pre-1.1.0 entry is, is judged exactly as before. On an
-install whose `baseVersion` predates 1.1.0 the finding prints as a NOTE until
-2.1.0. A reviewer whose pin cannot run ends before SubagentStop and writes no
+no `model` field, as every pre-1.1.0 entry is, is judged exactly as before. A reviewer whose pin cannot run ends before SubagentStop and writes no
 entry, so its "did not run" finding, under both judgements, says it may be
 dispatched with the Agent tool's `model` set to a listed model. Where the
 transcript holds the model was probed at Claude Code 2.1.285 (Fact 16). Honest
@@ -3050,9 +3081,7 @@ finding, a BLOCK is never bounced on this ground, and neither is a body with no
 Each ledger entry also records `blocking`, the finding lines at a blocking severity
 (each capped at 200 characters, null with no contract), and `round`, the verdict's
 round in its reviewer's review loop in this session, with `overBudget` past the budget,
-where the hook still exits 0. The step judges the budget, behind its own ramp until
-2.1.0 (a hook has no NOTE channel to carry one; 2.0.0 moved it from 1.2.0 to the
-reviewer ledger v2's deadline, because the budget judges v2's change set by v2's rule). A BLOCK opens a review loop; every
+where the hook still exits 0. The step judges the budget, on every install from 2.1.0. A BLOCK opens a review loop; every
 later verdict of that reviewer in the session is its next round, whichever run returns
 it; the loop closes when each BLOCK in it is cleared by a PASS from the same run over a
 tree that did not move under it. A loop still open after `ROUND_BUDGET` rounds (3, in
@@ -3144,7 +3173,11 @@ tests/gates/severity-contract.test.mjs.
   it), and the perf-harness journey (the dev screen self-measures against
   `tools/interaction-budget.json`; the flow waits for its `perf-running` leaf to
   clear, then asserts `perf-pass`, so a breached budget reds at once and a
-  measurement that never ends reds on the wait). The web app is the mutation
+  measurement that never ends reds on the wait). On an emulator the runner
+  prints dropped frames past `listScrollFrameDropMax` as a NOTE and does not
+  fail on them: a shared runner renders in software, so the count measures the
+  host. A physical device, or one whose serial cannot be read, is held to it,
+  and both latency budgets are held everywhere. The web app is the mutation
   flow's backend: the job publishes the env its first request parses (the
   server-only `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_DB_URL`, then the
   `NEXT_PUBLIC_` trio) before it boots the host, and waits for

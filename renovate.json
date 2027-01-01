@@ -226,7 +226,6 @@
         "jest-expo",
         "react",
         "react-dom",
-        "react-test-renderer",
         "react-native",
         "@react-native/*",
         "react-native-screens",
@@ -238,25 +237,19 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "expo-sqlite 57.0.5 ships its prebuilt Android library for arm64-v8a only (expo/expo#53673), so the catalog holds 57.0.4 and this skips that one release. The hold is a row in scripts/ci/catalog-holds.json, and tests/gates/catalog-held-releases.test.mjs keeps the row, the pin and this rule together; remove the row and this rule once a fixed release is pinned.",
-      "matchFileNames": ["template/base/pnpm-workspace.yaml"],
-      "matchPackageNames": ["expo-sqlite"],
-      "allowedVersions": "!/^57\\.0\\.5$/"
-    },
-    {
       "description": "typescript-eslint 8.73.0 crashes `lint` on a file the scaffold ships, and 8.78.0 adds no-unnecessary-type-annotations and no-unsafe-never to strictTypeChecked, which red more of them. The catalog holds 8.77.0 and this skips the releases that fail; the hold is a row in scripts/ci/catalog-holds.json, kept with the pin and this rule by tests/gates/catalog-held-releases.test.mjs. A later release still reaches a pull request, where `bootstrap-linux` lints a scaffold with it.",
       "matchFileNames": ["template/base/pnpm-workspace.yaml"],
       "matchPackageNames": ["typescript-eslint"],
       "allowedVersions": "!/^8\\.(73|78|79)\\.0$/"
     },
     {
-      "description": "react-native-reanimated 4.8 and later support React Native 0.87 and up, and the scaffold is on 0.86, so its Android build stops at reanimated's assertMinimalReactNativeVersionTask. No workspace package declares it: it arrives as a peer of react-native-css-interop, so the template holds 4.7.2 with an override, and this skips every later 4.x minor until the scaffold moves off 0.86. tests/gates/override-held-releases.test.mjs fails if either half goes.",
+      "description": "Expo SDK 58 bundles react-native-reanimated 4.7.1. No workspace package declares it: it arrives as a peer of react-native-css-interop, so the template holds that version with an override, and this skips every later 4.x minor until the scaffold moves to the next SDK. A later minor can drop the React Native line the scaffold is on, and only the Android build sees that. tests/gates/override-held-releases.test.mjs fails if either half goes.",
       "matchFileNames": ["template/base/pnpm-workspace.yaml"],
       "matchPackageNames": ["react-native-reanimated"],
       "allowedVersions": "!/^4\\.([89]|[1-9]\\d+)\\./"
     },
     {
-      "description": "react-native-worklets 0.14 and later support React Native 0.87 and up, and react-native-reanimated 4.7.2 needs 0.13.x. The template holds 0.13.1 with an override, and this skips every later 0.x minor until the scaffold moves off 0.86. tests/gates/override-held-releases.test.mjs fails if either half goes.",
+      "description": "Expo SDK 58 bundles react-native-worklets 0.13.3, and react-native-reanimated 4.7.1 needs 0.13.x. The template holds it with an override, and this skips every later 0.x minor until the scaffold moves to the next SDK. tests/gates/override-held-releases.test.mjs fails if either half goes.",
       "matchFileNames": ["template/base/pnpm-workspace.yaml"],
       "matchPackageNames": ["react-native-worklets"],
       "allowedVersions": "!/^0\\.(1[4-9]|[2-9]\\d)\\./"

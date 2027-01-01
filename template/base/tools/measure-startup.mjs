@@ -29,12 +29,13 @@
 // maxWarmTotalTimeMs with no reported number (the maxFullyDrawnMs convention),
 // and rows that never declare one lose nothing.
 // SOURCE: https://developer.android.com/topic/performance/vitals/launch-time (am start -W / TTID / warm-hot launch states / reportFullyDrawn)
-import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import process from 'node:process'
-import { fail, MAX_BUFFER, ok, skipOrFail } from './lib/gate.mjs'
+import { fileURLToPath } from 'node:url'
+import { fail, ok, skipOrFail } from './lib/gate.mjs'
 import { deepLink, parseRoutes, readAppIdentity } from './lib/mobile-app-meta.mjs'
+import { deviceCommand, runTool } from './lib/spawn-tool.mjs'
 
 const GATE = 'measure-startup'
 const ROUTES_FILE = 'apps/mobile/src/routes.ts'
@@ -46,25 +47,18 @@ const ADB_TIMEOUT_MS = 3 * 60 * 1000
 // lane's wall clock stays dominated by the emulator boot, not the measurement.
 const COLD_RUNS = 3
 
-const quoted = (s) => JSON.stringify(String(s))
-function sh(command) {
-  return spawnSync(command, {
-    shell: true, // adb resolves as adb.exe everywhere, but the test suite's stub is a .cmd shim on Windows
-    encoding: 'utf8',
-    maxBuffer: MAX_BUFFER,
-    timeout: ADB_TIMEOUT_MS,
-    killSignal: 'SIGKILL',
-  })
-}
+/** @param {...string} args */
+const adb = (...args) => runTool('adb', args, { timeout: ADB_TIMEOUT_MS, killSignal: 'SIGKILL' })
 
-function adbOrDie(command, context) {
-  const res = sh(command)
+/** @param {string} context the route being measured @param {...string} args */
+function adbOrDie(context, ...args) {
+  const res = adb(...args)
   if (res.error !== undefined || res.status !== 0) {
     const out = `${res.stdout ?? ''}${res.stderr ?? ''}`
     console.error(out.split('\n').slice(-30).join('\n'))
     fail(
       GATE,
-      `${context}: \`${command}\` failed — no device answer means no measurement, and an unmeasured lane must red, never skip`,
+      `${context}: \`adb ${args.join(' ')}\` failed — no device answer means no measurement, and an unmeasured lane must red, never skip`,
     )
   }
   return res.stdout ?? ''
@@ -89,9 +83,12 @@ export function parseTotalTimeMs(amOutput) {
 }
 
 // Import-safe: the parsers above are unit-tested by importing this module; the
-// measurement run only starts when invoked as a script.
+// measurement run only starts when invoked as a script. Two real paths are compared, never
+// the URL's text: a URL spells a space as %20, so through 2.0.x a project in a folder with a
+// space in its name measured nothing and exited 0.
 const invokedDirectly =
-  process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/'))
+  process.argv[1] !== undefined &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 
 if (invokedDirectly) {
   let routes
@@ -103,7 +100,7 @@ if (invokedDirectly) {
     fail(GATE, e instanceof Error ? e.message : String(e))
   }
 
-  const probe = sh('adb get-state')
+  const probe = adb('get-state')
   if (probe.error !== undefined || probe.status !== 0 || !(probe.stdout ?? '').includes('device')) {
     skipOrFail(GATE, 'no adb device answers — the startup measurement needs the lane emulator')
   }
@@ -118,13 +115,14 @@ if (invokedDirectly) {
   }
   for (const route of routes) {
     const uri = deepLink(identity.scheme, route.path)
-    const startCmd = `adb shell am start -W -a android.intent.action.VIEW -d ${quoted(uri)} ${quoted(identity.appId)}`
+    const view = ['am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d']
+    const start = deviceCommand(view, uri, identity.appId)
     const coldSamplesMs = []
     let fullyDrawnMs = null
     for (let run = 0; run < COLD_RUNS; run += 1) {
-      adbOrDie(`adb shell am force-stop ${quoted(identity.appId)}`, route.id)
-      adbOrDie('adb logcat -c', route.id)
-      const out = adbOrDie(startCmd, route.id)
+      adbOrDie(route.id, 'shell', deviceCommand(['am', 'force-stop'], identity.appId))
+      adbOrDie(route.id, 'logcat', '-c')
+      const out = adbOrDie(route.id, 'shell', start)
       const sampleMs = parseTotalTimeMs(out)
       if (sampleMs === null) {
         console.error(out.split('\n').slice(-20).join('\n'))
@@ -137,15 +135,15 @@ if (invokedDirectly) {
       settle()
       // Each run clears logcat, so the LAST run's Fully-drawn line (when the app
       // ever gains a native reportFullyDrawn binding) is unambiguous.
-      fullyDrawnMs = parseFullyDrawnMs(sh('adb logcat -d').stdout ?? '', identity.appId)
+      fullyDrawnMs = parseFullyDrawnMs(adb('logcat', '-d').stdout ?? '', identity.appId)
     }
     const totalTimeMs = [...coldSamplesMs].sort((a, b) => a - b)[Math.floor(COLD_RUNS / 2)]
 
     // The warm split: process alive (no force-stop), activity backgrounded via
     // HOME, then the same launch. TotalTime is not guaranteed on a warm/hot
     // delivery — absence is recorded as absence, never invented.
-    adbOrDie('adb shell input keyevent 3', route.id)
-    const warmOut = adbOrDie(startCmd, route.id)
+    adbOrDie(route.id, 'shell', 'input keyevent 3')
+    const warmOut = adbOrDie(route.id, 'shell', start)
     const warmTotalTimeMs = parseTotalTimeMs(warmOut)
     if (warmTotalTimeMs === null) {
       console.log(

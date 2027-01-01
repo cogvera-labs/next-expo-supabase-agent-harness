@@ -1206,6 +1206,84 @@ test('update does not strip a module package reference from the owned solution f
   )
 })
 
+// ── a module's package, through `enable` (2.1.0, #343) ───────────────────────
+// `init`, `update` and `eject` keep the solution file in step with the packages on disk;
+// `enable` and `disable` did not, so the module that worked at `init --modules` turned
+// `contracts` red when it was enabled later.
+const EVAL_REF = '{ "path": "packages/eval" }'
+const solution = (dir) => readFileSync(join(dir, 'tsconfig.json'), 'utf8')
+const recordedSolution = (dir) =>
+  JSON.parse(readFileSync(join(dir, '.harness/manifest.json'), 'utf8')).files['tsconfig.json'].sha256
+/** A scaffold's own gate, as a project runs it. */
+const gate = (dir, name) => {
+  const env = { ...process.env }
+  delete env.CI
+  delete env.HARNESS_REQUIRE_TOOLCHAINS
+  const r = spawnSync(process.execPath, [`tools/${name}.mjs`], { cwd: dir, encoding: 'utf8', env })
+  return { code: r.status, out: `${r.stdout}${r.stderr}` }
+}
+
+test('enable references a module package in the solution file, and disable takes it out again', () => {
+  const dir = tempDir('epah-tsref-enable-')
+  assert.equal(run(['init', '--dir', dir, '--yes', '--tier', 'core', ...SETS]).code, 0)
+  const before = solution(dir)
+
+  assert.equal(run(['enable', 'eval-live', '--dir', dir, '--dry-run']).code, 0)
+  assert.equal(solution(dir), before, 'a dry run must not touch the solution file')
+
+  const on = run(['enable', 'eval-live', '--dir', dir])
+  assert.equal(on.code, 0, on.out)
+  assert.equal(solution(dir).split(EVAL_REF).length - 1, 1, solution(dir))
+  assert.ok(solution(dir).includes('DELIBERATELY absent'), 'the JSONC commentary must survive')
+  assert.equal(recordedSolution(dir), sha256(solution(dir)), 'the record must follow, or gate-integrity reds')
+  assert.ok(!gate(dir, 'check-contract-drift').out.includes('missing reference'))
+  // A second enable finds it there.
+  assert.equal(run(['enable', 'eval-live', '--dir', dir]).code, 0)
+  assert.equal(solution(dir).split(EVAL_REF).length - 1, 1)
+
+  assert.equal(run(['disable', 'eval-live', '--dir', dir]).code, 0)
+  assert.equal(solution(dir), before)
+  assert.equal(recordedSolution(dir), sha256(before))
+})
+
+test('enable and disable leave a solution file the project changed, and say which line to edit', () => {
+  const dir = tempDir('epah-tsref-edited-')
+  assert.equal(run(['init', '--dir', dir, '--yes', '--tier', 'core', ...SETS]).code, 0)
+  const edited = `${solution(dir)}// ours\n`
+  writeFileSync(join(dir, 'tsconfig.json'), edited)
+  const on = run(['enable', 'eval-live', '--dir', dir])
+  assert.equal(on.code, 0, on.out)
+  assert.equal(solution(dir), edited)
+  assert.match(on.out, /tsconfig\.json: .*add .*packages\/eval/)
+  const referenced = edited.replace('"references": [', `"references": [\n    ${EVAL_REF},`)
+  writeFileSync(join(dir, 'tsconfig.json'), referenced)
+  const off = run(['disable', 'eval-live', '--dir', dir])
+  assert.equal(off.code, 0, off.out)
+  assert.equal(solution(dir), referenced)
+  assert.match(off.out, /tsconfig\.json: .*remove .*packages\/eval/)
+})
+
+test('eval-live names the resilience row it needs, and the row its README gives clears the gate', () => {
+  const dir = tempDir('epah-eval-row-')
+  const init = run(['init', '--dir', dir, '--yes', '--tier', 'core', '--modules', 'eval-live', ...SETS])
+  assert.equal(init.code, 0, init.out)
+  assert.match(init.out, /tools\/resilience\.json/)
+  assert.match(run(['enable', 'eval-live', '--dir', dir]).out, /tools\/resilience\.json/)
+
+  const red = gate(dir, 'check-resilience')
+  assert.equal(red.code, 1, red.out)
+  assert.ok(red.out.includes('packages/eval/src/adapters/live.ts'), red.out)
+
+  const readme = readFileSync(join(dir, 'docs/modules/eval-live/README.md'), 'utf8')
+  const row = JSON.parse(/```json\n([\s\S]*?)```/.exec(readme)?.[1] ?? 'null')
+  assert.equal(row?.file, 'packages/eval/src/adapters/live.ts', 'the README gives no row to paste')
+  const file = join(dir, 'tools/resilience.json')
+  const register = JSON.parse(readFileSync(file, 'utf8'))
+  writeFileSync(file, JSON.stringify({ ...register, seams: [...register.seams, row] }))
+  const green = gate(dir, 'check-resilience')
+  assert.equal(green.code, 0, green.out)
+})
+
 test('the template ships validate.floor.json in lockstep with VALIDATE_STEPS', async () => {
   // The CI floor is the frozen snapshot tools/validate.floor.json; the
   // installer's concern is that the template actually ships it and it matches.

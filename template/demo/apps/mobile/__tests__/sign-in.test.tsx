@@ -38,8 +38,8 @@ afterEach(() => {
 })
 
 async function fillCredentials(email: string, password: string): Promise<void> {
-  fireEvent.changeText(await screen.findByTestId('sign-in-email'), email)
-  fireEvent.changeText(screen.getByTestId('sign-in-password'), password)
+  await fireEvent.changeText(await screen.findByTestId('sign-in-email'), email)
+  await fireEvent.changeText(screen.getByTestId('sign-in-password'), password)
 }
 
 describe('sign-in', () => {
@@ -47,9 +47,9 @@ describe('sign-in', () => {
     installMockSupabase()
     installMockServer(HOME_API)
 
-    renderRouter('./app', { initialUrl: '/sign-in' })
+    await renderRouter('./app', { initialUrl: '/sign-in' })
     await fillCredentials(`  ${EMAIL}  `, PASSWORD)
-    fireEvent.press(screen.getByTestId('sign-in-submit'))
+    await fireEvent.press(screen.getByTestId('sign-in-submit'))
 
     expect(await screen.findByTestId('home-empty')).toBeTruthy()
     // Trimmed: a leading space from an autofill or a paste must not turn a
@@ -61,9 +61,9 @@ describe('sign-in', () => {
     installMockSupabase()
     installMockServer(HOME_API)
 
-    renderRouter('./app', { initialUrl: '/sign-in' })
+    await renderRouter('./app', { initialUrl: '/sign-in' })
     await fillCredentials('not-an-email', PASSWORD)
-    fireEvent.press(screen.getByTestId('sign-in-submit'))
+    await fireEvent.press(screen.getByTestId('sign-in-submit'))
 
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(mockSupabaseCalls.signIn).toHaveLength(0)
@@ -73,9 +73,9 @@ describe('sign-in', () => {
     installMockSupabase()
     installMockServer(HOME_API)
 
-    renderRouter('./app', { initialUrl: '/sign-in' })
+    await renderRouter('./app', { initialUrl: '/sign-in' })
     await fillCredentials('also-not-an-email', '')
-    fireEvent.press(screen.getByTestId('sign-in-submit'))
+    await fireEvent.press(screen.getByTestId('sign-in-submit'))
 
     // BOTH messages, from one press — validating one field at a time makes a
     // user with two typos submit twice to learn about the second.
@@ -88,9 +88,9 @@ describe('sign-in', () => {
     installMockSupabase({ signInFailure: 'Invalid login credentials' })
     installMockServer(HOME_API)
 
-    renderRouter('./app', { initialUrl: '/sign-in' })
+    await renderRouter('./app', { initialUrl: '/sign-in' })
     await fillCredentials(EMAIL, PASSWORD)
-    fireEvent.press(screen.getByTestId('sign-in-submit'))
+    await fireEvent.press(screen.getByTestId('sign-in-submit'))
 
     const failure = await screen.findByTestId('sign-in-failure')
     expect(failure).toHaveTextContent(en['signin.failed'])

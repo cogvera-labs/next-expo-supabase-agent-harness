@@ -94,6 +94,7 @@ DOES list `@types/node`, because `server/push-token-id.ts` uses `node:crypto`:
   "dependencies": {
     "@app/contracts": "workspace:*",
     "@app/errors": "workspace:*",
+    "@app/supabase": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -108,7 +109,8 @@ Add `packages/verticals/push/tsconfig.json`. It is the worked example's
 the demo) EXCEPT `"types": ["node"]` (notes pins `[]` because its `./client`
 barrel is bundled into the native app; `@app/push` is never bundled there, so the
 Node dependency is safe — see the README's honest limits), and it references
-only `contracts` and `platform/errors` (push emits no events):
+`contracts`, `platform/errors` and `platform/supabase` (push emits no events, and
+from `@app/supabase` it imports only the error table):
 
 ```json
 {
@@ -122,12 +124,27 @@ only `contracts` and `platform/errors` (push emits no events):
     "types": ["node"]
   },
   "include": ["src"],
-  "references": [{ "path": "../../contracts" }, { "path": "../../platform/errors" }]
+  "references": [
+    { "path": "../../contracts" },
+    { "path": "../../platform/errors" },
+    { "path": "../../platform/supabase" }
+  ]
 }
+```
+
+List the package in the solution file too, the root `tsconfig.json`, directly above
+`packages/api`. The `contracts` gate compares that list with the workspace:
+
+```json
+{ "path": "packages/verticals/push" },
 ```
 
 `pnpm-workspace.yaml`'s `packages/*/*` glob discovers the new package with no
 edit; run `pnpm install` so the workspace links `@app/push`.
+
+**On a project scaffolded before 2.1.0**, `@app/supabase` does not export its error
+table yet. Add `"./errors": "./src/errors.ts"` to `exports` in
+`packages/platform/supabase/package.json`.
 
 ## 4. Router + appRouter
 

@@ -31,7 +31,9 @@ The route manifest itself ships with the scaffold and is closure-checked by
 the default `route-manifest` gate: a screen directory no `ROUTES` entry
 references (and that is not allowlisted chrome) fails `pnpm validate` — so
 this sweep cannot be starved by an unregistered screen, and a screen that
-registers joins the sweep the same day with zero wiring.
+registers has to join the sweep the same day: the suite looks routes up by id
+and reds, naming the route, until its `DRIVERS` table says how to put the new
+screen in each of its data states.
 
 ## How enabling works
 
@@ -125,6 +127,8 @@ Each of these was exercised red before the module shipped:
   `aria-hidden`/`display:none` ancestor) → `toBeVisible` reds that state.
 - Strip the retry button's role or catalog name from an error surface →
   `getByRole('button', { name: t('common.retry') })` reds.
+- Register a route `DRIVERS` does not name, or rename one it does → the suite
+  reds with the route's id.
 - Empty the `ROUTES` array → this suite's manifest guard reds — alongside the
   `route-manifest` gate and the routes-closure vitest suite.
 - Break the sweep itself so it audits nothing → the final tally test reds
@@ -137,9 +141,9 @@ Each of these was exercised red before the module shipped:
   styleguide tokens by the base styleguide gate, not measured off the screen;
   Fabric view-flattening detachment is the CI device lane's job (leaf-testID
   sweeps); announcement order and quality are the checklist's.
-- **The ready-state sweep uses one fixture note.** A control that only
-  renders under exotic data shapes is not audited — screens with such states
-  should register them in the manifest, which enrolls them here.
+- **The ready-state sweep uses one fixture row.** A control that only
+  renders under exotic data shapes is not audited: add a state for it to the
+  screen's entry in `DRIVERS`.
 - **The audited role set is the operable set** (button, link, tab, switch, …).
   A custom gesture surface with no role is invisible to this sweep — and to
   assistive technology, which is the actual defect; the base a11y lint rules

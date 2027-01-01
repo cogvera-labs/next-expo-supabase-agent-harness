@@ -518,6 +518,22 @@ const SWEEPS = {
   // The set for `lint` is what a swept leg needs: scripts/ci/catalog-holds.json pins its
   // typescript-eslint range at 8.77.0, which reports zod's deprecated `message` parameter.
   '2.0.15': {},
+  // 2.1.0 withholds tools/eol.json through its seededSourceFixes set, and the DERIVED pass adopts
+  // it from HEAD, which is the whole remedy on every leg. The legs stay on the Expo SDK and the
+  // jest their baseline shipped, and HEAD's register describes those trees as well as its own:
+  // a row for one SDK line carries `appliesWhen`, judged against the leg's lockfile. Nothing
+  // else of the SDK 58 move reaches a leg: `update` changes no pin, app file or test. The three
+  // reviewer escapes that expire here run in the Stop chain, which no leg executes
+  // (stop-side-expiries.json names the unit proofs).
+  //   - adoptBelow '0.7.0': packages/platform/supabase/package.json. 0.7.0's derived pass copies
+  //     the example's data/errors.ts, and from 2.1.0 that copy imports @app/supabase/errors
+  //     (#147), a path no earlier release exports. The template's manifest differs from
+  //     v0.3.0's by that one line, which is the step the 2.1.0 runbook gives anyone who takes
+  //     the file. Leg E (v0.3.0) went red on boundaries, contracts, lint, types and web-compile
+  //     without it. An install made at 0.7.0 or later keeps its own mapper and takes nothing.
+  '2.1.0': {
+    adoptBelow: { '0.7.0': ['packages/platform/supabase/package.json'] },
+  },
 }
 
 /**

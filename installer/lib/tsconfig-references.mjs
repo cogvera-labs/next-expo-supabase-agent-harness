@@ -128,6 +128,39 @@ export function pruneMissingProjectReferences(plan, targetDir, report, withheld 
 }
 
 /**
+ * The workspace packages a set of install paths brings: every one with its own tsconfig.json.
+ *
+ * @param {string[]} installPaths
+ * @returns {string[]}
+ */
+export function packageDirs(installPaths) {
+  return installPaths
+    .map((ip) => /^(packages\/.+)\/tsconfig\.json$/.exec(ip)?.[1] ?? '')
+    .filter((dir) => dir !== '')
+}
+
+/**
+ * The solution file's text with a reference to each of `dirs` it does not name yet, after
+ * the last one it does. A file with no reference at all is returned as it is: there is no
+ * list to extend, and this owns no other part of the file.
+ *
+ * @param {string} content
+ * @param {string[]} dirs
+ * @returns {{ content: string, added: string[] }}
+ */
+export function addProjectReferences(content, dirs) {
+  const lines = content.split('\n')
+  const at = lines.map((l, i) => (REFERENCE_LINE.test(l) ? i : -1)).filter((i) => i !== -1)
+  const present = new Set(at.map((i) => REFERENCE_LINE.exec(lines[i])?.[2]))
+  const added = dirs.filter((dir) => !present.has(dir)).sort()
+  if (added.length === 0 || at.length === 0) return { content, added: [] }
+  const last = at[at.length - 1]
+  const indent = /^\s*/.exec(lines[last])?.[0] ?? ''
+  lines.splice(last + 1, 0, ...added.map((dir) => `${indent}{ "path": "${dir}" }`))
+  return { content: refixCommas(lines).join('\n'), added }
+}
+
+/**
  * Inject a project reference for every module-provided workspace package in the plan.
  *
  * Mutates the plan's root-`tsconfig.json` entry in place, and records what it did on the
@@ -145,40 +178,17 @@ export function pruneMissingProjectReferences(plan, targetDir, report, withheld 
  * @returns {string[]} the package directories added
  */
 export function injectModuleProjectReferences(plan, report, verb) {
-  const wanted = []
-  for (const e of plan) {
-    // `module` is set only for entries planned from template/modules/<name>/. Base
-    // packages are already in the template's list; re-deriving them here would make
-    // the injection responsible for a layering order it has no way to know.
-    if (e.module === undefined) continue
-    const m = /^(packages\/.+)\/tsconfig\.json$/.exec(e.installPath)
-    if (m !== null) wanted.push(m[1])
-  }
-  if (wanted.length === 0) return []
-
+  // `module` is set only for entries planned from template/modules/<name>/. Base packages
+  // are already in the template's list; re-deriving them here would make the injection
+  // responsible for a layering order it has no way to know.
+  const wanted = packageDirs(plan.filter((e) => e.module !== undefined).map((e) => e.installPath))
   const root = plan.find((e) => e.installPath === 'tsconfig.json')
   if (root === undefined || typeof root.content !== 'string') return []
-
-  const lines = root.content.split('\n')
-  let last = -1
-  const present = new Set()
-  for (const [i, line] of lines.entries()) {
-    const m = REFERENCE_LINE.exec(line)
-    if (m === null) continue
-    present.add(m[2])
-    last = i
-  }
-  const missing = wanted.filter((p) => !present.has(p)).sort()
-  if (missing.length === 0 || last === -1) return []
-
-  const [, indent, , comma] = /** @type {RegExpExecArray} */ (REFERENCE_LINE.exec(lines[last]))
-  // The previous last entry needs the comma it did not have; the new tail must not.
-  if (comma === '') lines[last] = `${lines[last]},`
-  lines.splice(last + 1, 0, ...missing.map((p) => `${indent}{ "path": "${p}" }`))
-  for (let i = 1; i < missing.length; i += 1) lines[last + i] = `${lines[last + i]},`
-  root.content = lines.join('\n')
-  report.notes.push(`tsconfig.json: project reference(s) ${verb} for module package(s) ${missing.join(', ')}`)
-  return missing
+  const { content, added } = addProjectReferences(root.content, wanted)
+  if (added.length === 0) return []
+  root.content = content
+  report.notes.push(`tsconfig.json: project reference(s) ${verb} for module package(s) ${added.join(', ')}`)
+  return added
 }
 
 /**

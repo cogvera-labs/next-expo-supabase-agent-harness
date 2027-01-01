@@ -20,9 +20,10 @@ kind of change. If an AI tool helps with your change, read
 1. **The selftest matrix is the contract.** Any change must keep
    `node scripts/check-syntax.mjs`, `node scripts/hygiene.mjs`, and
    `node --test tests/` green, and the scaffold-green jobs — `bootstrap-linux`
-   (node 22 **and** 24), `metal-bootstrap` and `demo-eject` (an
-   `init --with-demo` scaffold, before and after `eject`) — must still produce a
-   project where `pnpm validate` passes out of the box. All three run on
+   (node 22 **and** 24), `metal-bootstrap`, `demo-eject` (an
+   `init --with-demo` scaffold, before and after `eject`) and `modules` (both
+   scaffolds with every opt-in module enabled) — must still produce a
+   project where `pnpm validate` passes out of the box. All four run on
    **ubuntu only**: the one Windows runner in the matrix is `installer-unit`,
    which exists for the path-separator/CRLF bug class and does not build a
    scaffold. On macOS, `installer-unit` runs too, and `macos-scaffold` runs
@@ -304,7 +305,7 @@ line when you change the code around it.
 
 1. Add a `## [x.y.z] — YYYY-MM-DD` section to `CHANGELOG.md`.
 2. Bump the version everywhere the lockstep gate looks: `package.json`,
-   `plugin/.claude-plugin/plugin.json`, `CITATION.cff`, and the **nine**
+   `plugin/.claude-plugin/plugin.json`, `CITATION.cff`, and the **ten**
    `HARNESS_HOOK_VERSION` stamps under `template/base/.claude/hooks/` (the gate
    iterates the directory, so a new hook brings a new stamp, and
    `scripts/check-claims.mjs` keeps this count true). The bump also starts the

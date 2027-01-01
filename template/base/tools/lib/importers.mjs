@@ -35,7 +35,9 @@
 // export spelled through `export =`, a destructured `export const { a } = …`, and any
 // declarator after the first of one `export const a = …, b = …` are not seen, so the count
 // can only be LOW for them — a fact that undercounts a single-consumer subject's importers
-// says "1 importer" where the truth is more, never the reverse for a seen import.
+// says "1 importer" where the truth is more, never the reverse for a seen import. A
+// JavaScript file (`.js`, `.jsx`, `.mjs`, `.cjs`) is not read, so an import there counts for
+// nothing either.
 // Consumers: homes.mjs (IMPORT's target, its legality's cycle test), complexity.mjs
 // (single-consumer, call sites), and later the packet order (#187) and the rule of two (#191).
 // SOURCE: docs/harness/gates-catalog.md (duplication gate) [corpus: harness/doctrine]

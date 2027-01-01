@@ -1,4 +1,5 @@
-import { NewNoteInput, NOTE_TITLE_MAX, NoteView } from '@app/contracts'
+import { NOTE_TITLE_MAX, NoteView } from '@app/contracts'
+import { CreateNoteSchema } from '@app/notes/client'
 import { useCallback, useReducer, useRef } from 'react'
 import { t } from '../../i18n'
 import { translateError } from '../../i18n/errors'
@@ -6,8 +7,8 @@ import { callProcedure } from '../../lib/trpc/normalize'
 import { useApi } from '../../lib/trpc/use-api'
 
 // The write-UX exemplar: ONE plain reducer drives the whole optimistic
-// create-note lifecycle. Submit validates against the @app/contracts contract at
-// the call boundary, inserts a temp row (pending: true) BEFORE the mutation so
+// create-note lifecycle. Submit validates against the schema the router itself uses
+// (@app/notes/client), inserts a temp row (pending: true) BEFORE the mutation so
 // the list answers instantly, then reconciles the temp row with the server row
 // on success or rolls it back (removes it) on failure — a single rollback path,
 // no retry queue, no cache layer. Failures surface through the injected callback
@@ -132,11 +133,13 @@ export function useCreateNote(onFailure: (message: string) => void): {
       // comes from the same contracts module the parse enforces, so the bound quoted in
       // the sentence cannot drift from the bound that actually rejected the input.
       //
-      // The router re-validates this input against the SAME schema (@app/notes derives
-      // its CreateNoteSchema from NewNoteInput). That is not redundancy: this parse is a
-      // UX affordance the client owes the user, and the server's is the enforcement,
-      // because a client is a thing an attacker controls.
-      const parsed = NewNoteInput.safeParse(input)
+      // The router validates this input against the SAME schema: the wire bounds, plus the
+      // domain's rule that a title must hold a visible character. Parsing with the bounds
+      // alone let a title of spaces through here, only for the server to refuse it. That the
+      // server checks again is not redundancy: this parse is a UX affordance the client owes
+      // the user, and the server's is the enforcement, because a client is a thing an
+      // attacker controls.
+      const parsed = CreateNoteSchema.safeParse(input)
       if (!parsed.success) {
         dispatch({ type: 'reject', message: t('notes.composer.invalid', { max: NOTE_TITLE_MAX }) })
         return 'rejected'

@@ -62,6 +62,19 @@ export const MODULES = [
   'e2ee',
 ]
 
+// What a module needs that no command writes, because the file is the project's own reviewed
+// register. `init` puts it on the install report and `enable` prints it (2.1.0, #343).
+const MODULE_HINTS = new Map([
+  [
+    'eval-live',
+    'eval-live: the `resilience` gate is red until tools/resilience.json has a row for packages/eval/src/adapters/live.ts. docs/modules/eval-live/README.md gives the row to paste; the register is guard-protected, so a person adds it.',
+  ],
+])
+
+/** @param {readonly string[]} modules @returns {string[]} the hint of each module that has one */
+export const moduleHints = (modules) =>
+  modules.map((m) => MODULE_HINTS.get(m)).filter((hint) => hint !== undefined)
+
 // Modules folded into the default harness by a release (template/migrations.json
 // promotedModules). `enable` refuses these with the promotion story instead of a
 // bare "unknown module". Empty at 0.1.0 — this lineage starts fresh.
@@ -214,6 +227,11 @@ export const SEEDED_FILES = new Set([
   // logic as duplication-allow — the boundaries gate's own failure text points the
   // consumer at a reviewed entry here.
   'tools/vertical-anatomy-allow.json',
+  // #160: the project's half of the ./client census. Seeded for the same reason: the boundaries
+  // gate tells a project to add its vertical's entry here, and the owned census beside it stays
+  // owned, because a project editing the file that sanctions the harness's own packages is the
+  // fork this file exists to make unnecessary.
+  'tools/exports-walls.project.json',
   // 1.1.0 (#61): per-gate field notes, printed under a gate's FIX line when it fails
   // (tools/lib/gate.mjs). Seeded rather than owned for the allow-files' reason: the rows
   // are what THIS project learned about a gate in its own tree, so `update` must plant the

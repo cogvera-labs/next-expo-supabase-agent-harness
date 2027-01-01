@@ -20,7 +20,7 @@
 //      every tRPC procedure; this closes the other half (a new field's `z.string()`
 //      passed every gate). Reviewed exceptions live in tools/dto-bounds-allow.json.
 // SOURCE: docs/harness/README.md (contracts gate) [corpus: harness/doctrine]
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { walkFiles } from './lib/fs-walk.mjs'
 import {
@@ -28,6 +28,7 @@ import {
   fail,
   failures,
   ok,
+  rampNote,
   runCmd,
   skipOrFail,
   stampGate,
@@ -47,13 +48,27 @@ const errs = []
 const posix = (p) => p.split(sep).join('/')
 
 // ---- 2. tsconfig references sync (run first: static, always possible) ----
-const pkgDirs = []
-for (const scope of ['apps', 'packages']) {
-  if (!existsSync(scope)) continue
-  for (const d of readdirSync(scope).sort()) {
-    if (existsSync(join(scope, d, 'package.json'))) pkgDirs.push(join(scope, d))
-  }
+// The three globs of pnpm-workspace.yaml: apps/*, packages/* and packages/*/*. Through
+// 2.0.x this walk stopped at packages/*, so packages/platform/* and packages/verticals/*
+// were in none of the comparisons below (#158). A finding that has a nested package at
+// either end is therefore new at 2.1.0, and it is ramped for an install from before.
+const childDirs = (parent) => {
+  if (!existsSync(parent)) return []
+  return readdirSync(parent)
+    .sort()
+    .filter((name) => name !== 'node_modules')
+    .map((name) => join(parent, name))
+    .filter((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true)
 }
+const topLevel = childDirs('packages')
+const pkgDirs = [
+  ...childDirs('apps'),
+  ...topLevel,
+  ...topLevel.flatMap((dir) => childDirs(dir)),
+].filter((dir) => existsSync(join(dir, 'package.json')))
+const isNested = (dir) => posix(dir).split('/').length > 2
+const nestedErrs = []
+const drift = (nested, message) => (nested ? nestedErrs : errs).push(message)
 const byName = new Map()
 for (const dir of pkgDirs) {
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
@@ -66,7 +81,7 @@ for (const dir of pkgDirs) {
     .map((d) => byName.get(d))
   const tsconfigPath = join(dir, 'tsconfig.json')
   if (!existsSync(tsconfigPath)) {
-    errs.push(`${dir}: missing tsconfig.json (every workspace package is a TS project)`)
+    drift(isNested(dir), `${dir}: missing tsconfig.json (every workspace package is a TS project)`)
     continue
   }
   const tsconfig = parseJsonc(readFileSync(tsconfigPath, 'utf8'))
@@ -76,7 +91,8 @@ for (const dir of pkgDirs) {
   for (const dep of wanted) {
     const expected = posix(relative(dir, dep))
     if (!refs.has(expected)) {
-      errs.push(
+      drift(
+        isNested(dir) || isNested(dep),
         `${dir}/tsconfig.json: missing project reference to ${dep} (workspace dep ${relative('.', dep)}) — tsc -b cannot order the build without it`,
       )
     }
@@ -91,9 +107,16 @@ if (existsSync('tsconfig.json')) {
     // project must be composite, and a leaf app that emits a declaration reds on the tRPC
     // client's un-nameable private symbol). Only packages/* are solution references.
     if (posix(dir).startsWith('apps/')) continue
-    if (!refs.has(posix(dir))) errs.push(`tsconfig.json (solution): missing reference to ${dir}`)
+    if (!refs.has(posix(dir))) {
+      drift(isNested(dir), `tsconfig.json (solution): missing reference to ${dir}`)
+    }
   }
 }
+const nestedHeld =
+  nestedErrs.length > 0 &&
+  rampNote(GATE, '2.1.0', 'project references to and from packages/*/*', { until: '2.2.0' })
+if (nestedHeld) for (const m of nestedErrs) console.log(`${GATE}: NOTE — ${m}`)
+else errs.push(...nestedErrs)
 
 // ---- 1. contract inventory regen-diff (actions + events) ----
 // The two committed inventories are the API's SHAPE written down: every tRPC procedure the
@@ -240,5 +263,5 @@ failures(GATE, errs)
 recordGreen()
 ok(
   GATE,
-  `contract inventories in sync; tsconfig references mirror the workspace graph; ${boundedChecked} wire string(s) length-bounded`,
+  `contract inventories in sync; tsconfig references mirror the workspace graph${nestedHeld ? ` but for the ${nestedErrs.length} NOTE(s) above` : ''}; ${boundedChecked} wire string(s) length-bounded`,
 )

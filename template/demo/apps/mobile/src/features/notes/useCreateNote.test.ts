@@ -10,9 +10,10 @@
 // by temp id), fail (rollback removes ONLY the temp row), reject (inline field
 // error, nothing inserted). Mutation settlement is test-controlled, so the
 // pending window is asserted deterministically — no timers, no races.
-import type { NoteView } from '@app/contracts'
+import { NOTE_TITLE_MAX, type NoteView } from '@app/contracts'
 import { type ActionOutcome, appError } from '@app/errors'
 import { act, renderHook } from '@testing-library/react-native'
+import { t } from '../../i18n'
 import { en } from '../../i18n/catalog'
 import { installMockServer, mockApiClient, uninstallMockServer } from '../../testing/mock-server'
 import { mockSupabaseClient } from '../../testing/mock-supabase'
@@ -65,10 +66,10 @@ describe('useCreateNote', () => {
     const held = heldMutation()
     installMockServer({ notesCreate: held.handler })
     const onFailure = jest.fn()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     let outcome: Promise<SubmitOutcome> | undefined
-    act(() => {
+    await act(() => {
       outcome = result.current.submit({ title: 'Hello' })
     })
 
@@ -102,14 +103,14 @@ describe('useCreateNote', () => {
         return writes === 1 ? { ok: true, data: SERVER_NOTE } : held.handler()
       },
     })
-    const { result } = renderHook(() => useCreateNote(jest.fn()))
+    const { result } = await renderHook(() => useCreateNote(jest.fn()))
 
     await act(async () => {
       await expect(result.current.submit({ title: 'Hello' })).resolves.toBe('settled')
     })
 
     let outcome: Promise<SubmitOutcome> | undefined
-    act(() => {
+    await act(() => {
       outcome = result.current.submit({ title: 'Second' })
     })
     // Newest first: the pending temp row sits AHEAD of the reconciled row.
@@ -144,7 +145,7 @@ describe('useCreateNote', () => {
     // Typed mock: the toast inspection below reads mock.calls, and an untyped
     // jest.fn() would make that an any-chain the type-aware lint rejects.
     const onFailure = jest.fn<undefined, [string]>()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     await act(async () => {
       await expect(result.current.submit({ title: 'Hello' })).resolves.toBe('settled')
@@ -174,7 +175,7 @@ describe('useCreateNote', () => {
       notesCreate: () => Promise.reject(new Error('offline')),
     })
     const onFailure = jest.fn<undefined, [string]>()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     await act(async () => {
       await expect(result.current.submit({ title: 'Unlucky' })).resolves.toBe('failed')
@@ -189,7 +190,7 @@ describe('useCreateNote', () => {
     const writes = jest.fn(() => ({ ok: true as const, data: SERVER_NOTE }))
     installMockServer({ notesCreate: writes })
     const onFailure = jest.fn()
-    const { result } = renderHook(() => useCreateNote(onFailure))
+    const { result } = await renderHook(() => useCreateNote(onFailure))
 
     await act(async () => {
       await expect(result.current.submit({ title: '' })).resolves.toBe('rejected')
@@ -201,17 +202,40 @@ describe('useCreateNote', () => {
     expect(onFailure).not.toHaveBeenCalled()
   })
 
+  // Whitespace clears the wire contract, whose bound counts characters, and then renders as an
+  // empty row. The router refuses it, so the client parses with the router's own schema.
+  it.each([
+    ['spaces', '   '],
+    ['a no-break space and an ideographic space', String.fromCharCode(0xa0, 0x3000)],
+  ])('rejects a title of %s inline, as the router would', async (_name, title) => {
+    const writes = jest.fn(() => ({ ok: true as const, data: SERVER_NOTE }))
+    installMockServer({ notesCreate: writes })
+    const onFailure = jest.fn()
+    const { result } = await renderHook(() => useCreateNote(onFailure))
+
+    await act(async () => {
+      await expect(result.current.submit({ title })).resolves.toBe('rejected')
+    })
+
+    expect(result.current.state.fieldError).toBe(
+      t('notes.composer.invalid', { max: NOTE_TITLE_MAX }),
+    )
+    expect(result.current.state.rows).toEqual([])
+    expect(writes).not.toHaveBeenCalled()
+    expect(onFailure).not.toHaveBeenCalled()
+  })
+
   it('a corrected retry clears the field error as the optimistic insert starts', async () => {
     const held = heldMutation()
     installMockServer({ notesCreate: held.handler })
-    const { result } = renderHook(() => useCreateNote(jest.fn()))
+    const { result } = await renderHook(() => useCreateNote(jest.fn()))
 
     await act(async () => {
       await result.current.submit({ title: '' })
     })
     expect(result.current.state.fieldError).not.toBeNull()
 
-    act(() => {
+    await act(() => {
       void result.current.submit({ title: 'Fixed' })
     })
     expect(result.current.state.fieldError).toBeNull()
@@ -221,10 +245,10 @@ describe('useCreateNote', () => {
   it('is single-flight: a second submit while one is pending is rejected', async () => {
     const held = heldMutation()
     installMockServer({ notesCreate: held.handler })
-    const { result } = renderHook(() => useCreateNote(jest.fn()))
+    const { result } = await renderHook(() => useCreateNote(jest.fn()))
 
     let first: Promise<SubmitOutcome> | undefined
-    act(() => {
+    await act(() => {
       first = result.current.submit({ title: 'One' })
     })
     await act(async () => {

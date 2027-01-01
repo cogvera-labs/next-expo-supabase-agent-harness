@@ -42,6 +42,23 @@ lane accepts the workflow without further config. No `tools/harness.config.mjs`
 change — the workflow IS the live gate (though `eval-disjoint` is cheap enough
 to add to the validate chain if contamination ever bites you).
 
+### The `resilience` row to add
+
+The adapter calls a model endpoint, so the `resilience` gate asks for its reviewed posture
+and is red until it has one. `tools/resilience.json` is your project's register and is
+guard-protected, so no command writes the row: a person adds this one to `seams`, and
+changes the posture if you give the adapter a deadline.
+
+```json
+{
+  "id": "eval-live-adapter",
+  "file": "packages/eval/src/adapters/live.ts",
+  "kind": "server-fetch",
+  "posture": { "timeoutMs": null, "retries": 0, "backoffMs": null },
+  "why": "One chat completion per eval item, against a model server on the runner itself. No client deadline: how long a completion takes is a property of the model being measured, and the workflow's own timeout-minutes bounds the run. No retry: a second sample would replace the answer being scored."
+}
+```
+
 ## How its gates can FAIL (anti-vacuity)
 
 - **gbnf**: on a machine with `LLAMA_CPP_DIR` set, replace

@@ -168,7 +168,7 @@
     "text": "runtimeVersion declares the native runtime an update is compatible with; EAS Update only delivers an update to builds whose runtimeVersion matches exactly. The 'appVersion' policy sets runtimeVersion to the app's version field, so every store release is its own update target — deterministic and PR-reviewable, at the cost of OTA reach across store versions. Policies that hash native state (fingerprint) compute the value at build time instead, which is not diffable in review. A mismatched runtimeVersion is how an update reaches a binary that cannot run it — treat changes as a release decision, not a config tweak.",
     "title": "EAS Update runtime versions: the native-compatibility contract; the appVersion policy ties each update to its exact store version",
     "url": "https://docs.expo.dev/eas-update/runtime-versions/",
-    "version": "SDK 57"
+    "version": "SDK 58"
   },
   {
     "groups": ["mobile-security"],
@@ -177,7 +177,7 @@
     "text": "app.json / app.config.* is the source for the generated native projects: updates.url pins the update server the installed app will trust, runtimeVersion gates which updates a binary accepts, ios.infoPlist injects Info.plist keys (including NSAppTransportSecurity exceptions), and android.permissions controls the manifest permission set (listed permissions are added; blockedPermissions removes library-introduced ones). These keys ship inside the binary — changing any of them is a native release decision that continuous native generation re-materializes on every prebuild.",
     "title": "Expo app config reference: updates.url, runtimeVersion, ios.infoPlist and android.permissions are build-time security surfaces",
     "url": "https://docs.expo.dev/versions/latest/config/app/",
-    "version": "SDK 57"
+    "version": "SDK 58"
   },
   {
     "groups": ["mobile-security"],

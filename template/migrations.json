@@ -1761,5 +1761,92 @@
       ],
       "why": "2.0.15 opens no escape and closes none. The population above is 2.0.0's, restated because a direct hop from any of these vintages crosses 2.0.0's record: the 1.1.0 fleet falls due as it does at 2.0.0, and the documented sweep (docs/runbooks/harness-upgrade.md, the 1.1.0 and 2.0.0 sections; scripts/ci/upgrade-sweep.mjs SWEEPS['1.1.0'] and SWEEPS['2.0.0']) is what clears it. A 1.1.0, 2.0.0, 2.0.1, 2.0.2, 2.0.3, 2.0.4, 2.0.5, 2.0.6, 2.0.7, 2.0.8, 2.0.9, 2.0.10, 2.0.11, 2.0.12, 2.0.13 or 2.0.14 install meets nothing that expires. Read the count off `node scripts/ci/ramp-expectations.mjs <base> 2.0.15`, never off this paragraph."
     }
+  },
+  "2.1.0": {
+    "//": [
+      "2.1.0 — the template moves to Expo SDK 58, and the three reviewer escapes 1.1.0 opened fall due. An existing project keeps the SDK it has until its maintainer moves it: `update` changes no pin, no app file and no test.",
+      "TOOLS/EOL.JSON NOW SERVES TWO SDK LINES (SEEDED). The deprecated packages on SDK 57 with jest 29 and on SDK 58 with jest 30 are different ones, and the harness's own copy reaches projects on both. So a deprecated[] row, or a products[].exceptions[] entry, may say when it applies: `appliesWhen: { package, majors }`, judged against the project's own lockfile (tools/lib/eol.mjs and tools/check-version-sync.mjs, both OWNED). An entry that does not apply accepts nothing, is never stale and has no date. A register without the field is judged exactly as before.",
+      "WHAT AN SDK 57 PROJECT NEEDS TO DO, AND BY WHEN. The fontfaceobserver row and the react-native 0.86 exception that 2.0.15 dated 2.1.0 are dated 2.2.0 in the new copy, for a project still on SDK 57. The first set below names the file while it holds the old date, and version-sync prints that date as a NOTE until 2.2.0 instead of failing (the rampExtensions entry). Moving to SDK 58 needs neither entry; the runbook's 2.1.0 section has the steps.",
+      "TOOLS/LIB/PERF-SUBJECT-CLI.MJS (OWNED) measures through test-renderer when the app declares it, the renderer Testing Library 14 uses, and through react-test-renderer otherwise, so one copy serves both lines.",
+      "TOOLS/STORE-POLICY.JSON (OWNED) maps SDK 58 to target API 36, the same as SDK 57.",
+      "THE REVIEWER'S CHANGE LIST (#151). .claude/hooks/pretool-review-files.mjs and tools/lib/review-files.mjs are new OWNED files `update` plants, and .claude/settings.json (a PreToolUse entry with matcher Agent that runs the hook directly), .claude/hooks/subagent-verdict.mjs, tools/lib/git-diff.mjs (the new reviewHunks(); changedFiles() and reviewChanges() return what they did), the eight reviewer bodies and commands/verify-invariants.md are OWNED and re-planted when sha-unmodified. An install that keeps its own settings.json gets the hook parked beside the parked settings, by the 1.1.0 rule; until the entry is merged, the reviewers say they had no list and review the files their prompt names, as before. No verdict, ledger or gate reads the list, so nothing reds and there is no ramp.",
+      "CONTRACTS COMPARES packages/*/* (#158, OWNED, ramped). tools/check-contract-drift.mjs held project references equal to workspace dependencies for apps/* and packages/* only, so the platform packages and the verticals were in no comparison. A finding with a nested package at either end is a NOTE below baseVersion 2.1.0 until 2.2.0. Every scaffold before this release meets three, all in the SEEDED apps/web/tsconfig.json (platform env, observability and ratelimit), and one with the worked example meets a fourth in packages/verticals/notes/tsconfig.json; the seededSourceFixes sets below name both files.",
+      "ONE VALUE IMPORT OF THE CLIENT PACKAGE IS SANCTIONED (#159, OWNED, a relaxation: nothing reds that passed). tools/lib/vertical-anatomy.mjs lets a vertical import exactly @app/supabase/errors while packages/platform/supabase/package.json exports it from src/errors.ts and that file value-imports only @app/errors. That manifest is SEEDED, so an existing project adds the \"./errors\" line by hand when it wants the import; until then an import of it reds and says the export is missing. The worked example's mapper and the push slice wrap the table instead of copying it (#147); both are the project's own files, so this is guidance in the runbook and not a probe. Whoever takes the harness's copy of the example's data/errors.ts, which the 0.7.0 set above names, needs the \"./errors\" line with it.",
+      "THE DEVICE TOOLS (OWNED, #288, #322). tools/lib/spawn-tool.mjs is a new file `update` plants, and tools/check-e2e-device.mjs and tools/measure-startup.mjs import it: each starts adb and Maestro with an argument list instead of a shell string. Dropped frames on an emulator are a NOTE from this release, decided in the runner, so the SEEDED tools/interaction-budget.json needs no edit. Every call check-e2e-device makes to the device now has a time limit, and measure-startup measures in a folder whose name holds a space, where it did nothing and exited 0. tools/check-rate-limits.mjs compares action names as text.",
+      "NEXT'S OWN AGENT FILES (#316). apps/web/next.config.ts is SEEDED and now sets agentRules: false and experimental.agentUpgrade: false. An existing project keeps its config, and Next keeps writing apps/web/AGENTS.md there, which no gate judges, so the two lines are guidance in the runbook and not a probe.",
+      "THE OPT-IN MODULES (#342, #343, #344). OWNED: .gitleaks.toml exempts one published test key by value, eslint.config.mjs ignores .harness/pending/, and docs/modules/eval-live/README.md shows the resilience row a person adds. `enable` and `disable` now add and remove a module's package in the root tsconfig.json, which only `init` and `update` did; a file the project changed is kept and the line printed. SEEDED, so guidance in the runbook: gate-a11y-deep's a11y-deep.test.tsx and observability's span-routes.test.ts, both red or wrong on a default scaffold before this release.",
+      "THE WORKED EXAMPLE'S COMPOSER (#145). Every file is SEEDED, so guidance in the runbook. The example gained its own apps/mobile/package.json and tsconfig.json; `eject` (installer/commands/eject.mjs) leaves an install's default copies of them alone, because an install made before this release never had the example's.",
+      "THE RULE OF TWO OVER packages/shared/* (#176, OWNED, ramped). tools/check-workspace-deps.mjs adds law 6 to boundaries: every export of a packages/shared/* package needs at least two importing workspaces, tests excluded, counted by tools/lib/importers.mjs. The template ships no packages/shared, so only an install that made its own can meet a finding: a NOTE below baseVersion 2.1.0 until 2.2.0. A project's own package is no seeded file, so there is no probe; the runbook says how to clear one.",
+      "A PROJECT'S OWN VERTICALS ARE SANCTIONED IN A PROJECT CENSUS (#160). tools/exports-walls.project.json is new and SEEDED, shaped {comment, entries: [{package, reason}]}, and `update` plants the empty file when it is absent (scripts/check-seeded-migrations.mjs DELIBERATE_PLANT). An empty or absent file changes no verdict. tools/lib/workspace-tiers.mjs (OWNED) unions it with the owned tools/exports-walls.json for tools/check-exports-walls.mjs, tools/check-workspace-deps.mjs and the duplication sweep, so the three read one list. .claude/hooks/lib/guard-rules.mjs (OWNED) protects it with the shared text, because it is proposable. An install that forked the owned census to add its own verticals keeps its fork until a person moves the entries across, which the runbook describes; nothing reds meanwhile, so there is no ramp and no probe."
+    ],
+    "seededSourceFixes": [
+      {
+        "//": "Contains-shaped on the value the fix replaces, so a project that re-dated its entries under any target of its own stops matching and the parked copy clears itself. scripts/check-eol-target.mjs demands this entry: it reds a moved removalTarget with no probe on tools/eol.json.",
+        "gate": "version-sync",
+        "why": "THE END-OF-LIFE REGISTER'S TWO EXPO SDK 57 ENTRIES ARRIVE, AND THE HARNESS'S COPY MOVES THEM TO 2.2.0. 2.0.15 dated both 2.1.0, for the move to Expo SDK 58: the fontfaceobserver row, a package upstream deprecated that expo-font 57 still depends on, and the react-native 0.86 exception, a line React Native stopped supporting on 2026-12-09 that SDK 57 requires. tools/eol.json is SEEDED, so `update` never rewrites it. At harness 2.1.0 version-sync reports the old date as a NOTE until 2.2.0, then as a failure. If you are moving to Expo SDK 58, neither entry is needed there, and the runbook's 2.1.0 section says which rows SDK 58 needs instead. If you are staying on SDK 57 for now, take the harness's copy, which holds the rows for both and applies each to the tree it describes, or move `removalTarget` in your own copy to a release you mean and record what you re-checked. An older copy with the uuid row still holds the same date; delete that row once your lockfile has no uuid 7.",
+        "paths": ["tools/eol.json"],
+        "probes": [
+          { "path": "tools/eol.json", "brokenWhen": { "contains": "\"removalTarget\": \"2.1.0\"" } }
+        ]
+      },
+      {
+        "//": "One probe per missing line, so a project that has added two of the three still sees the file named for the last.",
+        "gate": "contracts",
+        "why": "THE WEB APP DEPENDS ON THREE PLATFORM PACKAGES ITS TSCONFIG DOES NOT REFERENCE (#158). contracts holds a package's project references equal to its workspace dependencies, and from 2.1.0 it sees packages/*/* too. apps/web/tsconfig.json is SEEDED, so `update` never rewrites it: add { \"path\": \"../../packages/platform/env\" }, and the same for observability and ratelimit, above the supabase reference. contracts reports the gap as a NOTE until 2.2.0, then as a failure.",
+        "paths": ["apps/web/tsconfig.json"],
+        "probes": [
+          { "path": "apps/web/tsconfig.json", "brokenWhen": { "lacks": "packages/platform/env\"" } },
+          { "path": "apps/web/tsconfig.json", "brokenWhen": { "lacks": "packages/platform/observability\"" } },
+          { "path": "apps/web/tsconfig.json", "brokenWhen": { "lacks": "packages/platform/ratelimit\"" } }
+        ]
+      },
+      {
+        "gate": "contracts",
+        "why": "THE WORKED EXAMPLE DEPENDS ON @app/supabase AND DOES NOT REFERENCE IT (#158). Only a project with packages/verticals/notes has this file. Add { \"path\": \"../../platform/supabase\" } to its references. contracts reports the gap as a NOTE until 2.2.0, then as a failure.",
+        "paths": ["packages/verticals/notes/tsconfig.json"],
+        "probes": [
+          {
+            "path": "packages/verticals/notes/tsconfig.json",
+            "brokenWhen": { "lacks": "platform/supabase\"" }
+          }
+        ]
+      }
+    ],
+    "rampExtensions": [
+      {
+        "//": "The fifth entry on this one site, by the rule the obligations row version-sync-eol-arrival-ramp-expiry carries: a release that moves a date in the template's register owes an arrival ramp opened at its own minVersion, until the next. An escape opened at 2.0.0 is inert for the 2.0.15 installs that hold the arrived \"2.1.0\", and rampNote throws on until <= minVersion, so the deadline moves to 2.2.0 with it.",
+        "file": "check-version-sync.mjs",
+        "detail": "\"the arrival of tools/eol.json's removalTarget dates\"",
+        "from": "2.1.0",
+        "to": "2.2.0",
+        "why": "The dates that arrive now were written at 2.0.15 for the move to Expo SDK 58. This release makes that move in the template, and a project makes it on its own schedule: a new SDK means new native builds and a store release. Until it does, both entries are still true of its tree, because no expo-font for SDK 57 drops fontfaceobserver and SDK 57 requires react-native 0.86. Without this move every 2.0.15 project would fail version-sync on the first validate after `update`, with no notice. With it, the old date is a NOTE for one release, this record's seededSourceFixes set names the fix, and at 2.2.0 it fails. A project that still holds an older date meets the same NOTE."
+      }
+    ],
+    "rampExpiry": {
+      "//": "COMPUTED by scripts/check-ramp-ledger.mjs at version 2.1.0 and copied from its output, never typed.",
+      "affects": [
+        "0.1.3",
+        "0.2.0",
+        "0.2.1",
+        "0.3.0",
+        "0.4.0",
+        "0.5.0",
+        "0.6.0",
+        "0.7.0",
+        "0.8.0",
+        "0.9.0",
+        "0.9.5",
+        "0.9.9",
+        "0.10.0",
+        "0.11.0",
+        "0.11.1",
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4"
+      ],
+      "why": "Three escapes fall due, all in check-reviewer-verdicts.mjs and all opened at 1.1.0 with this deadline: the reviewer ledger v2 judgement, the per-reviewer round budget, and the check that a security reviewer ran on its pinned model or a listed one. An install whose baseVersion is below 1.1.0 has printed all three as NOTEs since 1.1.0 and fails on them from here; an install at or above 1.1.0 has been held to them all along. The step runs in the Stop chain only, so `pnpm validate` does not show them. The sweep is in docs/runbooks/harness-upgrade.md, the 2.1.0 section: re-run the owed reviewers once, take the wholeTurn class into tools/reviewer-triggers.json, add the SubagentStart block to a forked .claude/settings.json, and list a forced model in the reviewer's harnessFallbackModels. A direct hop from these vintages also meets everything the 1.1.0 and 2.0.0 records name, and those sections are still its sweep. Read the count off `node scripts/ci/ramp-expectations.mjs <base> 2.1.0`, never off this paragraph."
+    }
   }
 }
